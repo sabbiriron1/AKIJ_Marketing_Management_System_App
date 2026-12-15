@@ -1232,8 +1232,8 @@ td .empty { padding: 26px 16px; }
         <div class="topbar-actions">
           <span class="save-state" id="saveIndicator">Saved locally</span>
           <span class="user-chip">
-            <span class="user-avatar" id="userAvatar">HI</span>
-            <span class="user-name" id="userName">Hasanul Islam</span>
+            <span class="user-avatar" id="userAvatar">SP</span>
+            <span class="user-name" id="userName">Strategic Planning and Analysis</span>
           </span>
           <button type="button" class="icon-btn" id="themeBtn" data-action="toggle-theme" title="Toggle light / dark" aria-label="Toggle light / dark"></button>
         </div>
@@ -1308,7 +1308,7 @@ const SEED = {
   "version": 1,
   "settings": {
     "theme": "light",
-    "userName": "Hasanul Islam"
+    "userName": "Strategic Planning and Analysis"
   },
   "meta": [
     {
@@ -5995,7 +5995,7 @@ function _demoDT(offsetDays, hour, minute) {
 function buildDemoState() {
   const s = JSON.parse(JSON.stringify(SEED));
 
-  s.settings.userName = 'Hasanul Islam';
+  s.settings.userName = 'Strategic Planning and Analysis';
 
   /* --- Process charters: some signed --- */
   ['prc-c1', 'prc-c3', 'prc-c4'].forEach(id => {
@@ -6227,7 +6227,7 @@ function normalizeState(parsed) {
   const base = freshSeed();
   const merged = Object.assign({}, base, parsed || {});
   merged.settings = Object.assign({}, base.settings, (parsed && parsed.settings) || {});
-  if (!merged.settings.userName || merged.settings.userName === 'Local User') merged.settings.userName = 'Hasanul Islam';
+  if (!merged.settings.userName || merged.settings.userName === 'Local User' || merged.settings.userName === 'Hasanul Islam') merged.settings.userName = 'Strategic Planning and Analysis';
   if (!merged.settings.calendarV2) {
     const existingIds = new Set((merged.calendar || []).map(c => c.id));
     const addIds = ['cal-10', 'cal-11', 'cal-12', 'cal-13', 'cal-14', 'cal-15'];
@@ -9333,7 +9333,7 @@ function renderSettings() {
         <form id="profileForm" class="settings-form">
           <div class="field">
             <label for="userNameInput">Display name</label>
-            <input id="userNameInput" type="text" value="${esc(state.settings.userName || 'Hasanul Islam')}" placeholder="Your name">
+            <input id="userNameInput" type="text" value="${esc(state.settings.userName || 'Strategic Planning and Analysis')}" placeholder="Your name">
           </div>
           <div class="field">
             <label>Theme</label>
@@ -9456,7 +9456,7 @@ function updateChrome() {
   const titleEl = $('#topbarTitle');
   if (titleEl) titleEl.textContent = VIEWS[view].title;
   $$('[data-nav]').forEach(a => a.classList.toggle('active', a.dataset.nav === view));
-  const userName = (state.settings && state.settings.userName) || 'Hasanul Islam';
+  const userName = (state.settings && state.settings.userName) || 'Strategic Planning and Analysis';
   const nameEl = $('#userName');
   if (nameEl) nameEl.textContent = userName;
   const avatar = $('#userAvatar');
@@ -9496,7 +9496,7 @@ function bindSettings() {
     pf.addEventListener('submit', e => {
       e.preventDefault();
       const inp = document.getElementById('userNameInput');
-      const name = (inp && inp.value || '').trim() || 'Hasanul Islam';
+      const name = (inp && inp.value || '').trim() || 'Strategic Planning and Analysis';
       state.settings.userName = name;
       save();
       updateChrome();
