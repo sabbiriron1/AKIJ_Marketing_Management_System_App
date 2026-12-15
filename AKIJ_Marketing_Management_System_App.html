@@ -6237,6 +6237,13 @@ function normalizeState(parsed) {
     });
     merged.settings.calendarV2 = true;
   }
+  if (!merged.settings.calendarV3) {
+    const existingIds = new Set((merged.calendar || []).map(c => c.id));
+    merged.calendar = merged.calendar || [];
+    (base.calendar || []).forEach(c => { if (!existingIds.has(c.id)) merged.calendar.push(clone(c)); });
+    if (!Array.isArray(merged.holidays) || !merged.holidays.length) merged.holidays = clone(base.holidays || []);
+    merged.settings.calendarV3 = true;
+  }
   return merged;
 }
 
