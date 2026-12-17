@@ -1,0 +1,164 @@
+AKIJ RESOURCE LIMITED  ·  STRATEGY, PLANNING & ANALYSIS (SP&A)
+JOB DESCRIPTION
+Manager — Marketing Strategy, Planning & Analysis (SP&A)
+Categorised Key Responsibilities — Innovative Work and Repetitive Work
+=== TABLE ===
+Name | Ahmed Ahnaf
+Employee ID | 570368
+Department | Strategy, Planning & Analysis (SP&A) — Central Marketing
+Organization | Akij Resource Limited (ARL)
+Reports To | CBDO (approver); routine reports validated by Strategic Planning Lead
+Location | Corporate Head Office, Dhaka
+Governing SOP | Strategic Planning & Analysis SOP — ARL-MKT-SPA-SOP-001
+KPI Scorecard | Strategic Planner & Analysis — FY2026-27 (KPIs: SP-F01, SP-L01, SP-I01, SP-F02)
+Document Ref. | MASTER-JD-ARL-SPA-001 (Categorised Edition, v1.0)
+=== END TABLE ===
+1. Job Purpose
+The position exists to turn SBU, market, marketing and financial data into decision-ready, traceable reports, dashboards and analyses for leadership and CBDO review, and to automate and standardise recurring consolidation so that reporting is timely, traceable and consistent across Akij Resource Limited. The role provides a single reconciled view of revenue, volume, target achievement, spend and budget across ~30 SBUs (13 core SBUs in the MMS framework); detects, quantifies and diagnoses business performance gaps; measures marketing effectiveness, contribution and return; maintains a governed KPI framework; enforces data governance; and builds reusable analytics, AI-assisted workflows and institutional knowledge.
+2. Innovative Work
+New ideas, methods, solutions and initiatives — strategy development, customer and market intelligence, analytical model building, dashboards and tools, AI/automation, process design and capability building.
+2.1  Strategy, Customer Intelligence & Market Innovation
+Develop and maintain evidence-based Ideal Customer Profiles (ICPs) for each SBU and brand covering needs, buying triggers, barriers, decision-makers and value drivers (SPA-01).
+Design customer segmentation models (purchase frequency, order value, product mix, geography, growth potential) using RFM, cohort/lifecycle, STP and CLV/CAC analysis (SPA-01).
+Identify untapped buyer segments using 1P/3P data and market research; document research gaps rather than inventing customer attributes (SPA-01).
+Design and run targeting audits comparing ICP vs actual buyers; diagnose mismatch (targeting, availability, pricing) and propose experiments with success measures (SPA-02).
+Develop go-to-market playbooks and launch-readiness reviews covering target buyers, positioning, pricing, distribution, sales readiness and measurement (SPA-06).
+Conduct GTM audits and post-launch evaluations; recommend corrective actions with owners and review triggers (SPA-06).
+Develop and refresh brand positioning, ICP and guideline libraries; review campaigns against brand promise and identify inconsistent messaging, overlapping offers and underserved segments (SPA-08).
+Build market sizing, share and competitive benchmarking analyses; profile competitors and maintain structured market-intelligence templates (SPA-19).
+Design competitor registry and campaign-activity capture; run like-for-like competitor price and trade-offer comparisons (SPA-19).
+Evaluate new market opportunities, trends and external risks; produce quarterly market and competitor intelligence packs (SPA-19).
+Design annual/quarterly marketing planning frameworks, OKR framework, forecasting methodology and standard MI templates (SPA-20).
+Build integrated business planning (IBP) views and scenario/sensitivity models testing demand, promotions and revenue commitments against stock, capacity and dispatch (SPA-09).
+Develop cross-functional demand-vs-supply gap diagnostic post-mortems for SBUs with root-cause analysis, revenue impact and corrective recommendations (SPA-14).
+Design pricing, price-volume-elasticity and trade-offer analytics: DP/TP/MRP architecture, realised price, gated elasticity models, competitor benchmarks and DDA/7P decision pages (SPA-15).
+Design and operate Brand OS / category performance cockpit modules: demand/movement planning, supply and silo operations, price declaration and margin, campaign budget sizing and SKU mix/seasonality (SPA-16).
+Design and evolve the Marketing Management System (MMS) 7-dimension / 21-KPI framework, BEI/BHI/BPI composite scoring and the brand KPI cascade FY27–FY31 (SPA-17).
+Design and maintain the SPA Control Tower and function-performance dashboards; generate strategic execution intelligence (SPA-18).
+Develop the independent marketing gap-analysis framework and gap register; verify corrective-action closure against the underlying measure (SPA-10).
+Develop KPI frameworks, scorecards and definitions; propose target and definition changes for owner sign-off (SPA-07).
+Respond to ad hoc management requests with one-off analyses, diagnostics and decision support under the SPA SOP ad hoc workflow (SPA-25).
+Prepare structured decision briefs (decision question, options, constraints, scenarios, recommendation, review trigger) and executive summaries for management decisions (SPA-24).
+Lead strategic initiatives and cross-functional workstreams from planning through milestone delivery and outcome review (SPA-24).  (KPI SP-F02)
+2.2  Analytics, AI & Automation Innovation
+Build and maintain reusable read-only DWH/ERP query libraries, self-contained HTML/JS dashboards and reporting workflows with documented calculation rules (SPA-11).  (KPI SP-F02)
+Build and maintain MCP servers/integrations and AI-assisted skills/agents for analytics, reporting and decision support (SPA-22).
+Design and maintain CI/CD and scheduled refresh pipelines (GitHub Actions, Pages, Netlify) with secrets management (SPA-22).
+Identify and log repeated manual steps (weekly+) as automation requirements; design automation solutions and prioritise by feasibility and business value (SPA-22).
+Design data validation, reconciliation and sync-health checks; build validation tooling and traceability/version stamping (SPA-21).
+Develop analytical methodologies and models: attribution modelling, incrementality, ROMI/ROAS, elasticity gating, scenario/sensitivity and forecasting (SPA-04, SPA-05).
+Build marketing attribution rules and contribution-tracking models linking campaign spend and tags to sales; document model choice, confidence and limitations (SPA-04).  (KPI SP-F01)
+Build marketing effectiveness, efficiency and return models; recommend continue/adjust/stop based on reconciled evidence (SPA-05).  (KPI SP-F01)
+Design and maintain Marketing Campaign Command Center analytics: budget vs actual, ATL/BTL spend, PO/GRN/SRN pipeline, efficiency metrics and next-best-action recommendations (SPA-13).
+Design the daily SBU sales flash report template, analytics logic and automated data pipeline (SPA-12).
+Establish the revenue recovery planning methodology: run-rate vs required pace, gap decomposition by product/zone/dealer/channel and pending-order/dispatch feasibility (SPA-03).
+Develop and maintain the institutional knowledge base: metric definitions, glossary, KPI dictionary, methodology library, decision records and handoff documentation (SPA-23).
+Contribute to capability building through knowledge-sharing, training and learning aligned to the approved individual capability-development plan (SPA-22, SPA-23).  (KPI SP-L01)
+Recommend and develop improvements to reporting, planning templates, the planning kit and the activity calendar portal (SPA-20, SPA-22).
+3. Repetitive Work
+Recurring, same-process routine requiring no new ideas — daily monitoring and reporting, data collection and validation, periodic report production, governance checks, coordination follow-up and record keeping.
+3.1  Daily Operating & Reporting Routine
+Run the DWH sync-health check (MAX(dteLastActionDateTime) on fin.tblAccountingJournalArc vs GETDATE()) before any analysis; record Fresh/Stalled status (SPA-21).  (KPI SP-I01)
+Confirm ERP gateway access and live data availability; review overnight refresh and deployment status of dashboards (SPA-11).
+Pull daily T-1 revenue, volume, marketing spend, budget, procurement and pending-order data from live ERP/DWH (SPA-11, SPA-12, SPA-13).
+Apply locked revenue definition (GL 3010001+3010002+3010005+3010006, net of returns; SBU 0→ACCL 58; exclude 103,116,119,122,111) and SBU mappings to daily data (SPA-12).
+Build and publish the daily SBU sales flash report as fresh self-contained HTML with daily/MTD/YTD revenue, volume and target achievement across ~30 SBUs (SPA-12).  (KPI SP-F02)
+Refresh the Marketing Campaign Command Center (T-1) with GL 4210001 spend, approved budget and procurement pipeline; flag budget variances and aged PR/PO (SPA-13).  (KPI SP-F02)
+Compare MTD revenue and volume against target and required daily pace; rank gaps by value at risk and time left (SPA-03).
+Review leading then lagging KPIs; list exceptions and flag stale or undefined KPIs (SPA-07).
+Run daily completeness, reconciliation, duplicate/blank, date/unit/fiscal and prior-period checks; log exceptions in the Data Issue Log (SPA-21).
+Review open requests, overdue items and prior-day blockers; reprioritise the day's work plan (SPA-25).
+Maintain the daily working log and end-of-day summary with next-day priorities (SPA-23, SPA-24).
+3.2  Periodic Reporting, Validation & Governance Routine
+Produce monthly SBU performance reports (MTD/YTD vs target, variances, commentary and actions) (SPA-03, SPA-07).  (KPI SP-F02)
+Prepare monthly marketing budget and expense reporting; reconcile GL 4210001 spend against Finance records and the approved FY budget workbook (SPA-05, SPA-13).
+Produce monthly/quarterly KPI scorecards and KPI register updates using 0–5 scoring and weighted dimension/index calculation (SPA-07, SPA-17).
+Refresh market and competitor repository data and contribute to the quarterly market intelligence pack (SPA-19).
+Maintain the marketing activity calendar portal through consolidated Google Sheet sync, CSV export and audit trail (SPA-20).
+Maintain and update the planning kit, templates and data dictionaries; check template adoption across SBUs (SPA-20).
+Update the brand reference library and run periodic campaign/brand compliance reviews (SPA-08).
+Maintain the gap register, corrective-action tracker and closure evidence; track recurring issues (SPA-10).
+Maintain the decision log; follow up actions and verify outcomes at the agreed review date (SPA-24).
+Refresh price and volume cockpit datasets monthly (default last complete month); apply UOM guard, GL reclass guard, elasticity gating and SKU reconciliation checks (SPA-15).
+Refresh Brand OS / category cockpit modules and AEL Executive Command Center snapshots (SPA-16).
+Refresh the SPA Control Tower and function-performance dashboards; update configuration and data extracts (SPA-18).
+Maintain MMS portal pages, the data-status register (Actual/Estimate/Gap) and measurement-cycle data (SPA-17).
+Run periodic ICP and segment data refreshes and update ICP profiles with available evidence (SPA-01).
+Prepare weekly/monthly IBP demand-supply exception reviews and track assumptions and decisions (SPA-09).
+Support quarterly strategy/KPI review, market and competitor review, and lessons-learned review (SPA-07, SPA-18, SPA-20).
+Support the annual marketing plan, budget/P&L plan inputs and KPI target cascade (SPA-20, SPA-07).
+Maintain metric definitions, glossary, KPI dictionary and handoff documentation with version control (SPA-23).
+Maintain data validation records, traceability footers and SOP compliance documentation for every issued output (SPA-21).
+Update the Data Issue Log and escalate unresolved material data issues with an impact statement (SPA-21).
+3.3  Coordination, Follow-up & Record Keeping
+Schedule and attend cross-functional coordination meetings (Brand, Sales, Finance, SCM, Planning, IT, DWH) with documented action points (SPA-06, SPA-09, SPA-10, SPA-16).  (KPI SP-I01)
+Track cross-functional data requests, meeting follow-ups and pending trackers to closure within SLA (SPA-25).  (KPI SP-I01)
+Follow up overdue corrective actions; chase owners; update status; escalate stalled items with impact statements (SPA-10, SPA-14, SPA-24).  (KPI SP-I01)
+Consolidate and validate SBU/function submissions for plans, templates, calendar and data requests (SPA-20).  (KPI SP-I01)
+Maintain request registers, action logs, decision logs and audit trails (SPA-24, SPA-25).
+Route routine reports to the Strategic Planning Lead for validation and strategic/budget/framework/ROMI outputs to the CBDO for approval before issue (SPA-21).
+Maintain source-data submission discipline and follow up missing submissions from custodians (SPA-21).  (KPI SP-I01)
+Keep templates and reporting calendars current and remind SBUs/functions of submission deadlines (SPA-20).  (KPI SP-I01)
+4. Key Performance Indicators (Ahmed Ahnaf — Strategic Planner & Analysis Scorecard)
+Source: shared KPI workbook, tab "Strategic Planner & Analysis", employee name "Ahmed Ahnaf" (Employee ID 570368). These four KPIs are the official role scorecard for FY2026-27 and total 100% weightage.
+=== TABLE ===
+KPI Code & Name | BSC Perspective / Charter | Weightage | SRF / UOM | Target Definition | Objective / KPI Driver
+SP-F01 — Marketing-Led Revenue Target | Financial · Measure the contribution of marketing activities to overall business revenue through campaign-generated and marketing-influenced sales. | 5% | Monthly · BDT Crore | ≥80% achievement of the approved marketing-led revenue target through measurable marketing campaigns, promotional activities and revenue-generating initiatives. | Increase business revenue contribution through measurable and accountable marketing initiatives. Drivers: marketing-generated leads, campaign conversion rate, marketing investment, campaign ROI, marketing revenue contribution.
+SP-L01 — Analytics & BI Tool Proficiency | Learning & Growth · Capability Building | 10% | Quarterly · # | Complete the approved individual capability-development plan (knowledge sharing, training & learning) within the period. | Build individual capability through structured learning, training and knowledge sharing. Drivers: training completion, knowledge-sharing sessions, certifications, mentorship hours.
+SP-I01 — Cross-Functional Coordination & Collaboration Effectiveness | Internal Process · Forecast & Control · Alignment and timely support across SBU/functions | 42% | Monthly · # | ≥90% planned coordination activities completed with documented actions and follow-up closure. Formula: coordination sessions with documented action points + planned coordination activities ÷ total planned × 100. | Ensure planned cross-functional work progresses through timely alignment, accountability and action closure. Drivers: coordination cadence, action ownership, follow-up closure, stakeholder responsiveness.
+SP-F02 — Strategic Initiative On-Time Delivery Rate | Financial · Forecast & Control · Milestones delivered on schedule | 43% | Monthly · # | ≥85% on-time delivery. Formula: milestones delivered on or before scheduled date ÷ total milestones due in period × 100. | Deliver agreed initiatives and milestones on time to support business priorities. Drivers: plan clarity, report creation, delivery cadence.
+=== END TABLE ===
+5. Key Deliverables
+Daily SBU sales flash report (self-contained HTML, T-1, ~30 SBUs).
+Marketing Campaign Command Center (budget vs actual, ATL/BTL, PO/GRN/SRN, efficiency, NBA, gaps).
+Monthly SBU performance report and monthly management information pack.
+KPI scorecard and KPI register; brand KPI cascade and dashboard (FY27–FY31).
+Marketing contribution/attribution tracker; campaign evaluations and ROMI summary.
+ICP profiles, segment definitions and targeting audits with test proposals.
+GTM playbook, launch-readiness reviews and post-launch evaluations.
+Demand-vs-supply exception reports and cross-functional SBU gap post-mortem (HTML).
+Gap register and corrective-action tracker with closure verification.
+AEL Price & Volume Cockpit (10 tabs) and SKU-month CSV; Brand OS / category cockpit views.
+MMS portal pages, measurement scorecards and SBU decision workspace.
+SPA Control Tower and function-performance dashboard; market and competitor intelligence pack.
+Marketing planning kit, activity calendar portal and standard templates.
+Decision briefs, decision log, executive summaries and management presentations.
+Data validation records, Data Issue Log, traceability footers and governance documentation.
+Reusable SQL libraries, MCP integrations, AI skills and CI/CD automation pipelines.
+6. Decision Rights & Governance
+=== TABLE ===
+Activity / Output | Authority & Rule
+Monitor, analyse, investigate and recommend | Owns monitoring, analysis, validation and recommendations; approval and execution sit with the responsible owner or management.
+Develop tools, dashboards and templates | Develops within approved scope; production integrations and new agents require owner/IT approval.
+Routine factual reports | Analyst prepares → Strategic Planning Lead validates → issue.
+Strategy, budget, framework and ROMI outputs | CBDO approval before issue.
+Official scorecard changes affecting Reward or Punish | MD approval (D28); foundation changes require user/MD approval (D32).
+Data governance rules | Mandatory per ARL-MKT-SPA-SOP-001 and FOUNDATION (D28/D30/D32): validation before interpretation, source discipline, evidence labels Actual/Estimate/Gap, traceability footer, version control; never fabricate or silently overwrite.
+=== END TABLE ===
+7. Working Relationships
+CBDO / Marketing Leadership: Consolidated reports, dashboards, evidence, decision briefs and budget/ROI recommendations for review and approval.
+SBU Heads / Brand Managers / Brand Custodians: Targets, budgets, campaign plans, activity updates and contextual explanations; validation of performance context.
+Finance & Accounts: Revenue/expense/budget/ROI validation; cost/COGS, margin and reconciliation.
+Sales / BD: Sales performance, dealer/territory, pipeline, pending orders and dispatch context.
+Supply Chain, Production & Planning: Stock, dispatch, production/yield, capacity and demand-supply alignment.
+Procurement / Vendor Management: PR/PO/GRN/SRN pipeline and procurement status.
+DWH / Data Engineering, IT / ERP / MIS: Schema, refresh, sync-health, data access, system support and security.
+Marketing Functional Teams: Campaign, spend, audience/channel and activity-calendar inputs: Digital, CRM/CEC, OOH & Activation, PR & Media, Creative, Motion & Cinematography, PNBD.
+8. Qualifications, Knowledge & Competencies
+Education: MBA, Institute of Business Administration (IBA), University of Dhaka — Major in Marketing (2021); BBA, BRAC University — Major in Marketing (2016).
+Professional Experience: CRM, growth and marketing analytics across Akij Resource Ltd, Jatri Services, Foodi Express, Daraz Bangladesh, Doreen Power and Penguin.com.bd.
+Analytics & Technology: Advanced SQL (SQL Server), 22-schema DWH and iBOS ERP data knowledge; Python, Node.js, HTML/JS; Git/GitHub Actions, Google APIs, Netlify, API/MCP integration, dashboard design and CI/CD.
+Analytical Methods: Variance/trend, root-cause analysis, run-rate, contribution, price-volume-mix, own-price elasticity, attribution, cohort/RFM, CLV/CAC, forecasting, scenario/sensitivity, KPI scoring and weighted indexing, reconciliation and validation.
+Business & Commercial: Marketing strategy, STP, 4P/7P, GTM, brand positioning, portfolio management, pricing architecture (DP/TP/MRP), trade offers, channel dynamics, P&L/COGS/margin, ROMI, budget vs actual, fiscal year and crore BDT discipline.
+AI & Automation: AI-assisted analysis and development, prompt engineering, agent/skill design, cross-tool handoff, provenance guardrails, automation feasibility and process mapping.
+Certifications: SQL for Data Science (UC Davis), Business Strategy (UVA), Digital Marketing/E-commerce (Google), GA4, SQL A/B Testing, HubSpot.
+Core Behaviours: Integrity — never fabricate; label evidence Actual/Estimate/Gap; respect source definitions and approvals; concise headline–evidence–action communication; cross-functional coordination and escalation discipline.
+9. Data Sources, Systems & Tools
+iBOS ERP / iBOSDDD via enterprise-api-gateway — read-only live queries for revenue, expense, volume, orders, deliveries, price setup, trade offers and procurement.
+Data Warehouse (SQL Server, 22 schemas) and DataMart — sales, finance, inventory, manufacturing, procurement and WMS analytics; sync-health check mandatory before reliance.
+MCP integrations: arl-marketing master MCP, brand-portfolio, akij-ims, marketing-drive, MSSQL and ERP gateway connectors.
+Google Sheets / Drive — role charter, SOP, flash-report targets, category mapping, consolidated activity calendar.
+GitHub, GitHub Actions and GitHub Pages; Netlify — version control, T-1 scheduled refresh, hosting and deployment.
+Self-contained HTML/JS dashboards, Python/Node.js ETL and build scripts, Excel/Google Sheets working files.
+MMS portal and akij-mms application; Brand OS application (Vite + React + Supabase).
+AI platforms (opencode, Claude, ChatGPT, Codex, Gemini) used for AI-assisted analysis, SQL/dashboard/skill development and cross-tool handoff.

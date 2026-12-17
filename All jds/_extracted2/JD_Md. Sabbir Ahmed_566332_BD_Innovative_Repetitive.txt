@@ -1,0 +1,63 @@
+1.  BASIC INFORMATION OF THE POSITION
+=== TABLE ===
+1. Position | Manager - Strategic Planner | 2. Department | Marketing
+3. Section | Strategic Planner & Analysis | 4. Location | Dhaka, Bangladesh
+=== END TABLE ===
+2.  ORGANIZATIONAL RELATIONSHIPS
+=== TABLE ===
+Immediate Supervisor | Mohammad Towfique Hasan (CBDO)
+=== END TABLE ===
+3.  PURPOSE OF THE POSITION
+The Manager - Strategic Planner supports AKIJ Resource's long-term growth by converting organizational vision into practical strategies, business cases, performance dashboards, and execution plans across business units. The role analyzes market trends, competitor movement, customer insights, financial impact, and operational performance to identify opportunities and risks. It works with leadership, brand, sales, finance, operations, and other cross-functional teams to align priorities, strengthen brand equity, improve reporting quality, and ensure measurable business outcomes. The position is accountable for decision-ready analysis, KPI monitoring, and coordination of strategic initiatives at both strategic and operational levels.
+4.  INNOVATIVE WORK
+Develop and align long-term strategic plans, annual business priorities, and growth initiatives with AKIJ Resource's vision and business objectives.
+Conduct market, competitor, customer, and industry trend analysis to identify business opportunities, risks, and strategic options.
+Prepare business cases, financial impact analyses, feasibility notes, and strategic recommendations for leadership decision-making.
+Design KPIs, dashboards, and performance scorecards for business units and strategic initiatives.
+Analyze business processes and performance data to identify gaps, improve reporting systems, and recommend process-optimization initiatives.
+Support go-to-market initiatives, company profiles, and strategy playbooks.
+Build analytics and BI tool proficiency through structured learning, training, and knowledge sharing (KPI SP-L01).
+5.  REPETITIVE WORK
+Monitor and report monthly KPIs, dashboards, and performance scorecards for business units and strategic initiatives (KPI SP-F01).
+Coordinate with sales, brand, marketing, finance, supply chain, operations, and other teams to drive execution of approved strategic plans (KPI SP-I01).
+Track implementation progress, assess execution risks, and provide timely updates, insights, and corrective-action recommendations to management (KPI SP-F02).
+Support management reporting and brand-equity documentation.
+6.  KNOWLEDGE AND SKILLS
+6.1  Educational Qualifications
+=== TABLE ===
+Qualification Level | Master's Degree (M.Engg in Network Engineering); Bachelor's Degree (B.Sc. in Electrical & Electronic Engineering); Postgraduate Diploma in Strategic Management.
+=== END TABLE ===
+6.2  Subject / Discipline
+=== TABLE ===
+Field of Study | Engineering, Strategic Management, Business Development, Business Analysis, Market Research.
+=== END TABLE ===
+6.3  Experience
+=== TABLE ===
+Years of Experience | 14+ years | Type of Experience | Strategic planning, business development, market research, performance analysis, KPI reporting, ERP/MIS, process optimization, and cross-functional coordination, MNC, FMCG, market research, group of companies, or similar environment.
+=== END TABLE ===
+6.4  Functional Skills Required
+Strategic planning, business case development, feasibility analysis, and financial impact assessment.
+Market research, competitor analysis, performance analytics, KPI design, dashboarding, Power BI, and Advanced Excel, MS Word, & PowerPoint.
+ERP/MIS reporting systems, process optimization, operational analysis, and data-driven decision-making.
+Stakeholder engagement, cross-functional coordination, leadership presentation, English communication, and project execution.
+6.5  Age
+=== TABLE ===
+Age Requirement | 32-36
+=== END TABLE ===
+7.  COMPETENCY
+=== TABLE ===
+Core Competency | Competency Definition
+Strategic Thinking | Understands long-term business direction and converts organizational vision into clear strategic priorities, roadmaps, and measurable initiatives.
+Analytical Decision-Making | Interprets market data, competitor movement, financial indicators, and operational performance to generate actionable insights for management.
+Stakeholder Collaboration | Works effectively with leadership and cross-functional teams to align priorities, build ownership, and solve business problems.
+Execution Ownership | Manages multiple priorities, monitors progress, identifies risks, and drives timely completion of strategic initiatives with measurable outcomes.
+Communication & Influence | Presents findings, recommendations, dashboards, presentations, and reports clearly to support leadership decisions and stakeholder understanding.
+=== END TABLE ===
+8.  APPROVAL & SIGN-OFF
+=== TABLE ===
+Prepared By | Reviewed By | Approved By
+Name: Md. Sabbir Ahmed | Name:
+Title: Manager - Strategic Planner | Title:
+Signature:
+Date: 07 June 2026 | Date:
+=== END TABLE ===

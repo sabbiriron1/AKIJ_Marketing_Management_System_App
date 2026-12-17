@@ -1,0 +1,34 @@
+Job Description: Zobaeer Mahmood
+Designation: Senior Officer, Strategic Planning & Analysis
+Department: Marketing, AKIJ Resource
+Enroll: 572393
+1. Innovative Work
+=== TABLE ===
+SL | Task | Description
+1 | Survey planning | Define survey objectives, target respondents and information requirements based on approved business and marketing needs.
+2 | Questionnaire and survey format design | Develop questionnaires and survey formats suited to each survey's purpose.
+3 | Survey insight generation | Interpret survey findings to identify key patterns, observations and insights for management.
+4 | Opportunity and risk identification | Identify significant market changes, emerging trends, potential opportunities and business risks.
+5 | Comparative market analysis | Compare market and competitor information with SBU performance to show where the business stands.
+6 | Competitor briefs and intelligence reports | Develop competitor briefs, market intelligence summaries and benchmark reports.
+7 | Event-driven intelligence | Prepare market intelligence updates when a significant market or competitor development occurs.
+8 | Strategic planning inputs | Provide market intelligence inputs for strategic planning and management discussions.
+9 | Data collection template design | Design data collection templates and formats for SBUs and functional teams.
+=== END TABLE ===
+2. Repetitive Work
+=== TABLE ===
+SL | Task | Description
+1 | Stakeholder coordination | Coordinate with SBUs, Brand Custodians, Sales & Business Development, Finance and Central Marketing for required information.
+2 | Data requests and follow-up | Communicate data requirements, formats and timelines, and follow up to ensure timely submission.
+3 | Meetings and action points | Coordinate meetings, track action points and follow up until agreed actions are completed.
+4 | Submission tracking and escalation | Maintain records of received, pending and incomplete submissions, and escalate unresolved material issues.
+5 | Data collection and consolidation | Collect and consolidate business, marketing, sales, market, customer and competitor data from approved sources.
+6 | Data validation | Check data for completeness, consistency, date range, units, duplicate entries and missing values.
+7 | Reconciliation and correction | Reconcile data with its source or supporting evidence, and resolve discrepancies with the source owner.
+8 | Dataset preparation and records | Prepare validated datasets, and maintain source references, reporting periods, data cut-offs and unresolved exceptions.
+9 | Survey execution | Conduct market and customer surveys, coordinate with field teams, agencies and respondents, and monitor progress against timelines and sample targets.
+10 | Survey data processing and reporting | Organize and check survey responses, prepare survey summaries, and document scope, methodology and limitations.
+11 | Market and competitor monitoring | Track market trends, industry developments, and competitor product, price, channel and campaign activities.
+12 | Periodic benchmarking and regular updates | Conduct scheduled benchmarking and prepare regular market intelligence updates, separating verified facts from assumptions.
+13 | Repository maintenance | Keep the market and competitor information repository updated and properly referenced.
+=== END TABLE ===
