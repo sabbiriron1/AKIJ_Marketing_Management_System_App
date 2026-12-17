@@ -9,7 +9,7 @@ Only the per-employee parts are customised:
 import os, json
 
 BASE = r"C:\Abir\Akij Resources\Strategic planning Department\Documents\15122026 Marketing Activity Tracker in Calender"
-INDEX = os.path.join(BASE, "index.html")
+INDEX = os.path.join(BASE, "index_backup_original.html")  # always read the clean original
 OUT_DIR = os.path.join(BASE, "All Marketing")
 
 # Reuse the employee schedule data authored in generate.py.

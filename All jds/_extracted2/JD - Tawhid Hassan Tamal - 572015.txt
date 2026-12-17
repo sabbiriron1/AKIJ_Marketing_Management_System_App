@@ -1,0 +1,24 @@
+Job Description: Tawhid Hasan Tamal
+Position: Senior Officer – CRM, Marketing
+Department: Marketing, AKIJ Resource
+Section: RTM, ERP, CRM, ChannelSync
+Enroll: 572015
+1. Innovative Work
+=== TABLE ===
+SL | Task | Description
+1 | CRM process improvement | Identify customer-management process gaps and support improvements that make lead, customer and follow-up activities more efficient.
+2 | Customer journey enhancement | Map customer touchpoints and recommend practical changes to improve customer experience across CRM and service channels.
+3 | CRM campaign support | Support the design of targeted customer engagement and retention initiatives using available customer and interaction data.
+4 | ChannelSync process development | Gather business requirements and help define improved workflows for ChannelSync users and relevant stakeholders.
+5 | System testing and user feedback | Participate in user acceptance testing, document issues and collect user feedback for CRM and ChannelSync enhancements.
+6 | CRM and ChannelSync automation | Identify repetitive CRM and ChannelSync activities that can be standardized, digitized or automated.
+=== END TABLE ===
+2. Repetitive Work
+=== TABLE ===
+SL | Task | Description
+1 | Zone-wise WhatsApp support and master-data update | Provide zone-wise WhatsApp support and ensure timely, accurate master-data updates for assigned areas.
+2 | RTM and ERP issue resolution | Log, follow up and coordinate resolution of RTM and ERP software issues within the agreed SLA.
+3 | Route and beat mapping | Ensure accurate route and beat mapping for all assigned zones, and correct mapping issues in coordination with relevant teams.
+4 | Salesforce mapping maintenance | Maintain accurate Salesforce mapping for distributors, territories and sales-force personnel.
+5 | RTM performance reporting and follow-up | Prepare routine RTM performance updates and follow up on pending actions with relevant stakeholders.
+=== END TABLE ===
