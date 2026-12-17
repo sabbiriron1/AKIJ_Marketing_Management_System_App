@@ -4578,7 +4578,7 @@ function buildDemoState() {
 /* -------------------------------------------------------------------------
    1. Constants & tiny helpers
    ------------------------------------------------------------------------- */
-const STORAGE_KEY = 'akij_mkt_tracker_573169_v1';
+const STORAGE_KEY = 'akij_mkt_tracker_573169_v2';
 
 const ICON_PATHS = {
   dashboard: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
@@ -5346,7 +5346,7 @@ function renderDashboard() {
   }).join('');
 
   const kpis = [
-    kpiCard('building', 'blue', 'Gateway active', mk.sbuActive + ' / ' + mk.sbuTotal, mk.gatewayRatio + '% active · 34 businesses + Digital'),
+    kpiCard('building', 'blue', 'Gateway active', mk.sbuActive + ' / ' + mk.sbuTotal, mk.gatewayRatio + '% active · 13 brands'),
     kpiCard('clipboard', 'purple', 'Process charters', mk.charterSigned + ' / ' + mk.processTotal, mk.charterCoverage + '% signed · 6 core + 5 capability'),
     kpiCard('send', 'green', 'Campaign ID coverage', mk.campaignIdCov + '%', mk.campaignTotal + ' campaigns · Scheme ID coverage ' + mk.schemeIdCov + '%'),
     kpiCard('users', 'amber', 'Role / JD / KPI', mk.roleKpiCoverage + '%', mk.roleTotal + ' roles mapped in the master'),
@@ -5386,7 +5386,7 @@ function renderDashboard() {
     : `<p class="muted small">Nothing needs attention right now.</p>`;
 
   return `
-    ${pageHead('Marketing Management System · FY 2026-27 → FY 2030-31', 'Marketing Control Tower', 'One full-Marketing management system — 11 processes, 34 businesses + Digital, one Brand Custodian Gateway, monthly Control Tower · single local user', addBtn('add-campaign', 'Campaign') + addBtn('add-submission', 'Submission'))}
+    ${pageHead('Marketing Management System · FY 2026-27 → FY 2030-31', 'Marketing Control Tower', 'One full-Marketing management system — 11 processes, 13 brands, one Brand Custodian Gateway, monthly Control Tower · single local user', addBtn('add-campaign', 'Campaign') + addBtn('add-submission', 'Submission'))}
     <div class="kpi-grid">${kpis}</div>
 
     <div class="callout mt-16">${icon('shield', 18)}<div><strong>Guardrails:</strong> no currency (use %, ratios, counts, tiers, timeframes) · aligned, not certified (ISO 9001 clause families) · role-title owners only, no personal data · targets are variables re-set each cycle · decision rights respected (CBDO / CFO / Legal / Internal Audit).</div></div>
@@ -5611,9 +5611,9 @@ function renderGateway() {
   }).join('');
 
   return `
-    ${pageHead('Brand Custodian Gateway', 'Brand Custodian Gateway', 'One gateway record per SBU · G0 Register → G1 Plan → G2 Evidence → G3 Review → G4 Renew · 34 businesses across 7 sectors + cross-SBU Digital', addBtn('add-sbu', 'SBU'))}
+    ${pageHead('Brand Custodian Gateway', 'Brand Custodian Gateway', 'One gateway record per SBU · G0 Register → G1 Plan → G2 Evidence → G3 Review → G4 Renew · 13 brands across 5 sectors', addBtn('add-sbu', 'SBU'))}
     <div class="stat-grid">
-      ${statCard('Gateway records', String(mk.sbuTotal), '34 businesses + cross-SBU Digital')}
+      ${statCard('Gateway records', String(mk.sbuTotal), '13 brands')}
       ${statCard('Active (ICP)', String(mk.gcount.Active), mk.gatewayRatio + '% of all records', 'tone-success')}
       ${statCard('To activate', String(mk.gcount.Activate), 'G0–G1 — activate by 28 Feb 2027', 'tone-warning')}
       ${statCard('Amber / Lapsed', mk.gcount.Amber + ' / ' + mk.gcount.Lapsed, 'Evidence gap / no annual renewal', (mk.gcount.Amber + mk.gcount.Lapsed) ? 'tone-danger' : '')}
