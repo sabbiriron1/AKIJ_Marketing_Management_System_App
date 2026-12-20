@@ -1,0 +1,260 @@
+-- =====================================================================
+-- AKIJ Resource Marketing Management System — Supabase schema (phase 1)
+-- Sign-in + function-based access. Run once in Supabase → SQL Editor,
+-- then run seed.sql. Safe to re-run: objects are created if missing and
+-- policies are dropped and re-created.
+--
+-- Roles (see docs/LOGIN_ACCESS_PLAN.md):
+--   employee   — own calendar; own function's operations
+--   lead       — everything in their function, incl. team calendars
+--   oversight  — Strategic Planning: reads every function; owns shared registers
+--   leadership — read-only across everything
+--   admin      — oversight rights + users & roles
+--
+-- Every rule below is enforced by the database (row-level security),
+-- not by the web page.
+-- =====================================================================
+
+create schema if not exists app;
+
+-- ---------------------------------------------------------------------
+-- Tables
+-- ---------------------------------------------------------------------
+create table if not exists public.employees (
+  enroll        text primary key,                 -- employee ID, e.g. 569816
+  name          text not null unique,             -- must match the name in the app roster
+  email         text unique,                      -- sign-in address (lower-case)
+  role          text not null default 'employee'
+                check (role in ('employee','lead','oversight','leadership','admin')),
+  function_key  text not null
+                check (function_key in ('sp','brand','creative','motion','digital','ooh','pr','crm','bd')),
+  designation   text,
+  supervisor    text,
+  active        boolean not null default true,
+  updated_at    timestamptz not null default now()
+);
+
+-- One row per employee: their calendar / JD tasks (the app's state.calendar).
+create table if not exists public.employee_state (
+  enroll      text primary key references public.employees(enroll) on delete cascade,
+  data        jsonb not null default '{}'::jsonb,
+  updated_at  timestamptz not null default now(),
+  updated_by  text
+);
+
+-- Registers stored as documents.
+--   function_key null  → shared register (strategy, governance, reference, martech)
+--   function_key set   → register owned by that function (e.g. 'pr', 'brand')
+create table if not exists public.docs (
+  key           text primary key,
+  function_key  text check (function_key in ('sp','brand','creative','motion','digital','ooh','pr','crm','bd')),
+  data          jsonb not null default '{}'::jsonb,
+  updated_at    timestamptz not null default now(),
+  updated_by    text
+);
+
+-- Function operations: one row per logged item (the app's state.fnOps).
+create table if not exists public.fn_ops (
+  id          text primary key,
+  fn          text not null check (fn in ('sp','brand','creative','motion','digital','ooh','pr','crm','bd')),
+  reg         text not null,
+  data        jsonb not null default '{}'::jsonb,
+  created_by  text references public.employees(enroll),
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now(),
+  updated_by  text
+);
+create index if not exists fn_ops_fn_idx on public.fn_ops(fn);
+
+-- Who changed what, when. Written only by triggers; nobody can edit it.
+create table if not exists public.audit_log (
+  id          bigint generated always as identity primary key,
+  at          timestamptz not null default now(),
+  actor       text,
+  actor_email text,
+  tbl         text not null,
+  row_key     text,
+  action      text not null,
+  detail      jsonb
+);
+
+-- ---------------------------------------------------------------------
+-- Who is signed in (helpers used by the policies)
+-- ---------------------------------------------------------------------
+create or replace function app.jwt_email() returns text
+language sql stable as $$
+  select lower(coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'email', ''))
+$$;
+
+create or replace function app.me() returns public.employees
+language sql stable security definer set search_path = public, app as $$
+  select e.* from public.employees e
+  where e.active and e.email is not null and lower(e.email) = app.jwt_email()
+  limit 1
+$$;
+
+create or replace function app.my_enroll() returns text
+language sql stable security definer set search_path = public, app as $$ select (app.me()).enroll $$;
+
+create or replace function app.my_role() returns text
+language sql stable security definer set search_path = public, app as $$ select (app.me()).role $$;
+
+create or replace function app.my_fn() returns text
+language sql stable security definer set search_path = public, app as $$ select (app.me()).function_key $$;
+
+-- Can read everything (Strategic oversight, leadership, admin).
+create or replace function app.sees_all() returns boolean
+language sql stable security definer set search_path = public, app as $$
+  select coalesce(app.my_role() in ('oversight','leadership','admin'), false)
+$$;
+
+-- Owns the shared registers (strategy, governance, reference).
+create or replace function app.is_steward() returns boolean
+language sql stable security definer set search_path = public, app as $$
+  select coalesce(app.my_role() in ('oversight','admin'), false)
+$$;
+
+create or replace function app.fn_of(p_enroll text) returns text
+language sql stable security definer set search_path = public, app as $$
+  select function_key from public.employees where enroll = p_enroll
+$$;
+
+-- Used by the sign-in page to say "this email is not registered" before sending a link.
+create or replace function public.is_registered_email(p_email text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.employees where active and lower(email) = lower(trim(p_email)))
+$$;
+
+-- The signed-in person's own record (role, function) for the app.
+create or replace function public.my_profile() returns public.employees
+language sql stable security definer set search_path = public, app as $$ select app.me() $$;
+
+-- ---------------------------------------------------------------------
+-- Timestamps and audit
+-- ---------------------------------------------------------------------
+create or replace function app.touch() returns trigger
+language plpgsql as $$
+begin
+  new.updated_at := now();
+  if tg_table_name <> 'employees' then new.updated_by := app.my_enroll(); end if;
+  return new;
+end $$;
+
+create or replace function app.audit() returns trigger
+language plpgsql security definer set search_path = public, app as $$
+declare
+  k text;
+  d jsonb;
+begin
+  if tg_op = 'DELETE' then
+    k := coalesce(to_jsonb(old) ->> 'key', to_jsonb(old) ->> 'id', to_jsonb(old) ->> 'enroll');
+    d := case when tg_table_name in ('fn_ops','employees') then to_jsonb(old) else null end;
+  else
+    k := coalesce(to_jsonb(new) ->> 'key', to_jsonb(new) ->> 'id', to_jsonb(new) ->> 'enroll');
+    d := case when tg_table_name in ('fn_ops','employees') then to_jsonb(new) else null end;
+  end if;
+  insert into public.audit_log(actor, actor_email, tbl, row_key, action, detail)
+  values (app.my_enroll(), app.jwt_email(), tg_table_name, k, lower(tg_op), d);
+  return null;
+end $$;
+
+do $$
+declare t text;
+begin
+  foreach t in array array['employees','employee_state','docs','fn_ops'] loop
+    execute format('drop trigger if exists %I_touch on public.%I', t, t);
+    execute format('create trigger %I_touch before insert or update on public.%I for each row execute function app.touch()', t, t);
+    execute format('drop trigger if exists %I_audit on public.%I', t, t);
+    execute format('create trigger %I_audit after insert or update or delete on public.%I for each row execute function app.audit()', t, t);
+  end loop;
+end $$;
+
+-- ---------------------------------------------------------------------
+-- Row-level security
+-- ---------------------------------------------------------------------
+alter table public.employees      enable row level security;
+alter table public.employee_state enable row level security;
+alter table public.docs           enable row level security;
+alter table public.fn_ops         enable row level security;
+alter table public.audit_log      enable row level security;
+
+-- employees: every registered person can read the roster (names for owner /
+-- sign-off lists); only admins change it.
+drop policy if exists employees_read  on public.employees;
+drop policy if exists employees_admin on public.employees;
+create policy employees_read  on public.employees for select to authenticated
+  using (app.me() is not null);
+create policy employees_admin on public.employees for all to authenticated
+  using (app.my_role() = 'admin') with check (app.my_role() = 'admin');
+
+-- employee_state (calendars):
+--   read  — yourself, your function team, and oversight / leadership / admin
+--   write — yourself, or the lead of your function
+drop policy if exists es_read   on public.employee_state;
+drop policy if exists es_insert on public.employee_state;
+drop policy if exists es_update on public.employee_state;
+drop policy if exists es_delete on public.employee_state;
+create policy es_read on public.employee_state for select to authenticated using (
+  enroll = app.my_enroll() or app.sees_all() or app.fn_of(enroll) = app.my_fn());
+create policy es_insert on public.employee_state for insert to authenticated with check (
+  enroll = app.my_enroll() or (app.my_role() = 'lead' and app.fn_of(enroll) = app.my_fn()));
+create policy es_update on public.employee_state for update to authenticated
+  using      (enroll = app.my_enroll() or (app.my_role() = 'lead' and app.fn_of(enroll) = app.my_fn()))
+  with check (enroll = app.my_enroll() or (app.my_role() = 'lead' and app.fn_of(enroll) = app.my_fn()));
+create policy es_delete on public.employee_state for delete to authenticated using (app.my_role() = 'admin');
+
+-- docs:
+--   shared (function_key null) — everyone registered reads; oversight / admin write
+--   function-owned             — that function + oversight / leadership / admin read;
+--                                members of that function write
+drop policy if exists docs_read   on public.docs;
+drop policy if exists docs_insert on public.docs;
+drop policy if exists docs_update on public.docs;
+drop policy if exists docs_delete on public.docs;
+create policy docs_read on public.docs for select to authenticated using (
+  app.me() is not null and (function_key is null or function_key = app.my_fn() or app.sees_all()));
+create policy docs_insert on public.docs for insert to authenticated with check (
+  (function_key is null and (app.is_steward() or (key = 'martech' and app.my_role() = 'lead')))
+  or (function_key is not null and function_key = app.my_fn() and app.my_role() <> 'leadership'));
+create policy docs_update on public.docs for update to authenticated
+  using (
+    (function_key is null and (app.is_steward() or (key = 'martech' and app.my_role() = 'lead')))
+    or (function_key is not null and function_key = app.my_fn() and app.my_role() <> 'leadership'))
+  with check (
+    (function_key is null and (app.is_steward() or (key = 'martech' and app.my_role() = 'lead')))
+    or (function_key is not null and function_key = app.my_fn() and app.my_role() <> 'leadership'));
+create policy docs_delete on public.docs for delete to authenticated using (app.my_role() = 'admin');
+
+-- fn_ops (function operations):
+--   read   — that function + oversight / leadership / admin
+--   add    — members of that function (recorded as the creator)
+--   change — the creator, or the lead of that function
+drop policy if exists ops_read   on public.fn_ops;
+drop policy if exists ops_insert on public.fn_ops;
+drop policy if exists ops_update on public.fn_ops;
+drop policy if exists ops_delete on public.fn_ops;
+create policy ops_read on public.fn_ops for select to authenticated using (
+  app.me() is not null and (fn = app.my_fn() or app.sees_all()));
+create policy ops_insert on public.fn_ops for insert to authenticated with check (
+  fn = app.my_fn() and created_by = app.my_enroll() and app.my_role() <> 'leadership');
+create policy ops_update on public.fn_ops for update to authenticated
+  using      (fn = app.my_fn() and (created_by = app.my_enroll() or app.my_role() = 'lead'))
+  with check (fn = app.my_fn() and (created_by = app.my_enroll() or app.my_role() = 'lead'));
+create policy ops_delete on public.fn_ops for delete to authenticated using (
+  fn = app.my_fn() and (created_by = app.my_enroll() or app.my_role() = 'lead'));
+
+-- audit_log: oversight and admin read; nobody writes directly.
+drop policy if exists audit_read on public.audit_log;
+create policy audit_read on public.audit_log for select to authenticated using (app.is_steward());
+
+-- ---------------------------------------------------------------------
+-- Grants (Supabase roles). Anonymous visitors get nothing except the
+-- "is this email registered?" check on the sign-in page.
+-- ---------------------------------------------------------------------
+grant usage on schema app to authenticated;
+grant execute on all functions in schema app to authenticated;
+grant select, insert, update, delete on public.employees, public.employee_state, public.docs, public.fn_ops to authenticated;
+grant select on public.audit_log to authenticated;
+revoke all on public.employees, public.employee_state, public.docs, public.fn_ops, public.audit_log from anon;
+grant execute on function public.is_registered_email(text) to anon, authenticated;
+grant execute on function public.my_profile() to authenticated;
