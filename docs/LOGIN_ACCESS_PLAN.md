@@ -94,7 +94,8 @@ Every calendar activity now records a **Task objective** (Revenue, Market Share 
 - **The recipient** sees a red count on the bell in the top bar (checked every minute and whenever the tab is reopened). In **Task orders → For me** they press **Receive**, which puts the activity, with its objective, details and evidence, into their own calendar.
 - **The sender** sees their orders under **Sent by me** and can **Withdraw** one until it is received.
 - The database enforces all of this (`public.task_orders`, `public.receive_task_order()`), and every send, receive and withdrawal goes into the audit log.
-- Notifications are inside the web app only; no email is sent.
+- Notifications arrive live (Supabase Realtime) in the bell, and the browser tab shows the count, e.g. "(3) AKIJ Resource …".
+- **Desktop notifications:** in the bell panel, **Turn on desktop notifications** (the browser asks once). Windows then shows a notice for new tasks, status updates and sign-off results while the site is open in any tab and you are not looking at it; clicking it opens the panel. No email is sent, and nothing arrives while the site is fully closed.
 
 ### Sign-off review (built)
 

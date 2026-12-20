@@ -11150,6 +11150,7 @@ function handleAction(action, id, el) {
     case 'orders-tab': orders.tab = el.dataset.tab; renderOrdersModal(); return;
     case 'so-decide': signoffDecideAsk([id], el.dataset.decision); return;
     case 'so-decide-all': signoffDecideAsk(soToDecide().map(x => x.id), el.dataset.decision); return;
+    case 'desktop-notify': desktopToggle(); return;
     case 'so-seen-all': signoffMarkSeen(soUnseen().map(x => x.id)); return;
     case 'mine-seen-all': signoffMarkSeen(soMineUnseen().map(x => x.id)); return;
     case 'receive-order': receiveOrder(id); return;
@@ -26030,7 +26031,7 @@ async function ordersLoad(notify) {
     if (newSo.length) msgs.push(newSo.length > 1 ? newSo.length + ' new sign-off updates' : soLine(newSo[0]));
     const newDec = orders.so.filter(x => x.owner_enroll === me && x.decision && x.decision !== 'pending' && before[x.id] && before[x.id] !== x.decision);
     if (newDec.length) msgs.push(newDec.length > 1 ? newDec.length + ' of your activities were reviewed' : '"' + newDec[0].activity + '" — ' + DECISIONS[newDec[0].decision].label.toLowerCase() + ' by ' + nameOfEnroll(newDec[0].signoff_enroll));
-    if (msgs.length) toast(msgs.join(' · ') + ' — open the bell to see.', 'info');
+    if (msgs.length) { toast(msgs.join(' · ') + ' — open the bell to see.', 'info'); desktopNotify(msgs); }
   }
   orders.loaded = true;
   renderOrdersBell();
@@ -26043,6 +26044,10 @@ function ordersStart() {
   orders.started = true;
   ordersLoad(false);
   ordersLive();
+  if (desktopState() === 'ask' && !localStorage.getItem(DESKTOP_KEY + '_hinted')) {
+    localStorage.setItem(DESKTOP_KEY + '_hinted', '1');
+    setTimeout(() => toast('Tip: open the bell and turn on desktop notifications to get Windows notices for new tasks and sign-offs.', 'info'), 2500);
+  }
   /* backup check, in case the live connection drops */
   setInterval(() => { if (!document.hidden) ordersLoad(true); }, 20000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) ordersLoad(true); });
@@ -26092,6 +26097,58 @@ function renderOrdersBell() {
   b.title = parts.length ? parts.join(' · ') : 'Notifications';
   b.setAttribute('aria-label', b.title);
   b.innerHTML = icon('bell', 17) + (n ? `<span class="bell-count">${n > 99 ? '99+' : n}</span>` : '');
+  /* the browser tab shows the count too, e.g. "(3) AKIJ Resource — …" */
+  const base = document.title.replace(/^\(\d+\+?\) /, '');
+  document.title = n ? '(' + (n > 99 ? '99+' : n) + ') ' + base : base;
+}
+
+/* ---- Desktop notifications (Windows / macOS) while the site is open in a tab ---- */
+const DESKTOP_KEY = 'mms_desktop_notify';
+function desktopSupported() { return typeof window.Notification === 'function' && window.isSecureContext; }
+function desktopState() {
+  if (!desktopSupported()) return 'unsupported';
+  if (Notification.permission === 'denied') return 'blocked';
+  if (Notification.permission === 'granted') return localStorage.getItem(DESKTOP_KEY) === 'off' ? 'off' : 'on';
+  return 'ask';
+}
+async function desktopToggle() {
+  const st = desktopState();
+  if (st === 'unsupported') { toast('This browser cannot show desktop notifications.', 'warning'); return; }
+  if (st === 'blocked') { toast('Desktop notifications are blocked for this site. Allow them from the padlock icon next to the address, then reload.', 'warning'); return; }
+  if (st === 'on') { localStorage.setItem(DESKTOP_KEY, 'off'); toast('Desktop notifications turned off.', 'info'); }
+  else {
+    let perm = Notification.permission;
+    if (perm !== 'granted') perm = await Notification.requestPermission();
+    if (perm === 'granted') {
+      localStorage.setItem(DESKTOP_KEY, 'on');
+      desktopShow('Desktop notifications are on', 'You will get a notice here for new tasks, status updates and sign-off results.', 'mms-test');
+      toast('Desktop notifications turned on.', 'success');
+    } else toast('Desktop notifications were not allowed.', 'warning');
+  }
+  if ($('#ordersModal')) renderOrdersModal();
+}
+function desktopShow(title, body, tag) {
+  try {
+    const n = new Notification(title, { body, tag: tag || 'mms-notify', renotify: true, icon: desktopIcon() });
+    n.onclick = () => { window.focus(); try { openOrdersModal(); } catch (e) { /* page not ready */ } n.close(); };
+    setTimeout(() => n.close(), 15000);
+  } catch (e) { /* some browsers only allow notifications from a service worker */ }
+}
+function desktopIcon() {
+  const l = document.querySelector('link[rel~="icon"]');
+  return l ? l.href : undefined;
+}
+/* shown when the tab is in the background or the window is not in front; otherwise the in-page message is enough */
+function desktopNotify(msgs) {
+  if (desktopState() !== 'on' || !msgs.length) return;
+  if (!document.hidden && document.hasFocus()) return;
+  desktopShow('AKIJ Marketing — ' + (msgs.length > 1 ? msgs.length + ' updates' : 'new update'), msgs.join('\n'));
+}
+function desktopButton() {
+  const st = desktopState();
+  if (st === 'unsupported') return '';
+  const label = st === 'on' ? 'Desktop notifications: on' : st === 'off' ? 'Turn on desktop notifications' : st === 'blocked' ? 'Desktop notifications blocked' : 'Turn on desktop notifications';
+  return `<button type="button" class="btn sm${st === 'on' ? '' : ' primary'}" data-action="desktop-notify" title="${st === 'on' ? 'Click to turn off' : 'Get a Windows notice when something new arrives'}">${icon('bell', 14)}<span>${esc(label)}</span></button>`;
 }
 
 /* ---- sign-off: tell the sign-off person about your own activity ---- */
@@ -26300,7 +26357,7 @@ function renderOrdersModal() {
     </div>
     <div class="modal-body">
       <div class="tabs">${tabBtn('in', 'Task orders', c.orders)}${tabBtn('so', 'Sign-off', c.so)}${tabBtn('mine', 'My reviews', c.mine)}${tabBtn('out', 'Sent by me', 0)}</div>
-      ${tools ? `<div class="order-actions mt-12" style="justify-content:flex-start">${tools}</div>` : ''}
+      ${(tools || desktopButton()) ? `<div class="order-actions mt-12" style="justify-content:flex-start">${tools}<span style="flex:1"></span>${desktopButton()}</div>` : ''}
       <div class="table-wrap flat mt-12">${body}</div>
     </div>
     <div class="modal-foot">
