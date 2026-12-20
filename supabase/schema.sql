@@ -115,10 +115,11 @@ create table if not exists public.signoff_events (
 );
 create index if not exists signoff_events_so_idx    on public.signoff_events(signoff_enroll, created_at desc);
 create index if not exists signoff_events_owner_idx on public.signoff_events(owner_enroll, created_at desc);
--- The sign-off person can ask for evidence on any item; the owner answers with it.
-alter table public.signoff_events add column if not exists ev_request      text;
-alter table public.signoff_events add column if not exists ev_requested_at timestamptz;
-alter table public.signoff_events add column if not exists ev_given_at     timestamptz;
+-- Revisions: the sign-off person can tick what must be updated; the owner resubmits a new
+-- 'done' item that points to the one sent back (prev_id) and lists what changed.
+alter table public.signoff_events add column if not exists revision_fields text[];
+alter table public.signoff_events add column if not exists prev_id text references public.signoff_events(id) on delete set null;
+alter table public.signoff_events add column if not exists changes jsonb;
 
 -- Who changed what, when. Written only by triggers; nobody can edit it.
 create table if not exists public.audit_log (
@@ -427,7 +428,7 @@ create policy to_withdraw on public.task_orders for delete to authenticated usin
 --   create  — only about your own work, to another active person, as new and undecided
 --   decide  — only the sign-off person, through public.signoff_decide()
 --   seen    — each side marks its own copy, through public.signoff_mark_seen()
---   evidence — the sign-off person asks (signoff_ask_evidence), the owner answers (signoff_give_evidence)
+--   resubmit — a new 'done' item answering your own item that was sent back for revision, once
 alter table public.signoff_events enable row level security;
 drop policy if exists so_read   on public.signoff_events;
 drop policy if exists so_insert on public.signoff_events;
@@ -439,18 +440,28 @@ create policy so_insert on public.signoff_events for insert to authenticated wit
   and signoff_enroll <> owner_enroll
   and exists (select 1 from public.employees t where t.enroll = signoff_enroll and t.active)
   and seen_at is null and decided_at is null and decision_note is null and owner_seen_at is null
-  and (decision is null or decision = 'pending')
-  and ev_request is null and ev_requested_at is null and ev_given_at is null);
+  and (decision is null or decision = 'pending') and revision_fields is null
+  and (prev_id is null or (kind = 'done'
+       and exists (select 1 from public.signoff_events p where p.id = signoff_events.prev_id
+                   and p.owner_enroll = app.my_enroll() and p.signoff_enroll = signoff_events.signoff_enroll
+                   and p.decision = 'revision')
+       and not exists (select 1 from public.signoff_events q where q.prev_id = signoff_events.prev_id))));
 create policy so_delete on public.signoff_events for delete to authenticated using (app.my_role() = 'admin');
 
--- The sign-off person approves, sends back for revision, or rejects 'done' items.
-create or replace function public.signoff_decide(p_ids text[], p_decision text, p_note text default null)
+-- The sign-off person approves, sends back for revision (optionally ticking what must be
+-- updated), or rejects 'done' items.
+drop function if exists public.signoff_decide(text[], text, text);
+create or replace function public.signoff_decide(p_ids text[], p_decision text, p_note text default null, p_fields text[] default null)
 returns integer language plpgsql volatile security definer set search_path = public, app as $$
 declare n integer;
 begin
   if p_decision not in ('approved','revision','rejected') then raise exception 'Unknown decision'; end if;
+  if p_fields is not null and not (p_fields <@ array['note','evidence','details','hours','objective']) then
+    raise exception 'Unknown field to update';
+  end if;
   update public.signoff_events
      set decision = p_decision, decision_note = nullif(trim(p_note), ''), decided_at = now(),
+         revision_fields = case when p_decision = 'revision' then nullif(p_fields, '{}') end,
          seen_at = coalesce(seen_at, now()), owner_seen_at = null
    where id = any(p_ids) and signoff_enroll = app.my_enroll() and kind = 'done' and decision = 'pending';
   get diagnostics n = row_count;
@@ -463,41 +474,12 @@ language plpgsql volatile security definer set search_path = public, app as $$
 declare a integer; b integer;
 begin
   update public.signoff_events set seen_at = now()
-   where id = any(p_ids) and signoff_enroll = app.my_enroll() and seen_at is null and (kind <> 'done' or ev_given_at is not null);
+   where id = any(p_ids) and signoff_enroll = app.my_enroll() and seen_at is null and kind <> 'done';
   get diagnostics a = row_count;
   update public.signoff_events set owner_seen_at = now()
-   where id = any(p_ids) and owner_enroll = app.my_enroll() and owner_seen_at is null
-     and (decision in ('approved','revision','rejected') or ev_requested_at is not null);
+   where id = any(p_ids) and owner_enroll = app.my_enroll() and decision in ('approved','revision','rejected') and owner_seen_at is null;
   get diagnostics b = row_count;
   return a + b;
-end $$;
-
--- The sign-off person asks for evidence (or better evidence) on items still open to them:
--- any received / status notice, or a 'done' item not yet decided. Asking again replaces the request.
-create or replace function public.signoff_ask_evidence(p_ids text[], p_note text default null)
-returns integer language plpgsql volatile security definer set search_path = public, app as $$
-declare n integer;
-begin
-  update public.signoff_events
-     set ev_request = coalesce(nullif(trim(p_note), ''), 'Please add evidence for this activity.'),
-         ev_requested_at = now(), ev_given_at = null, owner_seen_at = null, seen_at = coalesce(seen_at, now())
-   where id = any(p_ids) and signoff_enroll = app.my_enroll() and (kind <> 'done' or decision = 'pending');
-  get diagnostics n = row_count;
-  return n;
-end $$;
-
--- The owner answers an open evidence request; the sign-off person is notified again.
-create or replace function public.signoff_give_evidence(p_id text, p_evidence text, p_note text default null)
-returns integer language plpgsql volatile security definer set search_path = public, app as $$
-declare n integer;
-begin
-  if nullif(trim(p_evidence), '') is null then raise exception 'Evidence is required'; end if;
-  update public.signoff_events
-     set evidence = trim(p_evidence), note = coalesce(nullif(trim(p_note), ''), note),
-         ev_given_at = now(), seen_at = null, owner_seen_at = coalesce(owner_seen_at, now())
-   where id = p_id and owner_enroll = app.my_enroll() and ev_requested_at is not null and ev_given_at is null;
-  get diagnostics n = row_count;
-  return n;
 end $$;
 
 -- The recipient marks an order received (no other change is possible).
@@ -522,14 +504,10 @@ revoke execute on function public.receive_task_order(text) from public, anon;
 grant execute on function public.receive_task_order(text) to authenticated;
 grant select, insert, delete on public.signoff_events to authenticated;
 revoke all on public.signoff_events from anon;
-revoke execute on function public.signoff_decide(text[], text, text) from public, anon;
+revoke execute on function public.signoff_decide(text[], text, text, text[]) from public, anon;
 revoke execute on function public.signoff_mark_seen(text[]) from public, anon;
-grant execute on function public.signoff_decide(text[], text, text) to authenticated;
+grant execute on function public.signoff_decide(text[], text, text, text[]) to authenticated;
 grant execute on function public.signoff_mark_seen(text[]) to authenticated;
-revoke execute on function public.signoff_ask_evidence(text[], text) from public, anon;
-revoke execute on function public.signoff_give_evidence(text, text, text) from public, anon;
-grant execute on function public.signoff_ask_evidence(text[], text) to authenticated;
-grant execute on function public.signoff_give_evidence(text, text, text) to authenticated;
 revoke all on public.employees, public.employee_state, public.docs, public.fn_ops, public.audit_log from anon;
 grant execute on function public.is_registered_email(text) to anon, authenticated;
 grant execute on function public.my_profile() to authenticated;
