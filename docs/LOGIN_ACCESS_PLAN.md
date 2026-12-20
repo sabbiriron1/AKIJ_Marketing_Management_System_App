@@ -96,6 +96,17 @@ Every calendar activity now records a **Task objective** (Revenue, Market Share 
 - The database enforces all of this (`public.task_orders`, `public.receive_task_order()`), and every send, receive and withdrawal goes into the audit log.
 - Notifications are inside the web app only; no email is sent.
 
+### Sign-off review (built)
+
+- The **day view** shows each activity's **Category** (✦ Innovative or Repetitive) and **Sign-off** person, with the latest review result.
+- The **sign-off person** (the *Sign-off* field of the activity) is notified in the bell when the owner:
+  - receives a task order;
+  - changes an activity's status (with the time, and the day for repeating activities);
+  - marks it **Done**. The owner is asked for evidence and a note, and the item waits for review. Cancelling puts the status back.
+- In **Notifications → Sign-off** the sign-off person can **Approve**, ask for a **Revision** (a comment is required) or **Reject**, one at a time or with **Approve all / Reject all**.
+- The owner sees the results in **Notifications → My reviews** and on the activity in the day view.
+- Only status changes the owner makes on their **own** calendar send notices. The database checks that an item can only be filed about your own work, and only the named sign-off person can decide it (`public.signoff_events`, `signoff_decide()`, `signoff_mark_seen()`).
+
 ---
 
 ## 5. What changes in the app

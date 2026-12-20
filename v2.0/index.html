@@ -1407,7 +1407,7 @@ html, body { overscroll-behavior-y: contain; }
             <input id="empSearch" type="text" role="combobox" aria-label="Search and select employee" aria-autocomplete="list" aria-expanded="false" aria-controls="empList" placeholder="Search employee…" autocomplete="off" spellcheck="false">
             <div class="emp-list" id="empList" role="listbox" hidden></div>
           </div>
-          <button type="button" class="icon-btn orders-bell" id="ordersBell" data-action="open-orders" title="Task orders" aria-label="Task orders" hidden></button>
+          <button type="button" class="icon-btn orders-bell" id="ordersBell" data-action="open-orders" title="Notifications" aria-label="Notifications" hidden></button>
           <div class="cloud-user" id="cloudUser" hidden></div>
           <button type="button" class="icon-btn" id="themeBtn" data-action="toggle-theme" title="Toggle light / dark" aria-label="Toggle light / dark"></button>
         </div>
@@ -6526,7 +6526,10 @@ function closeModal() {
   const root = $('#modalRoot');
   if (root) root.innerHTML = '';
   document.body.classList.remove('modal-open');
+  const ms = modalState;
   modalState = null;
+  /* a form closed without submitting can undo what opened it */
+  if (ms && ms.onCancel && !ms.submitted) ms.onCancel();
 }
 
 /* ---------------- Searchable dropdown ("combo") for form fields: type to filter, or open the full list ---------------- */
@@ -6824,7 +6827,7 @@ function openFormModal(cfg) {
       </div>
     </div>`;
   document.body.classList.add('modal-open');
-  modalState = { fields, onSubmit: cfg.onSubmit };
+  modalState = { fields, onSubmit: cfg.onSubmit, onCancel: cfg.onCancel };
   const form = $('#modalForm');
   initCombos(form);
   initMultis(form);
@@ -6858,8 +6861,9 @@ function openFormModal(cfg) {
       toast('Please fill the required fields.', 'warning');
       return;
     }
-    const keepOpen = modalState.onSubmit(vals);
-    if (keepOpen !== false) closeModal();
+    const ms = modalState;
+    const keepOpen = ms.onSubmit(vals);
+    if (keepOpen !== false) { ms.submitted = true; closeModal(); }
   });
   const first = form.querySelector('input:not([type=checkbox]), select, textarea');
   if (first) setTimeout(() => first.focus(), 30);
@@ -9334,6 +9338,7 @@ function taskOptions(current) {
 }
 const TASK_OBJECTIVES = ['Revenue', 'Market Share', 'Brand Equity'];
 const OBJECTIVE_TONE = { 'Revenue': 'success', 'Market Share': 'info', 'Brand Equity': 'purple' };
+function categoryBadge(c) { return c && c.category === 'Innovative' ? badge('✦ Innovative', 'purple') : badge('Repetitive', 'neutral'); }
 function objectiveBadge(o) { return o ? badge(o, OBJECTIVE_TONE[o] || 'neutral') : ''; }
 /* Task objective, what will be done, and proof — asked when an activity is scheduled (not in My Tasks) */
 function activityDetailFields(mode) {
@@ -9352,7 +9357,7 @@ function calendarFields(prefill, mode) {
     { name: 'endDate', label: 'End date', type: 'date' },
     { name: 'frequency', label: 'Frequency', type: 'select', required: true, options: Object.keys(FREQUENCY).map(k => ({ value: k, label: FREQUENCY[k].label })), hint: 'Recurs from the start date; inside a range it repeats only within start → end.' },
     { name: 'status', label: 'Status', type: 'select', required: true, options: Object.keys(CAL_STATUS).map(k => ({ value: k, label: CAL_STATUS[k].label })) },
-    { name: 'category', label: 'Type', type: 'select', required: true, options: [{ value: 'Repetitive', label: 'Repetitive (routine)' }, { value: 'Innovative', label: 'Innovative (✦ new ideas)' }] },
+    { name: 'category', label: 'Task category', type: 'select', required: true, options: [{ value: 'Repetitive', label: 'Repetitive (routine work)' }, { value: 'Innovative', label: '✦ Innovative (new ideas)' }], hint: 'Innovative = new ideas and improvements; Repetitive = routine work.' },
     { name: 'hours', label: 'Hours', type: 'number', min: 0.5, step: 0.5, placeholder: '1' },
     { name: 'weekdays', label: 'Repeat on days (Weekly)', type: 'checks', full: true, options: [{ name: '0', label: 'Sun' }, { name: '1', label: 'Mon' }, { name: '2', label: 'Tue' }, { name: '3', label: 'Wed' }, { name: '4', label: 'Thu' }, { name: '5', label: 'Fri' }, { name: '6', label: 'Sat' }], hint: "Select one or more days. If none are selected, it repeats on the start date's weekday." },
     { name: 'monthlyMode', label: 'Monthly pattern', type: 'select', required: true, options: [{ value: 'day', label: 'Same day of month as start date' }, { value: 'last_days', label: 'Last N days of every month' }], hint: 'Use "Last N days" for month-end work such as the newsletter editorial window.' },
@@ -9442,6 +9447,14 @@ function calColor(c) {
   };
 }
 
+/* set one day's status (or the whole activity's, for a one-off) */
+function calSetStatus(c, ds, value) {
+  const isSingle = (c.frequency || 'once') === 'once' && c.timeline !== 'range';
+  if (isSingle || !ds) { c.status = value; return; }
+  if (!c.statusOverrides) c.statusOverrides = {};
+  if (value === (c.status || 'not_started')) delete c.statusOverrides[ds];
+  else c.statusOverrides[ds] = value;
+}
 function calStatusOn(c, ds) {
   if (ds && c && c.statusOverrides && c.statusOverrides[ds]) return c.statusOverrides[ds];
   return (c && c.status) || 'not_started';
@@ -9455,10 +9468,12 @@ function openCalendarDay(ds) {
     const col = calColor(c);
     return `<tr>
       <td><div class="day-act-wrap"><span class="day-act-color" style="background:${col.border}"></span><div><div class="cell-title">${c.category === 'Innovative' ? '✦ ' : ''}${esc(c.activity)} ${objectiveBadge(c.objective)}</div>${c.period ? `<div class="cell-sub">${esc(c.period)}</div>` : ''}${c.details ? `<div class="cell-sub">${esc(c.details)}</div>` : ''}${c.evidence ? `<div class="cell-sub">Evidence: ${esc(c.evidence)}</div>` : ''}${c.assignedBy ? `<div class="cell-sub">Assigned by ${esc(c.assignedBy)}</div>` : ''}</div></div></td>
+      <td class="nowrap">${categoryBadge(c)}</td>
       <td>${esc(frequencyTitle(c))}</td>
       <td class="nowrap">${c.hours != null ? esc(c.hours) + 'h' : '—'}</td>
       <td>${inlineSelect('calendar-occurrence-status', c.id, Object.keys(CAL_STATUS).map(k => ({ value: k, label: CAL_STATUS[k].label })), curStatus, '', 'data-date="' + esc(ds) + '"')}</td>
       <td>${esc(c.owner || '—')}</td>
+      <td>${esc(personName(c.signoff) || '—')}${signoffReviewBadge(c, ds)}</td>
       <td class="right nowrap">${iconBtn('edit-calendar', c.id, 'edit', 'Edit activity')}</td>
     </tr>`;
   }).join('');
@@ -9474,7 +9489,7 @@ function openCalendarDay(ds) {
       </div>
       <div class="modal-body">
         ${items.length
-          ? `<div class="table-wrap flat"><table class="data-table day-detail-table"><thead><tr><th>Activity</th><th>Frequency</th><th>Hours</th><th>Status</th><th>Owner</th><th class="right"></th></tr></thead><tbody>${rows}</tbody></table></div>`
+          ? `<div class="table-wrap flat"><table class="data-table day-detail-table"><thead><tr><th>Activity</th><th>Category</th><th>Frequency</th><th>Hours</th><th>Status</th><th>Owner</th><th>Sign-off</th><th class="right"></th></tr></thead><tbody>${rows}</tbody></table></div>`
           : emptyState('calendar', 'No activities on this day', 'Add a new activity on this date or pick another day.')}
       </div>
       <div class="modal-foot">
@@ -9596,6 +9611,7 @@ function renderCalendar() {
       <td class="nowrap">${c.hours != null ? esc(c.hours) + 'h' : '—'}</td>
       <td class="nowrap">${badge(c.period || 'General', periodTone(c.period))}</td>
       <td><div class="day-act-wrap"><span class="day-act-color" style="background:${col.border}"></span><div><div class="cell-title">${c.category === 'Innovative' ? '✦ ' : ''}${esc(c.activity)}</div>${c.details ? `<div class="cell-sub">${esc(truncate(c.details, 90))}</div>` : ''}${c.assignedBy ? `<div class="cell-sub">Assigned by ${esc(c.assignedBy)}</div>` : ''}</div></div></td>
+      <td class="nowrap">${categoryBadge(c)}</td>
       <td>${objectiveBadge(c.objective) || '<span class="muted">—</span>'}</td>
       <td>${esc(c.owner || '—')}</td>
       <td>${esc(c.signoff || '—')}</td>
@@ -9626,8 +9642,8 @@ function renderCalendar() {
     <div class="callout mt-16">${icon('calendar', 18)}<div><strong>Continuous:</strong> coverage monitoring, sentiment analysis and corrective actions run alongside the launch and annual cycles.</div></div>
     <div class="table-wrap mt-16">
       <table class="data-table calendar-table">
-        <thead><tr><th>Date</th><th>Frequency</th><th>Hours</th><th>Period</th><th>Activity</th><th>Objective</th><th>Owner</th><th>Sign-off</th><th>Default status</th><th class="right">Actions</th></tr></thead>
-        <tbody>${rows || `<tr><td colspan="10">${emptyState('calendar', 'No calendar activities', 'Add launch or annual cycle activities.')}</td></tr>`}</tbody>
+        <thead><tr><th>Date</th><th>Frequency</th><th>Hours</th><th>Period</th><th>Activity</th><th>Category</th><th>Objective</th><th>Owner</th><th>Sign-off</th><th>Default status</th><th class="right">Actions</th></tr></thead>
+        <tbody>${rows || `<tr><td colspan="11">${emptyState('calendar', 'No calendar activities', 'Add launch or annual cycle activities.')}</td></tr>`}</tbody>
       </table>
     </div>
     <p class="muted small mt-12">${esc(periods.join(' · '))}</p>
@@ -11107,7 +11123,7 @@ function calendarForm(cal, prefill) {
     submitLabel: isEdit ? 'Save changes' : mode === 'task' ? 'Add task' : 'Add activity',
     onSubmit(v) {
       if (normalizeCalValues(v) === false) return false;
-      if (isEdit) { Object.assign(cal, v); toast('Activity updated.'); }
+      if (isEdit) { const prevSt = cal.status || 'not_started'; Object.assign(cal, v); toast('Activity updated.'); signoffOnStatus(cal, prevSt, cal.status, null); }
       else { state.calendar.push(Object.assign({ id: uid('cal') }, v)); toast('Activity added.'); }
       if (v.date) {
         const d = parseLocalDate(v.date);
@@ -11132,6 +11148,10 @@ function handleAction(action, id, el) {
     case 'assign-task': assignTaskStart(); return;
     case 'open-orders': openOrdersModal(); return;
     case 'orders-tab': orders.tab = el.dataset.tab; renderOrdersModal(); return;
+    case 'so-decide': signoffDecideAsk([id], el.dataset.decision); return;
+    case 'so-decide-all': signoffDecideAsk(soToDecide().map(x => x.id), el.dataset.decision); return;
+    case 'so-seen-all': signoffMarkSeen(soUnseen().map(x => x.id)); return;
+    case 'mine-seen-all': signoffMarkSeen(soMineUnseen().map(x => x.id)); return;
     case 'receive-order': receiveOrder(id); return;
     case 'withdraw-order': withdrawOrder(id); return;
     case 'toggle-sidebar': $('#app').classList.toggle('sidebar-open'); return;
@@ -11378,25 +11398,24 @@ function handleChange(el) {
   } else if (change === 'calendar-status') {
     const c = findById(state.calendar, id);
     if (!c) return;
+    const prev = c.status || 'not_started';
     c.status = el.value;
     save(); renderView();
     toast('Default status updated for all occurrences.');
+    signoffOnStatus(c, prev, el.value, null);
   } else if (change === 'calendar-occurrence-status') {
     const c = findById(state.calendar, id);
     if (!c) return;
     const ds = el.dataset.date;
     if (!ds) return;
     const isSingle = (c.frequency || 'once') === 'once' && c.timeline !== 'range';
-    if (isSingle) {
-      c.status = el.value;
-    } else {
-      if (!c.statusOverrides) c.statusOverrides = {};
-      if (el.value === (c.status || 'not_started')) delete c.statusOverrides[ds];
-      else c.statusOverrides[ds] = el.value;
-    }
+    const prev = calStatusOn(c, ds);
+    calSetStatus(c, ds, el.value);
     save(); renderView();
-    if ($('#modalRoot') && $('#modalRoot .day-detail-table')) openCalendarDay(ds);
+    const dayOpen = !!($('#modalRoot') && $('#modalRoot .day-detail-table'));
+    if (dayOpen) openCalendarDay(ds);
     toast('Status updated for ' + fmtDate(ds) + ' only.');
+    signoffOnStatus(c, prev, el.value, isSingle ? null : ds, dayOpen ? () => openCalendarDay(ds) : null);
   } else if (change === 'process-charter') {
     const p = findById(state.processes, id);
     if (!p) return;
@@ -25885,7 +25904,7 @@ function renderCloudUser() {
 }
 
 /* ---- Task orders: supervisors (and Strategic Planning) send tasks; the recipient receives them ---- */
-const orders = { list: [], loaded: false, tab: 'in', started: false };
+const orders = { list: [], so: [], loaded: false, tab: '', started: false };
 function normName(s) { return String(s || '').split(' (')[0].toLowerCase().replace(/[^a-z]/g, ''); }
 function nameOfEnroll(en) { const e = rosterBy('enroll', en); return e ? e.name : en; }
 function isStrategic() { return cloudSignedIn() && !isGuest() && cloud.me.function_key === 'sp'; }
@@ -25990,18 +26009,34 @@ async function sendOrders(people, v) {
 async function ordersLoad(notify) {
   if (!cloudSignedIn() || isGuest()) return;
   const me = cloud.me.enroll;
-  let r;
-  try { r = await cloud.sb.from('task_orders').select('*').or('to_enroll.eq.' + me + ',from_enroll.eq.' + me).order('created_at', { ascending: false }).limit(300); }
-  catch (e) { return; }
-  if (!r || r.error) return;
+  let r, e;
+  try {
+    [r, e] = await Promise.all([
+      cloud.sb.from('task_orders').select('*').or('to_enroll.eq.' + me + ',from_enroll.eq.' + me).order('created_at', { ascending: false }).limit(300),
+      cloud.sb.from('signoff_events').select('*').or('signoff_enroll.eq.' + me + ',owner_enroll.eq.' + me).order('created_at', { ascending: false }).limit(500)
+    ]);
+  } catch (err) { return; }
   const before = {};
-  orders.list.forEach(o => { before[o.id] = true; });
-  orders.list = r.data || [];
-  const fresh = orders.list.filter(o => o.to_enroll === me && o.status === 'sent' && !before[o.id]);
-  if (notify && orders.loaded && fresh.length) toast((fresh.length > 1 ? fresh.length + ' new task orders' : 'New task from ' + nameOfEnroll(fresh[0].from_enroll) + ': ' + fresh[0].task) + ' — open Task orders to receive.', 'info');
+  orders.list.concat(orders.so).forEach(o => { before[o.id] = o.decision || o.status || true; });
+  const sig = () => orders.so.map(x => x.id + ':' + (x.decision || '')).join(',');
+  const sigBefore = sig();
+  if (r && !r.error) orders.list = r.data || [];
+  if (e && !e.error) orders.so = e.data || [];
+  if (notify && orders.loaded) {
+    const msgs = [];
+    const newOrders = orders.list.filter(o => o.to_enroll === me && o.status === 'sent' && !before[o.id]);
+    if (newOrders.length) msgs.push(newOrders.length > 1 ? newOrders.length + ' new task orders' : 'New task from ' + nameOfEnroll(newOrders[0].from_enroll) + ': ' + newOrders[0].task);
+    const newSo = orders.so.filter(x => x.signoff_enroll === me && !before[x.id]);
+    if (newSo.length) msgs.push(newSo.length > 1 ? newSo.length + ' new sign-off updates' : soLine(newSo[0]));
+    const newDec = orders.so.filter(x => x.owner_enroll === me && x.decision && x.decision !== 'pending' && before[x.id] && before[x.id] !== x.decision);
+    if (newDec.length) msgs.push(newDec.length > 1 ? newDec.length + ' of your activities were reviewed' : '"' + newDec[0].activity + '" — ' + DECISIONS[newDec[0].decision].label.toLowerCase() + ' by ' + nameOfEnroll(newDec[0].signoff_enroll));
+    if (msgs.length) toast(msgs.join(' · ') + ' — open the bell to see.', 'info');
+  }
   orders.loaded = true;
   renderOrdersBell();
   if ($('#ordersModal')) renderOrdersModal();
+  /* review badges on the calendar: redraw only when a result changed */
+  if (sig() !== sigBefore && (ui.view === 'calendar' || ui.view === 'tasks') && !document.body.classList.contains('modal-open')) renderView();
 }
 function ordersStart() {
   if (orders.started || !cloudSignedIn() || isGuest()) return;
@@ -26011,19 +26046,147 @@ function ordersStart() {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) ordersLoad(true); });
 }
 function ordersWaiting() { return orders.list.filter(o => o.to_enroll === cloud.me.enroll && o.status === 'sent'); }
+function soForMe() { return orders.so.filter(x => x.signoff_enroll === cloud.me.enroll); }
+function soToDecide() { return soForMe().filter(x => x.kind === 'done' && x.decision === 'pending'); }
+function soUnseen() { return soForMe().filter(x => x.kind !== 'done' && !x.seen_at); }
+function soMine() { return orders.so.filter(x => x.owner_enroll === cloud.me.enroll && x.kind === 'done'); }
+function soMineUnseen() { return soMine().filter(x => x.decision !== 'pending' && !x.owner_seen_at); }
+function notifCounts() {
+  return { orders: ordersWaiting().length, so: soToDecide().length + soUnseen().length, mine: soMineUnseen().length };
+}
 function renderOrdersBell() {
   const b = $('#ordersBell');
   if (!b) return;
   if (!cloudSignedIn() || isGuest()) { b.hidden = true; return; }
-  const n = ordersWaiting().length;
+  const c = notifCounts(), n = c.orders + c.so + c.mine;
+  const parts = [];
+  if (c.orders) parts.push(c.orders + ' task order(s) to receive');
+  if (soToDecide().length) parts.push(soToDecide().length + ' activity(ies) to sign off');
+  if (soUnseen().length) parts.push(soUnseen().length + ' status update(s)');
+  if (c.mine) parts.push(c.mine + ' review result(s)');
   b.hidden = false;
-  b.title = n ? n + ' task order(s) waiting for you' : 'Task orders';
+  b.title = parts.length ? parts.join(' · ') : 'Notifications';
   b.setAttribute('aria-label', b.title);
   b.innerHTML = icon('bell', 17) + (n ? `<span class="bell-count">${n > 99 ? '99+' : n}</span>` : '');
 }
 
+/* ---- sign-off: tell the sign-off person about your own activity ---- */
+const DECISIONS = {
+  pending: { label: 'Waiting for sign-off', tone: 'warning' },
+  approved: { label: 'Approved', tone: 'success' },
+  revision: { label: 'Revision needed', tone: 'warning' },
+  rejected: { label: 'Rejected', tone: 'danger' }
+};
+function signoffPerson(c) {
+  if (!cloudSignedIn() || isGuest()) return null;
+  const n = personName(c && c.signoff);
+  const e = n ? cloud.roster.find(x => normName(x.name) === normName(n)) : null;
+  return e && e.enroll !== cloud.me.enroll && e.active !== false ? e : null;
+}
+/* the latest review of this activity (on this day, for a repeating one) */
+function signoffReview(c, ds) {
+  if (!orders.so.length || !c) return null;
+  const isSingle = (c.frequency || 'once') === 'once' && c.timeline !== 'range';
+  return orders.so.find(x => x.kind === 'done' && x.cal_id === c.id && (isSingle ? true : (x.occ_date === ds || x.occ_date == null))) || null;
+}
+function signoffReviewBadge(c, ds) {
+  const r = signoffReview(c, ds);
+  if (!r) return '';
+  const d = DECISIONS[r.decision] || DECISIONS.pending;
+  return `<div class="mt-4">${badge(d.label, d.tone)}</div>${r.decision_note ? `<div class="cell-sub">“${esc(r.decision_note)}”</div>` : ''}`;
+}
+async function signoffSend(c, kind, x) {
+  const so = signoffPerson(c);
+  if (!so) return false;
+  const row = {
+    owner_enroll: cloud.me.enroll, signoff_enroll: so.enroll, cal_id: c.id, occ_date: x.date || null,
+    activity: c.activity || '(untitled)', objective: c.objective || null, kind, status: x.status || null,
+    note: x.note || null, evidence: x.evidence != null ? (x.evidence || null) : (c.evidence || null),
+    decision: kind === 'done' ? 'pending' : null
+  };
+  const r = await cloud.sb.from('signoff_events').insert([row]).select('id');
+  if (r.error) { toast('Could not notify ' + so.name + ': ' + (r.error.message || r.error), 'warning'); return false; }
+  ordersLoad(false);
+  return true;
+}
+/* called after you change the status of an activity in your own calendar */
+function signoffOnStatus(c, prev, next, ds, after) {
+  if (!c || prev === next || !cloudSignedIn() || isGuest() || cloud.viewing !== cloud.me.name) return;
+  const so = signoffPerson(c);
+  if (!so) return;
+  if (next !== 'done') {
+    signoffSend(c, 'status', { status: next, date: ds });
+    return;
+  }
+  setTimeout(() => openFormModal({
+    title: 'Submit as done for sign-off',
+    subtitle: so.name + ' will review “' + c.activity + '”' + (ds ? ' (' + fmtDate(ds) + ')' : '') + ' and approve it, ask for a revision, or reject it.',
+    fields: [
+      { name: 'evidence', label: 'Evidence (if any)', type: 'text', full: true, placeholder: 'Link to a file, photo, report or post — or a short note' },
+      { name: 'note', label: 'Note for ' + so.name, type: 'textarea', full: true, rows: 2, placeholder: 'What was done, results, anything to check…' }
+    ],
+    values: { evidence: c.evidence || '', note: '' },
+    submitLabel: 'Submit to ' + so.name,
+    onSubmit(v) {
+      if ((v.evidence || '') !== (c.evidence || '')) { c.evidence = v.evidence; save(); }
+      signoffSend(c, 'done', { status: 'done', date: ds, note: v.note, evidence: v.evidence })
+        .then(okSent => { if (okSent) toast('Submitted to ' + so.name + ' for sign-off.', 'success'); });
+      if (after) setTimeout(after, 0);
+    },
+    onCancel() {
+      calSetStatus(c, ds, prev);
+      save(); renderView();
+      toast('Not submitted — the status was put back to ' + ((CAL_STATUS[prev] || {}).label || prev) + '.', 'warning');
+      if (after) setTimeout(after, 0);
+    }
+  }), 0);
+}
+function soLine(x) {
+  const who = nameOfEnroll(x.owner_enroll);
+  if (x.kind === 'received') return who + ' received the task “' + x.activity + '”';
+  if (x.kind === 'done') return who + ' submitted “' + x.activity + '” as done';
+  return who + ' set “' + x.activity + '” to ' + ((CAL_STATUS[x.status] || {}).label || x.status);
+}
+function fmtStamp(t) {
+  const d = new Date(t);
+  return isNaN(d) ? '' : fmtDate(todayISOOf(d)) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+}
+function todayISOOf(d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+async function signoffDecide(ids, decision, note) {
+  const r = await cloud.sb.rpc('signoff_decide', { p_ids: ids, p_decision: decision, p_note: note || null });
+  if (r.error) { toast('Could not save the decision: ' + (r.error.message || r.error), 'danger'); return; }
+  toast((r.data || 0) + ' activity(ies) ' + DECISIONS[decision].label.toLowerCase() + '.', 'success');
+  await ordersLoad(false);
+}
+function signoffDecideAsk(ids, decision) {
+  if (!ids.length) return;
+  if (decision === 'approved') {
+    if (ids.length === 1) { signoffDecide(ids, 'approved'); return; }
+    confirmDialog({ title: 'Approve all', message: 'Approve all ' + ids.length + ' activities waiting for your sign-off?', confirmLabel: 'Approve all', onConfirm() { signoffDecide(ids, 'approved').then(openOrdersModal); } });
+    return;
+  }
+  const label = decision === 'revision' ? 'Ask for revision' : (ids.length > 1 ? 'Reject all' : 'Reject');
+  openFormModal({
+    title: label + (ids.length > 1 ? ' (' + ids.length + ' activities)' : ''),
+    subtitle: decision === 'revision' ? 'The person is told what to change and can submit it again.' : 'The person is told it was not accepted.',
+    fields: [{ name: 'note', label: decision === 'revision' ? 'What needs to change' : 'Reason', type: 'textarea', full: true, rows: 3, required: decision === 'revision' }],
+    values: { note: '' },
+    submitLabel: label,
+    onSubmit(v) { signoffDecide(ids, decision, v.note).then(() => { orders.tab = 'so'; openOrdersModal(); }); },
+    onCancel() { setTimeout(() => { orders.tab = 'so'; openOrdersModal(); }, 0); }
+  });
+}
+async function signoffMarkSeen(ids) {
+  if (!ids.length) return;
+  await cloud.sb.rpc('signoff_mark_seen', { p_ids: ids });
+  await ordersLoad(false);
+}
+
 function openOrdersModal() {
-  orders.tab = ordersWaiting().length || !orders.list.some(o => o.from_enroll === cloud.me.enroll) ? 'in' : orders.tab;
+  const c = notifCounts();
+  if (!orders.tab || !document.querySelector('#ordersModal')) {
+    orders.tab = c.orders ? 'in' : soToDecide().length || soUnseen().length ? 'so' : c.mine ? 'mine' : (orders.tab || 'in');
+  }
   $('#modalRoot').innerHTML = `<div class="modal-overlay" data-modal-overlay><div class="modal lg" role="dialog" aria-modal="true" id="ordersModal"></div></div>`;
   document.body.classList.add('modal-open');
   renderOrdersModal();
@@ -26033,15 +26196,8 @@ function orderWhen(a) {
   if (!a || !a.date) return 'Undated';
   return fmtDate(a.date) + (a.timeline === 'range' && a.endDate ? ' → ' + fmtDate(a.endDate) : '') + ' · ' + frequencyTitle(a);
 }
-function renderOrdersModal() {
-  const box = $('#ordersModal');
-  if (!box) return;
-  const me = cloud.me.enroll;
-  const incoming = orders.list.filter(o => o.to_enroll === me);
-  const sent = orders.list.filter(o => o.from_enroll === me);
-  const tab = orders.tab === 'out' ? 'out' : 'in';
-  const list = tab === 'in' ? incoming : sent;
-  const rows = list.map(o => {
+function orderRows(list, tab) {
+  return list.map(o => {
     const a = o.activity || {};
     const other = tab === 'in' ? 'From ' + nameOfEnroll(o.from_enroll) : 'To ' + nameOfEnroll(o.to_enroll);
     const st = o.status === 'received' ? badge('Received', 'success') : badge(tab === 'in' ? 'Waiting for you' : 'Not received yet', 'warning');
@@ -26050,28 +26206,78 @@ function renderOrdersModal() {
                       : `<button type="button" class="btn sm" data-action="withdraw-order" data-id="${esc(o.id)}">Withdraw</button>`)
       : (tab === 'in' ? '<span class="muted small">In your calendar</span>' : '');
     return `<tr class="order-row">
-      <td><div class="cell-title">${a.category === 'Innovative' ? '✦ ' : ''}${esc(o.task)} ${objectiveBadge(o.objective)}</div>
+      <td><div class="cell-title">${esc(o.task)} ${categoryBadge(a)} ${objectiveBadge(o.objective)}</div>
         ${a.details ? `<div class="cell-sub">${esc(a.details)}</div>` : ''}${a.evidence ? `<div class="cell-sub">Evidence: ${esc(a.evidence)}</div>` : ''}
-        <div class="cell-sub">${esc(other)} · sent ${esc(fmtDate(String(o.created_at || '').slice(0, 10)))}</div></td>
+        <div class="cell-sub">${esc(other)} · sent ${esc(fmtStamp(o.created_at))}</div></td>
       <td class="nowrap">${esc(orderWhen(a))}${a.hours ? `<div class="cell-sub">${esc(a.hours)}h</div>` : ''}</td>
       <td>${st}</td>
       <td class="right"><div class="order-actions">${act}</div></td>
     </tr>`;
   }).join('');
-  const waiting = incoming.filter(o => o.status === 'sent').length;
+}
+function soRows(list, mode) {
+  return list.map(x => {
+    const d = x.decision ? (DECISIONS[x.decision] || DECISIONS.pending) : null;
+    const isNew = mode === 'so' ? (x.kind === 'done' ? x.decision === 'pending' : !x.seen_at) : (x.decision !== 'pending' && !x.owner_seen_at);
+    const head = mode === 'so' ? soLine(x) : '“' + x.activity + '” — sign-off by ' + nameOfEnroll(x.signoff_enroll);
+    let st = d ? badge(d.label, d.tone) : badge((CAL_STATUS[x.status] || {}).label || (x.kind === 'received' ? 'Received' : x.status || ''), x.kind === 'received' ? 'info' : (CAL_STATUS[x.status] || {}).tone || 'neutral');
+    let act = '';
+    if (mode === 'so' && x.kind === 'done' && x.decision === 'pending') {
+      act = `<button type="button" class="btn primary sm" data-action="so-decide" data-decision="approved" data-id="${esc(x.id)}">Approve</button>
+        <button type="button" class="btn sm" data-action="so-decide" data-decision="revision" data-id="${esc(x.id)}">Revision</button>
+        <button type="button" class="btn sm danger-hover" data-action="so-decide" data-decision="rejected" data-id="${esc(x.id)}">Reject</button>`;
+    }
+    return `<tr class="order-row">
+      <td><div class="cell-title">${isNew ? badge('New', 'info') + ' ' : ''}${esc(head)} ${objectiveBadge(x.objective)}</div>
+        ${x.occ_date ? `<div class="cell-sub">For ${esc(fmtDate(x.occ_date))}</div>` : ''}
+        ${x.note ? `<div class="cell-sub">Note: ${esc(x.note)}</div>` : ''}${x.evidence ? `<div class="cell-sub">Evidence: ${esc(x.evidence)}</div>` : ''}
+        ${x.decision_note ? `<div class="cell-sub">${mode === 'so' ? 'Your' : nameOfEnroll(x.signoff_enroll) + '’s'} comment: ${esc(x.decision_note)}</div>` : ''}
+        <div class="cell-sub">${esc(fmtStamp(x.created_at))}${x.decided_at ? ' · decided ' + esc(fmtStamp(x.decided_at)) : ''}</div></td>
+      <td>${st}</td>
+      <td class="right"><div class="order-actions">${act}</div></td>
+    </tr>`;
+  }).join('');
+}
+function renderOrdersModal() {
+  const box = $('#ordersModal');
+  if (!box) return;
+  const me = cloud.me.enroll;
+  const incoming = orders.list.filter(o => o.to_enroll === me);
+  const sent = orders.list.filter(o => o.from_enroll === me);
+  const soList = soForMe().slice().sort((a, b) => ((b.kind === 'done' && b.decision === 'pending') - (a.kind === 'done' && a.decision === 'pending')) || String(b.created_at).localeCompare(String(a.created_at)));
+  const mine = soMine();
+  const tab = ['in', 'so', 'mine', 'out'].indexOf(orders.tab) !== -1 ? orders.tab : 'in';
+  const c = notifCounts();
+  const toDecide = soToDecide(), unseen = soUnseen(), mineUnseen = soMineUnseen();
+  const tabBtn = (id, label, n) => `<button type="button" class="tab${tab === id ? ' active' : ''}" data-action="orders-tab" data-tab="${id}">${esc(label)}${n ? ' (' + n + ')' : ''}</button>`;
+  let body = '', tools = '';
+  if (tab === 'in') {
+    body = incoming.length ? `<table class="data-table"><thead><tr><th>Task</th><th>When</th><th>Status</th><th class="right"></th></tr></thead><tbody>${orderRows(incoming, 'in')}</tbody></table>`
+      : emptyState('send', 'No task orders for you', 'When your supervisor or Strategic Planning sends you a task, it appears here.');
+  } else if (tab === 'out') {
+    body = sent.length ? `<table class="data-table"><thead><tr><th>Task</th><th>When</th><th>Status</th><th class="right"></th></tr></thead><tbody>${orderRows(sent, 'out')}</tbody></table>`
+      : emptyState('send', 'You have not sent any task orders', 'Use Assign task on the calendar.');
+  } else if (tab === 'so') {
+    tools = (toDecide.length > 1 ? `<button type="button" class="btn primary sm" data-action="so-decide-all" data-decision="approved">Approve all (${toDecide.length})</button>
+      <button type="button" class="btn sm danger-hover" data-action="so-decide-all" data-decision="rejected">Reject all (${toDecide.length})</button>` : '') +
+      (unseen.length ? `<button type="button" class="btn sm" data-action="so-seen-all">Mark updates as seen (${unseen.length})</button>` : '');
+    body = soList.length ? `<table class="data-table"><thead><tr><th>Activity</th><th>Status</th><th class="right"></th></tr></thead><tbody>${soRows(soList, 'so')}</tbody></table>`
+      : emptyState('check', 'Nothing to sign off', 'When someone who names you as their sign-off receives a task, updates a status or marks an activity done, it appears here.');
+  } else {
+    tools = mineUnseen.length ? `<button type="button" class="btn sm" data-action="mine-seen-all">Mark results as seen (${mineUnseen.length})</button>` : '';
+    body = mine.length ? `<table class="data-table"><thead><tr><th>Activity</th><th>Result</th><th class="right"></th></tr></thead><tbody>${soRows(mine, 'mine')}</tbody></table>`
+      : emptyState('check', 'No reviews yet', 'When you mark an activity done, your sign-off person reviews it and the result appears here.');
+  }
+  const summary = [c.orders ? c.orders + ' task order(s) to receive' : '', toDecide.length ? toDecide.length + ' to sign off' : '', unseen.length ? unseen.length + ' new update(s)' : '', c.mine ? c.mine + ' new review result(s)' : ''].filter(Boolean).join(' · ') || 'You are all caught up';
   box.innerHTML = `
     <div class="modal-head">
-      <div><h2>Task orders</h2><p>${waiting ? waiting + ' waiting for you to receive' : 'Nothing waiting for you'}${canAssignTasks() ? ' · send new ones with Assign task' : ''}</p></div>
+      <div><h2>Notifications</h2><p>${esc(summary)}</p></div>
       <button type="button" class="icon-btn" data-action="close-modal" aria-label="Close">${icon('close', 18)}</button>
     </div>
     <div class="modal-body">
-      <div class="tabs">
-        <button type="button" class="tab${tab === 'in' ? ' active' : ''}" data-action="orders-tab" data-tab="in">For me (${incoming.length})</button>
-        <button type="button" class="tab${tab === 'out' ? ' active' : ''}" data-action="orders-tab" data-tab="out">Sent by me (${sent.length})</button>
-      </div>
-      ${list.length
-        ? `<div class="table-wrap flat mt-12"><table class="data-table"><thead><tr><th>Task</th><th>When</th><th>Status</th><th class="right"></th></tr></thead><tbody>${rows}</tbody></table></div>`
-        : emptyState('send', tab === 'in' ? 'No task orders for you' : 'You have not sent any task orders', tab === 'in' ? 'When your supervisor or Strategic Planning sends you a task, it appears here.' : 'Use Assign task on the calendar.')}
+      <div class="tabs">${tabBtn('in', 'Task orders', c.orders)}${tabBtn('so', 'Sign-off', c.so)}${tabBtn('mine', 'My reviews', c.mine)}${tabBtn('out', 'Sent by me', 0)}</div>
+      ${tools ? `<div class="order-actions mt-12" style="justify-content:flex-start">${tools}</div>` : ''}
+      <div class="table-wrap flat mt-12">${body}</div>
     </div>
     <div class="modal-foot">
       <button type="button" class="btn" data-action="close-modal">Close</button>
@@ -26087,18 +26293,23 @@ async function receiveOrder(id) {
     if (cloud.timer) { clearTimeout(cloud.timer); cloud.timer = null; await cloudPush(); }
     await cloudOpenCalendar(cloud.me.name);
   }
-  if (!(state.calendar || []).some(c => c.orderId === o.id)) {
-    state.calendar.push(Object.assign({}, o.activity || {}, {
+  let item = (state.calendar || []).find(c => c.orderId === o.id);
+  if (!item) {
+    item = Object.assign({}, o.activity || {}, {
       id: uid('cal'), activity: o.task, objective: o.objective || '', owner: cloud.me.name, status: 'not_started',
       orderId: o.id, assignedBy: nameOfEnroll(o.from_enroll)
-    }));
+    });
+    state.calendar.push(item);
   }
   if (cloud.timer) { clearTimeout(cloud.timer); cloud.timer = null; }
   await cloudPush();
   if (cloud.status === 'error') { toast('Could not save it to your calendar yet — please try Receive again.', 'danger'); return; }
   const r = await cloud.sb.rpc('receive_task_order', { p_id: o.id });
   if (r.error) { toast('Added to your calendar, but could not mark it received: ' + (r.error.message || r.error), 'warning'); }
-  else toast('Received — "' + o.task + '" is now in your calendar.', 'success');
+  else {
+    toast('Received — "' + o.task + '" is now in your calendar.', 'success');
+    if (signoffPerson(item)) await signoffSend(item, 'received', {});
+  }
   const d = o.activity && o.activity.date ? parseLocalDate(o.activity.date) : null;
   if (d) ui.calMonth = { year: d.getFullYear(), month: d.getMonth() };
   await ordersLoad(false);
