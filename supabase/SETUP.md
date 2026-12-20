@@ -90,7 +90,9 @@ The app already shows the Google button (`google: true` in `MMS_CLOUD_CONFIG`). 
 
 Company mail filters (for example Microsoft Defender) often "click" links to scan them, and that can use up a one-time sign-in link before the person opens it. The app therefore also accepts the 6-digit code from the same email.
 
-Open **Authentication → Emails → Magic Link** and replace the message body with:
+Supabase only lets you edit email templates once your own mail server is connected (step 7), so do this step after step 7. Also set **Email OTP length** to `6` under **Sign In / Providers → Email** (already done for the live project).
+
+Then open **Authentication → Emails → Magic link or OTP** and replace the message body with:
 
 ```html
 <h2>Sign in to the Marketing Management System</h2>
