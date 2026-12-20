@@ -1041,6 +1041,7 @@ td .empty { padding: 26px 16px; }
   padding: 20px;
   background: rgba(5, 12, 24, .55);
   backdrop-filter: blur(2px);
+  overflow-y: auto;
   animation: fadeIn .14s ease;
 }
 .modal {
@@ -1206,6 +1207,75 @@ td .empty { padding: 26px 16px; }
 .cal-day-hrs.warn{color:var(--warning);background:var(--warning-soft);border-color:transparent}
 .profile-select{appearance:none;background:var(--surface);border:1px solid var(--border-strong);border-radius:999px;color:var(--text);font-family:var(--font);font-size:12.5px;font-weight:600;padding:7px 30px 7px 14px;cursor:pointer;max-width:240px;background-image:linear-gradient(45deg,transparent 50%,var(--text-3) 50%),linear-gradient(135deg,var(--text-3) 50%,transparent 50%);background-position:calc(100% - 15px) 50%,calc(100% - 11px) 50%;background-size:4px 4px,4px 4px;background-repeat:no-repeat}
 .profile-select:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
+@media (max-width:720px){.topbar-actions{gap:8px;min-width:0}.profile-select{max-width:150px;text-overflow:ellipsis}.topbar-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+/* ---- v2.1: modal footer always visible (form must be a flex child so the body scrolls) ---- */
+.modal { max-height: 92vh; max-height: 92dvh; overflow: hidden; }
+.modal > form { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.modal-body { flex: 1 1 auto; min-height: 0; overscroll-behavior: contain; }
+.modal-foot { flex: 0 0 auto; position: sticky; bottom: 0; }
+@media (max-width: 720px) {
+  .modal-overlay { padding: 10px; align-items: flex-end; }
+  .modal { max-height: calc(100dvh - 20px); border-radius: 16px; }
+  .modal-foot .btn { flex: 1; justify-content: center; }
+}
+
+/* ---- v2.1: sidebar — visible scrollbar, scroll hints, collapsible groups ---- */
+.nav { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.22) transparent; -ms-overflow-style: auto; }
+.nav::-webkit-scrollbar { display: block; width: 8px; }
+.nav::-webkit-scrollbar-thumb { background: rgba(255,255,255,.18); border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }
+.nav::-webkit-scrollbar-thumb:hover { background-color: rgba(255,255,255,.32); }
+.sidebar::before, .sidebar::after { content: ""; position: absolute; left: 0; right: 0; height: 26px; pointer-events: none; opacity: 0; transition: opacity .15s ease; z-index: 2; }
+.sidebar.nav-more-down::after { opacity: 1; bottom: 52px; background: linear-gradient(0deg, var(--sidebar-bg-2), transparent); }
+.sidebar.nav-more-up::before { opacity: 1; top: 66px; background: linear-gradient(180deg, var(--sidebar-bg), transparent); }
+button.nav-title { display: flex; align-items: center; justify-content: space-between; width: 100%; background: none; border: 0; cursor: pointer; font-family: inherit; text-align: left; border-radius: 7px; }
+button.nav-title:hover { color: #fff; background: rgba(255,255,255,.04); }
+.nav-title-caret, .nav-caret .icon { transition: transform .15s ease; }
+.nav-title-caret { display: inline-flex; opacity: .7; }
+.nav-title-caret.open, .nav-caret.open .icon { transform: rotate(90deg); }
+.nav-fn { display: flex; align-items: center; gap: 2px; }
+.nav-fn .nav-item { flex: 1; min-width: 0; }
+.nav-fn .nav-item span:not(.nav-tag) { line-height: 1.3; overflow-wrap: anywhere; }
+.nav-fn .nav-item .icon { flex: 0 0 auto; }
+.nav-caret { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 30px; margin-bottom: 2px; border: 0; border-radius: 8px; background: none; color: var(--sidebar-muted); cursor: pointer; }
+.nav-caret:hover { background: rgba(255,255,255,.07); color: #fff; }
+.nav-sub { margin: 0 0 4px 18px; padding-left: 8px; border-left: 1px solid rgba(255,255,255,.08); }
+.nav-item.sub { font-size: 12.6px; padding: 6px 10px; }
+.nav-tag { margin-left: auto; flex: 0 0 auto; font-size: 9.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; padding: 2px 6px; border-radius: 999px; background: rgba(56,189,248,.18); color: #7dd3fc; }
+
+/* ---- v2.1: employee search (top bar) ---- */
+.emp-picker { position: relative; width: 260px; max-width: 100%; }
+.emp-picker .emp-ico { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-3); pointer-events: none; }
+#empSearch { width: 100%; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 999px; color: var(--text); font-family: var(--font); font-size: 12.5px; font-weight: 600; padding: 7px 14px 7px 32px; text-overflow: ellipsis; }
+#empSearch:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); font-weight: 500; }
+.emp-list { position: absolute; right: 0; top: calc(100% + 6px); width: 340px; max-width: calc(100vw - 24px); max-height: min(380px, 70vh); overflow-y: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow-lg); padding: 5px; z-index: 80; }
+.emp-opt { padding: 7px 10px; border-radius: 8px; cursor: pointer; }
+.emp-opt.active { background: var(--primary-soft); }
+.emp-opt.current .emp-name::after { content: " · current"; color: var(--text-3); font-weight: 500; }
+.emp-name { font-size: 13px; font-weight: 600; color: var(--text); }
+.emp-name mark { background: color-mix(in srgb, #facc15 45%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
+.emp-meta { font-size: 11.5px; color: var(--text-3); margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.emp-empty { padding: 12px; font-size: 12.5px; color: var(--text-3); }
+@media (max-width: 720px) { .emp-picker { width: 160px; } }
+@media (max-width: 420px) { .emp-picker { width: 128px; } }
+
+/* ---- v2.1: function workspaces ---- */
+.grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 1024px) { .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 720px) { .grid-3 { grid-template-columns: 1fr; } }
+.fn-card { display: flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; }
+.fn-card:hover { border-color: var(--primary); text-decoration: none; }
+.fn-card h3 { font-size: 14px; }
+.chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip-link { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border: 1px solid var(--border); border-radius: 999px; font-size: 12.8px; font-weight: 600; color: var(--text); background: var(--surface-2); text-decoration: none; }
+.chip-link:hover { border-color: var(--primary); color: var(--primary); text-decoration: none; }
+.team-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--border); }
+.team-row:last-of-type { border-bottom: 0; }
+.btn.sm { padding: 4px 10px; font-size: 12px; }
+.mt-tech{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.mt-tech .mt-cat{font-weight:700;font-size:12.6px;display:flex;align-items:center;gap:8px;justify-content:space-between}
+.mt-tech .mt-tools{font-size:12px;color:var(--text-2);line-height:1.5}
+.mt-tech .mt-tools b{color:var(--text);font-weight:600}
+.overview-sec{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.07em;color:var(--text-3);margin:16px 0 8px}
 </style>
 </head>
 <body>
@@ -1222,7 +1292,7 @@ td .empty { padding: 26px 16px; }
       <nav id="nav" class="nav" aria-label="Main navigation"></nav>
       <div class="sidebar-foot">
         <div>Single local user · browser storage</div>
-        <div>v1.0 · Aligned, not certified</div>
+        <div>v2.0 · Full Marketing + MarTech · Aligned, not certified</div>
       </div>
     </aside>
 
@@ -1236,7 +1306,11 @@ td .empty { padding: 26px 16px; }
         <div class="topbar-title" id="topbarTitle">Dashboard</div>
         <div class="topbar-actions">
           <span class="save-state" id="saveIndicator">Saved locally</span>
-          <select class="profile-select" id="profileSelect" data-change="profile" title="Select employee" aria-label="Select employee"></select>
+          <div class="emp-picker" id="empPicker">
+            <svg class="icon emp-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+            <input id="empSearch" type="text" role="combobox" aria-label="Search and select employee" aria-autocomplete="list" aria-expanded="false" aria-controls="empList" placeholder="Search employee…" autocomplete="off" spellcheck="false">
+            <div class="emp-list" id="empList" role="listbox" hidden></div>
+          </div>
           <button type="button" class="icon-btn" id="themeBtn" data-action="toggle-theme" title="Toggle light / dark" aria-label="Toggle light / dark"></button>
         </div>
       </header>
@@ -1907,56 +1981,112 @@ const SEED = {
   ],
   "holidays": [
     {
-      "date": "2026-12-16",
-      "name": "Victory Day (Bijoy Dibosh)"
+      "date": "2026-02-04",
+      "name": "Shab-e-Barat*"
     },
     {
-      "date": "2026-12-25",
-      "name": "Christmas Day (Boro Din)"
+      "date": "2026-02-21",
+      "name": "Shaheed Dibosh & International Mother Language Day"
+    },
+    {
+      "date": "2026-03-17",
+      "name": "Shab-e-Qadr"
+    },
+    {
+      "date": "2026-03-19",
+      "name": "Eid-ul-Fitr* (day 1 of 6)"
+    },
+    {
+      "date": "2026-03-21",
+      "name": "Eid-ul-Fitr* (day 2 of 6)"
+    },
+    {
+      "date": "2026-03-22",
+      "name": "Eid-ul-Fitr* (day 3 of 6)"
+    },
+    {
+      "date": "2026-03-23",
+      "name": "Eid-ul-Fitr* (day 4 of 6)"
+    },
+    {
+      "date": "2026-03-24",
+      "name": "Eid-ul-Fitr* (day 5 of 6)"
+    },
+    {
+      "date": "2026-03-25",
+      "name": "Eid-ul-Fitr* (day 6 of 6)"
+    },
+    {
+      "date": "2026-03-26",
+      "name": "Independence & National Day"
+    },
+    {
+      "date": "2026-04-14",
+      "name": "Bangla New Year (Pohela Boishakh, 1433)"
+    },
+    {
+      "date": "2026-05-26",
+      "name": "Eid-ul-Adha* (day 1 of 6)"
+    },
+    {
+      "date": "2026-05-27",
+      "name": "Eid-ul-Adha* (day 2 of 6)"
+    },
+    {
+      "date": "2026-05-28",
+      "name": "Eid-ul-Adha* (day 3 of 6)"
+    },
+    {
+      "date": "2026-05-30",
+      "name": "Eid-ul-Adha* (day 4 of 6)"
+    },
+    {
+      "date": "2026-05-31",
+      "name": "Eid-ul-Adha* (day 5 of 6)"
+    },
+    {
+      "date": "2026-06-01",
+      "name": "Eid-ul-Adha* (day 6 of 6)"
+    },
+    {
+      "date": "2026-08-05",
+      "name": "July Mass Uprising Day"
+    },
+    {
+      "date": "2026-08-26",
+      "name": "Eid-e-Milad-un-Nabi*"
+    },
+    {
+      "date": "2026-10-20",
+      "name": "Durga Puja (day 1 of 2)"
+    },
+    {
+      "date": "2026-10-21",
+      "name": "Durga Puja (day 2 of 2)"
+    },
+    {
+      "date": "2026-12-16",
+      "name": "Victory Day (Mohan Bijoy Dibosh)"
     },
     {
       "date": "2027-02-21",
-      "name": "Language Martyrs' Day (Shaheed Dibosh)"
-    },
-    {
-      "date": "2027-03-17",
-      "name": "Sheikh Mujibur Rahman's Birthday"
-    },
-    {
-      "date": "2027-03-21",
-      "name": "Eid-ul-Fitr (tentative — confirm moon sighting)"
+      "name": "Shaheed Dibosh & International Mother Language Day (2027 — confirm with the 2027 company notice)"
     },
     {
       "date": "2027-03-26",
-      "name": "Independence Day"
+      "name": "Independence & National Day (2027 — confirm with the 2027 company notice)"
     },
     {
       "date": "2027-04-14",
-      "name": "Pohela Boishakh — Bengali New Year"
+      "name": "Bangla New Year (2027 — confirm with the 2027 company notice)"
     },
     {
-      "date": "2027-05-01",
-      "name": "May Day"
-    },
-    {
-      "date": "2027-05-27",
-      "name": "Eid-ul-Adha (tentative — confirm moon sighting)"
-    },
-    {
-      "date": "2027-06-16",
-      "name": "Ashura (tentative)"
-    },
-    {
-      "date": "2027-08-25",
-      "name": "Eid-e-Milad (tentative)"
+      "date": "2027-08-05",
+      "name": "July Mass Uprising Day (2027 — confirm with the 2027 company notice)"
     },
     {
       "date": "2027-12-16",
-      "name": "Victory Day (Bijoy Dibosh)"
-    },
-    {
-      "date": "2027-12-25",
-      "name": "Christmas Day (Boro Din)"
+      "name": "Victory Day (2027 — confirm with the 2027 company notice)"
     }
   ],
   "processes": [
@@ -5766,6 +5896,23 @@ function buildDemoState() {
     { id: 'wl-2', date: _demoISO(-25), award: 'Best Employer / BSHRM HR Excellence', outcome: 'Lost', whatWentWell: 'Shortlisted; strong culture evidence from HR.', lessons: 'Workforce metrics lacked third-party verification.', actions: 'Agree audited HR metrics with HR / PeopleDesk and Internal Audit before next cycle.' }
   ];
 
+  /* --- Marketing-wide demo records (v2.0) --- */
+  s.winloss.push(
+    { id: 'wl-3', type: 'Campaign', date: _demoISO(-9), award: 'AEL digital always-on — lead capture (readout)', outcome: 'Won', whatWentWell: 'UTM + pixel compliance held; CPL below plan; leads flowed into CRM with Campaign ID.', lessons: 'Creative fatigue after week 3.', actions: 'Rotate creatives every 2 weeks; add WhatsApp nurture journey.' },
+    { id: 'wl-4', type: 'Pitch / tender', date: _demoISO(-18), award: 'Retail-chain co-branding partnership pitch', outcome: 'Lost', whatWentWell: 'Strong brand-fit story; fast proposal turnaround.', lessons: 'Partner wanted sell-out data we could not show.', actions: 'Build a sell-out evidence pack from ERP + POSM tracker before the next pitch.' }
+  );
+  s.winloss[0].type = 'Award (PR)'; s.winloss[1].type = 'Award (PR)';
+  s.evidence = (s.evidence || []).concat([
+    { id: 'ev-d1', title: 'MarTech Stack register — owner & adoption review', category: 'MarTech / Data', owner: 'Strategic Planner', sbu: 'Enterprise (Group level)', lastRefreshed: _demoISO(-20), link: '', notes: 'Quarterly review; 2 categories without a named owner.' },
+    { id: 'ev-d2', title: 'GA4 / GTM / Meta Pixel tag audit', category: 'MarTech / Data', owner: 'Head of Digital Management', sbu: 'Enterprise (Group level)', lastRefreshed: _demoISO(-330), link: '', notes: 'Due for refresh.' },
+    { id: 'ev-d3', title: 'Campaign readout pack — AEL always-on', category: 'Dashboard', owner: 'Head of Digital Management', sbu: 'AEL', lastRefreshed: _demoISO(-9), link: '', notes: '' }
+  ]);
+  s.releases = [
+    { id: 'rel-d1', title: 'Product launch press release — new cement grade', type: 'Press Release', stage: 'approval', sbu: 'ACCL', pillar: 'P1', owner: 'Media & PR Lead', targetDate: _demoISO(6), publishedDate: '', link: '', summary: 'Launch story tied to the brand campaign; Legal review pending.', legalApproved: false, sponsorApproved: true },
+    { id: 'rel-d2', title: 'CSR feature — community water project', type: 'Feature', stage: 'published', sbu: 'Enterprise (Group level)', pillar: 'P4', owner: 'Media & PR Lead', targetDate: _demoISO(-12), publishedDate: _demoISO(-11), link: '', summary: 'Picked up by 3 national dailies.', legalApproved: true, sponsorApproved: true },
+    { id: 'rel-d3', title: 'Dealer-conference media note', type: 'Media Briefing', stage: 'draft', sbu: 'AEL', pillar: 'P3', owner: 'Media & PR Lead', targetDate: _demoISO(20), publishedDate: '', link: '', summary: '', legalApproved: false, sponsorApproved: false }
+  ];
+
   /* --- Calendar --- */
   const st = ['done', 'done', 'in_progress', 'in_progress', 'in_progress', 'not_started', 'not_started', 'not_started', 'in_progress'];
   const calDates = [_demoISO(-21), _demoISO(-14), _demoISO(-6), _demoISO(2), _demoISO(9), _demoISO(34), _demoISO(56), _demoISO(84), _demoISO(-30)];
@@ -5799,6 +5946,7 @@ function buildDemoState() {
 const STORAGE_KEY = 'akij_marketing_mms_v2';
 
 const ICON_PATHS = {
+  chevron: '<path d="M9 6l6 6-6 6"/>',
   dashboard: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
   trophy: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M7 6H4a2 2 0 0 0 2 4h1M17 6h3a2 2 0 0 1-2 4h-1"/>',
   clipboard: '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2"/><path d="M9 12h6M9 16h4"/>',
@@ -5840,6 +5988,7 @@ function icon(name, size) {
 const $ = (sel, root) => (root || document).querySelector(sel);
 const $$ = (sel, root) => Array.prototype.slice.call((root || document).querySelectorAll(sel));
 
+function safeUrl(u) { return /^(https?:\/\/|mailto:)/i.test(String(u || '').trim()) ? String(u).trim() : ''; }
 function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
@@ -5899,12 +6048,21 @@ function hasValue(v) { return v != null && String(v).trim() !== ''; }
 /* -------------------------------------------------------------------------
    2. State
    ------------------------------------------------------------------------- */
-function freshSeed() { return clone(SEED); }
+function freshSeed() { return normalizeState({}); }
+
+/* v2.0 marketing-wide content added to the reference data (glossary, MarTech / data risks, metric family). */
+const CONTENT_V2 = { competence: [{ competence: 'MarTech, data and AI literacy', audience: 'All marketing functions (tool owners first)', evidence: 'Tool-owner sign-off in the MarTech Stack; tracking / data QA sample; AI-output review log', refresh: 'Annual' }], glossary: [{"term": "MarTech", "meaning": "Marketing technology — the software and platforms Marketing uses to plan, create, automate, run and measure campaigns"}, {"term": "MAP", "meaning": "Marketing Automation Platform — runs triggered email / WhatsApp / SMS journeys, lead scoring and nurture"}, {"term": "CDP", "meaning": "Customer Data Platform — one first-party profile per customer, unified from CRM, digital and ERP data"}, {"term": "DAM", "meaning": "Digital Asset Management — the controlled library of approved brand, creative and video assets"}, {"term": "CRM", "meaning": "Customer Relationship Management — the record of leads, customers, interactions and service cases"}, {"term": "ROMI", "meaning": "Return on Marketing Investment — incremental contribution attributed to marketing ÷ marketing spend"}, {"term": "ROAS", "meaning": "Return on Ad Spend — attributed revenue ÷ media spend for a paid campaign"}, {"term": "CPL / CPA", "meaning": "Cost per Lead / Cost per Acquisition — media cost ÷ qualified leads or conversions"}, {"term": "CTR", "meaning": "Click-through rate — clicks ÷ impressions"}, {"term": "UTM", "meaning": "Tracking tags on campaign links (source, medium, campaign) so every lead traces back to a Campaign ID"}, {"term": "GA4 / GTM / Pixel", "meaning": "Google Analytics 4, Google Tag Manager and Meta Pixel — the web tracking stack behind digital KPIs"}, {"term": "MMM", "meaning": "Marketing Mix Modelling — statistical model of how each channel drives sales, used for budget allocation"}, {"term": "ICP", "meaning": "Ideal Customer Profile — the target customer definition every campaign and gateway record must state"}, {"term": "Campaign ID / Scheme ID", "meaning": "Mandatory register IDs — no Campaign ID = no activation; no Scheme ID = no settlement"}, {"term": "Adoption status", "meaning": "MarTech lifecycle: Live (in production) · Pilot (testing) · Planned (roadmap) · Retired (decommissioned)"}], risks: [{"id": "risk-11", "risk": "R11 — MarTech sprawl: overlapping tools per function, no owner, licences and data in silos", "likelihood": "Medium", "impact": "Medium", "control": "MarTech Stack register with one owner per category; quarterly adoption review; retire duplicates", "owner": "Strategic Planner / Head of Digital Management", "category": "Risk", "status": "Open"}, {"id": "risk-12", "risk": "R12 — Customer data privacy and consent breach (CRM, WhatsApp, ad audiences)", "likelihood": "Medium", "impact": "High", "control": "Consent capture in CRM; data-processor agreements with every MarTech vendor; access reviews; Legal sign-off on new data uses", "owner": "CX Lead / CRM Head + Legal", "category": "Risk", "status": "Open"}, {"id": "risk-13", "risk": "R13 — Tracking loss: broken UTM / pixel / GA4 tags make campaign results unmeasurable", "likelihood": "High", "impact": "Medium", "control": "Tracking QA before every launch; monthly tag audit; Campaign ID required in every UTM", "owner": "Head of Digital Management", "category": "Risk", "status": "Open"}, {"id": "risk-14", "risk": "R14 — Vendor lock-in or platform change (ad platforms, SaaS pricing, API deprecation)", "likelihood": "Medium", "impact": "Medium", "control": "Export rights in contracts; first-party data kept in the DWH / CDP; documented fallback per critical tool", "owner": "Strategic Planner + IT & MIS Head", "category": "Risk", "status": "Open"}, {"id": "opp-ai", "risk": "O — Generative / agentic AI raises creative, analysis and reporting throughput", "likelihood": "Medium", "impact": "High", "control": "Pilot in Generative & Agentic AI category; human approval on every external output; track productivity KPI", "owner": "Strategic Planner", "category": "Opportunity", "status": "Open"}], family: {"family": "MarTech and data", "metrics": "MarTech live adoption %; tools with a named owner; tracking (UTM / pixel) compliance; data availability; dashboard currency", "source": "MarTech Stack register; GA4 / tag audit; DWH", "frequency": "Monthly", "owner": "Strategic Planner / Head of Digital Management"} };
 
 function normalizeState(parsed) {
-  const base = freshSeed();
+  const base = clone(SEED);
   const merged = Object.assign({}, base, parsed || {});
   merged.settings = Object.assign({}, base.settings, (parsed && parsed.settings) || {});
+  Object.keys(base).forEach(k => { if (Array.isArray(base[k]) && !Array.isArray(merged[k])) merged[k] = clone(base[k]); });
+  if (merged.raci && typeof merged.raci !== 'object') merged.raci = clone(base.raci);
+  if (Array.isArray(merged.holidays)) merged.holidays = merged.holidays.filter(h => h && parseLocalDate(h.date));
+  merged.fnOps = Array.isArray(merged.fnOps) ? merged.fnOps.filter(o => o && typeof o === 'object' && o.id) : [];
+  /* Employee calendars carry their own ids — never mix generic seed rows into them. */
+  if (parsed && parsed.profile && parsed.profile.name) { merged.settings.calendarV2 = true; merged.settings.calendarV3 = true; }
   if (!merged.settings.userName || merged.settings.userName === 'Local User' || merged.settings.userName === 'Hasanul Islam') merged.settings.userName = 'Strategic Planning and Analysis';
   if (!merged.settings.calendarV2) {
     const existingIds = new Set((merged.calendar || []).map(c => c.id));
@@ -5914,6 +6072,28 @@ function normalizeState(parsed) {
       if (!existingIds.has(c.id)) merged.calendar.push(clone(c));
     });
     merged.settings.calendarV2 = true;
+  }
+  if (!merged.settings.contentV2) {
+    const addMissing = (key, rows, idOf) => {
+      merged[key] = Array.isArray(merged[key]) ? merged[key] : [];
+      const have = new Set(merged[key].map(idOf));
+      rows.forEach(r => { if (!have.has(idOf(r))) merged[key].push(clone(r)); });
+    };
+    addMissing('glossary', CONTENT_V2.glossary, g => g.term);
+    addMissing('risks', CONTENT_V2.risks, r => r.id);
+    addMissing('families', [CONTENT_V2.family], f => f.family);
+    addMissing('competence', CONTENT_V2.competence, c => c.competence);
+    merged.settings.contentV2 = true;
+  }
+  /* Company holiday notice 2026 (AR/Admin/2025/11864): drop the old guessed seed list, keep holidays users added. */
+  if (!merged.settings.holidays2026) {
+    const oldSeed = [{"date": "2026-12-16", "name": "Victory Day (Bijoy Dibosh)"}, {"date": "2026-12-25", "name": "Christmas Day (Boro Din)"}, {"date": "2027-02-21", "name": "Language Martyrs' Day (Shaheed Dibosh)"}, {"date": "2027-03-17", "name": "Sheikh Mujibur Rahman's Birthday"}, {"date": "2027-03-21", "name": "Eid-ul-Fitr (tentative — confirm moon sighting)"}, {"date": "2027-03-26", "name": "Independence Day"}, {"date": "2027-04-14", "name": "Pohela Boishakh — Bengali New Year"}, {"date": "2027-05-01", "name": "May Day"}, {"date": "2027-05-27", "name": "Eid-ul-Adha (tentative — confirm moon sighting)"}, {"date": "2027-06-16", "name": "Ashura (tentative)"}, {"date": "2027-08-25", "name": "Eid-e-Milad (tentative)"}, {"date": "2027-12-16", "name": "Victory Day (Bijoy Dibosh)"}, {"date": "2027-12-25", "name": "Christmas Day (Boro Din)"}];
+    const isOldSeed = h => oldSeed.some(o => o.date === h.date && o.name === h.name);
+    const kept = (Array.isArray(merged.holidays) ? merged.holidays : []).filter(h => h && !isOldSeed(h));
+    const have = new Set(kept.map(h => h.date));
+    base.holidays.forEach(h => { if (!have.has(h.date)) kept.push(clone(h)); });
+    merged.holidays = kept;
+    merged.settings.holidays2026 = true;
   }
   if (!merged.settings.calendarV3) {
     const existingIds = new Set((merged.calendar || []).map(c => c.id));
@@ -5930,7 +6110,7 @@ function loadState() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return freshSeed();
     const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.awards)) return freshSeed();
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return freshSeed();
     return normalizeState(parsed);
   } catch (err) {
     console.warn('Could not read local state, starting from seed.', err);
@@ -6159,7 +6339,12 @@ function metrics() {
   const openNC = (state.nonconformities || []).filter(n => n.status !== 'closed').length;
   const signoffOpen = (state.signoffs || []).filter(x => !/^approved$/i.test(x.status || '')).length;
   const calTotal = (state.calendar || []).length;
-  const calDone = (state.calendar || []).filter(c => c.status === 'done').length;
+  const calDone = (state.calendar || []).filter(c => {
+    if (c.status === 'done') return true;
+    const ov = c.statusOverrides || {};
+    const last = Object.keys(ov).filter(d => d <= today).sort().pop();
+    return !!last && ov[last] === 'done';
+  }).length;
 
   return {
     total, pos, neu, neg, positiveSov, engagement, pillarCounts, p4Coverage,
@@ -6204,6 +6389,12 @@ function objectiveProgress(obj, m) {
     case 'idsCoverage':
       actual = mk.idsCoverage; display = actual + '%';
       break;
+    case 'martechLive': {
+      const mt = (typeof martechList === 'function') ? martechList() : [];
+      actual = mt.length ? Math.round(mt.filter(x => x.adopt === 'Live').length / mt.length * 100) : null;
+      display = actual == null ? '—' : actual + '%';
+      break;
+    }
   }
   let pct = 0;
   if (actual != null && isFinite(target) && target > 0) {
@@ -6396,7 +6587,7 @@ function iconBtn(action, id, iconName, title, cls) {
   return `<button type="button" class="icon-btn sm ${cls || ''}" data-action="${action}" data-id="${esc(id)}" title="${esc(title)}" aria-label="${esc(title)}">${icon(iconName, 15)}</button>`;
 }
 function inlineSelect(change, id, options, current, cls, extraAttrs) {
-  return `<select class="inline-select ${cls || ''}" data-change="${change}" data-id="${esc(id)}"${extraAttrs ? ' ' + extraAttrs : ''}>` +
+  return `<select class="inline-select ${esc(cls || '')}" data-change="${change}" data-id="${esc(id)}"${extraAttrs ? ' ' + extraAttrs : ''}>` +
     options.map(o => `<option value="${esc(o.value)}"${String(o.value) === String(current) ? ' selected' : ''}>${esc(o.label)}</option>`).join('') + `</select>`;
 }
 function renderTabs(view, tabs, active) {
@@ -6420,7 +6611,10 @@ function selectOptsFromList(arr, current, includeEmptyLabel) {
   if (current && !list.some(o => String(o.value) === String(current))) list.push({ value: current, label: current });
   return list;
 }
-function sbuOpts(current, includeEmptyLabel) { return selectOptsFromList(SBU_OPTIONS, current, includeEmptyLabel); }
+function sbuOpts(current, includeEmptyLabel) {
+  const live = (state.sbus || []).map(s => s.name).filter(n => n && SBU_OPTIONS.indexOf(n) === -1);
+  return selectOptsFromList(SBU_OPTIONS.concat(live), current, includeEmptyLabel);
+}
 function pillarOpts(current) {
   const list = PILLAR_OPTIONS.slice();
   if (current && !list.some(o => o.value === current)) list.push({ value: current, label: current });
@@ -6563,15 +6757,30 @@ function renderDashboard() {
     </div>`;
   }).join('');
 
+  const mt = martechList();
+  const mtCounts = { Live: 0, Pilot: 0, Planned: 0, Retired: 0 };
+  mt.forEach(x => { mtCounts[x.adopt] = (mtCounts[x.adopt] || 0) + 1; });
+  const mtLivePct = mt.length ? Math.round((mtCounts.Live / mt.length) * 100) : 0;
+  const liveCamps = mk.camps.filter(c => c.status === 'active').length;
+
   const kpis = [
-    kpiCard('building', 'blue', 'Gateway active', mk.sbuActive + ' / ' + mk.sbuTotal, mk.gatewayRatio + '% active · 13 brands'),
-    kpiCard('clipboard', 'purple', 'Process charters', mk.charterSigned + ' / ' + mk.processTotal, mk.charterCoverage + '% signed · 6 core + 5 capability'),
+    kpiCard('building', 'blue', 'Gateway active', mk.sbuActive + ' / ' + mk.sbuTotal, mk.gatewayRatio + '% active · ' + mk.sbuTotal + ' gateway records'),
+    kpiCard('clipboard', 'purple', 'Process charters', mk.charterSigned + ' / ' + mk.processTotal, mk.charterCoverage + '% signed · ' + mk.charterDraft + ' in draft'),
     kpiCard('send', 'green', 'Campaign ID coverage', mk.campaignIdCov + '%', mk.campaignTotal + ' campaigns · Scheme ID coverage ' + mk.schemeIdCov + '%'),
-    kpiCard('users', 'amber', 'Role / JD / KPI', mk.roleKpiCoverage + '%', mk.roleTotal + ' roles mapped in the master'),
-    kpiCard('activity', 'blue', 'Positive share of voice', m.total ? m.positiveSov.toFixed(0) + '%' : '—', m.pos + ' of ' + m.total + ' coverage items positive'),
-    kpiCard('trophy', 'purple', 'Award win-rate', m.decided.length ? Math.round(m.winRate) + '%' : '—', m.wins + ' won · ' + m.losses + ' lost · top tier: ' + m.highestTierWon),
-    kpiCard('alert', 'red', 'Avg crisis response', m.avgRespHrs != null ? m.avgRespHrs.toFixed(1) + ' hrs' : '—', m.activeIncidents.length + ' active incident(s) · ' + m.drillsDone + ' drill(s) completed')
+    kpiCard('activity', 'blue', 'Live campaigns', liveCamps + ' / ' + mk.campaignTotal, mk.readoutDone + ' readout(s) completed'),
+    kpiCard('sparkle', 'purple', 'MarTech live', mtLivePct + '%', mtCounts.Live + ' of ' + mt.length + ' categories · ' + mtCounts.Pilot + ' pilot · ' + mtCounts.Planned + ' planned'),
+    kpiCard('users', 'amber', 'Role / JD / KPI', mk.roleKpiCoverage + '%', mk.roleTotal + ' roles mapped in the master')
   ].join('');
+
+  const mtMax = Math.max(1, mt.length);
+  const mtBars = mmsBar('Live', mtCounts.Live, mtMax, 'green') + mmsBar('Pilot', mtCounts.Pilot, mtMax, 'amber') +
+    mmsBar('Planned', mtCounts.Planned, mtMax, 'blue') + mmsBar('Retired', mtCounts.Retired, mtMax, 'red');
+
+  const prRows = [
+    ['Positive share of voice', m.total ? m.positiveSov.toFixed(0) + '%' : '—', m.pos + ' of ' + m.total + ' coverage items positive', 'coverage'],
+    ['Avg crisis response', m.avgRespHrs != null ? m.avgRespHrs.toFixed(1) + ' hrs' : '—', m.activeIncidents.length + ' active incident(s) · ' + m.drillsDone + ' drill(s) done', 'crisis'],
+    ['Award win-rate', m.decided.length ? Math.round(m.winRate) + '%' : '—', m.wins + ' won · ' + m.losses + ' lost · ' + m.activeSubs.length + ' in progress', 'tracker']
+  ].map(r => `<div class="kv-row"><span>${esc(r[0])}<br><small class="muted">${esc(r[2])}</small></span><b><a href="#/${r[3]}">${esc(r[1])}</a></b></div>`).join('');
 
   const gMax = Math.max(1, mk.gcount.Active, mk.gcount.Activate, mk.gcount.Amber, mk.gcount.Lapsed);
   const gwBars = mmsBar('Active (ICP)', mk.gcount.Active, gMax, 'green') + mmsBar('Activate', mk.gcount.Activate, gMax, 'blue') +
@@ -6585,9 +6794,6 @@ function renderDashboard() {
     mmsBar('Readout completed', mk.readoutDone, cMax, 'blue');
 
   const attention = [];
-  if (m.overdue.length) attention.push({ icon: 'clock', tone: 'danger', text: m.overdue.length + ' overdue award deadline(s)', view: 'tracker' });
-  if (m.dueSoon.length) attention.push({ icon: 'clock', tone: 'warning', text: m.dueSoon.length + ' deadline(s) due within 30 days', view: 'tracker' });
-  if (m.activeIncidents.length) attention.push({ icon: 'alert', tone: 'danger', text: m.activeIncidents.length + ' active crisis incident(s)', view: 'crisis' });
   if (m.openNC) attention.push({ icon: 'flag', tone: 'warning', text: m.openNC + ' open gap / corrective action(s)', view: 'performance' });
   if (m.evCounts.stale + m.evCounts.missing) attention.push({ icon: 'folder', tone: 'warning', text: (m.evCounts.stale + m.evCounts.missing) + ' evidence item(s) stale or missing', view: 'evidence' });
   if (m.signoffOpen) attention.push({ icon: 'shield', tone: 'warning', text: m.signoffOpen + ' sign-off item(s) not yet approved', view: 'governance' });
@@ -6595,6 +6801,11 @@ function renderDashboard() {
   if (mk.sbuTotal - mk.sbuActive > 0) attention.push({ icon: 'building', tone: 'warning', text: (mk.sbuTotal - mk.sbuActive) + ' SBU(s) not yet active in the gateway', view: 'gateway' });
   const withoutId = mk.camps.filter(c => !c.refId).length;
   if (withoutId) attention.push({ icon: 'send', tone: 'warning', text: withoutId + ' campaign / scheme record(s) without an ID', view: 'campaigns' });
+  if (mtCounts.Pilot) attention.push({ icon: 'sparkle', tone: 'warning', text: mtCounts.Pilot + ' MarTech categor' + (mtCounts.Pilot === 1 ? 'y' : 'ies') + ' still in pilot', view: 'martech' });
+  if (m.activeIncidents.length) attention.push({ icon: 'alert', tone: 'danger', text: 'PR: ' + m.activeIncidents.length + ' active crisis incident(s)', view: 'crisis' });
+  if (m.overdue.length) attention.push({ icon: 'clock', tone: 'danger', text: 'PR: ' + m.overdue.length + ' overdue award deadline(s)', view: 'tracker' });
+  if (m.dueSoon.length) attention.push({ icon: 'clock', tone: 'warning', text: 'PR: ' + m.dueSoon.length + ' award deadline(s) due within 30 days', view: 'tracker' });
+  attention.sort((a, b) => (a.tone === 'danger' ? 0 : 1) - (b.tone === 'danger' ? 0 : 1));
   const attentionHtml = attention.length
     ? `<div class="attention-list">` + attention.map(a => `<div class="attention-item">
         <span class="att-icon ${a.tone}">${icon(a.icon, 15)}</span>
@@ -6604,7 +6815,7 @@ function renderDashboard() {
     : `<p class="muted small">Nothing needs attention right now.</p>`;
 
   return `
-    ${pageHead('Marketing Management System · FY 2026-27 → FY 2030-31', 'Marketing Control Tower', 'One full-Marketing management system — 11 processes, 13 brands, one Brand Custodian Gateway, monthly Control Tower · single local user', addBtn('add-campaign', 'Campaign') + addBtn('add-submission', 'Submission'))}
+    ${pageHead('Marketing Management System · FY 2026-27 → FY 2030-31', 'Marketing Control Tower', 'One full-Marketing management system — 11 processes, 13 brands, one Brand Custodian Gateway, monthly Control Tower · single local user', addBtn('add-campaign', 'Campaign') + addBtn('add-calendar', 'Activity'))}
     <div class="kpi-grid">${kpis}</div>
 
     <div class="callout mt-16">${icon('shield', 18)}<div><strong>Guardrails:</strong> no currency (use %, ratios, counts, tiers, timeframes) · aligned, not certified (ISO 9001 clause families) · role-title owners only, no personal data · targets are variables re-set each cycle · decision rights respected (CBDO / CFO / Legal / Internal Audit).</div></div>
@@ -6645,6 +6856,23 @@ function renderDashboard() {
           <div><h3>Needs attention</h3><p class="card-sub">Open gaps with an owner and a date</p></div>
         </div>
         ${attentionHtml}
+      </div>
+    </div>
+
+    <div class="grid-2 mt-16">
+      <div class="card">
+        <div class="card-head">
+          <div><h3>MarTech adoption</h3><p class="card-sub">${mt.length} categories across ${FUNCTIONS.length} functions</p></div>
+          <button type="button" class="btn sm" data-action="goto" data-view="martech">Open stack</button>
+        </div>
+        ${mtBars}
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <div><h3>PR &amp; Media Management</h3><p class="card-sub">One of the ${FUNCTIONS.length} marketing functions · C4 Engage-to-Reputation</p></div>
+          <button type="button" class="btn sm" data-action="goto" data-view="pipeline">Open PR</button>
+        </div>
+        ${prRows}
       </div>
     </div>
   `;
@@ -6949,7 +7177,7 @@ function renderCampaigns() {
   }).join('');
 
   return `
-    ${pageHead('Marketing Operations', 'Campaign & Scheme Register', 'Campaign ID and Scheme ID are mandatory — no ID = no activation or settlement · every record carries one KPI set and a readout before renewal', addBtn('add-campaign', 'Campaign / Scheme'))}
+    ${pageHead('Brand & Campaigns', 'Campaign & Scheme Register', 'Campaign ID and Scheme ID are mandatory — no ID = no activation or settlement · every record carries one KPI set and a readout before renewal', addBtn('add-campaign', 'Campaign / Scheme'))}
     <div class="stat-grid">
       ${statCard('Records', String(mk.campaignTotal), mk.camps.filter(c => c.type === 'Scheme').length + ' schemes · ' + mk.camps.filter(c => c.type !== 'Scheme').length + ' campaigns')}
       ${statCard('Campaign ID coverage', mk.campaignIdCov + '%', 'Campaigns with an ID', mk.campaignIdCov === 100 ? 'tone-success' : 'tone-warning')}
@@ -7205,7 +7433,7 @@ function renderFramework() {
           'Internal communication reinforces the values, one process spine and the one-voice rule.',
           'Every brand custodian receives the system summary and gateway template at onboarding.',
           'Every output identifies the role owner and approval record; no personal attribution is required in public.',
-          'The "aligned, not certified" rule is stated in every award dossier and external credential.'
+          'The "aligned, not certified" rule is stated in every external claim, campaign, dossier and credential.'
         ])}
       </div>
     `;
@@ -7249,9 +7477,9 @@ function renderControls() {
     { id: 'families', label: 'Control Tower metrics' },
     { id: 'nc', label: 'Nonconforming output' },
     { id: 'competence', label: 'Competence & training' },
-    { id: 'providers', label: 'External providers' },
-    { id: 'awardtasks', label: 'Award department tasks' },
-    { id: 'checklist', label: 'Gateway checklist' }
+    { id: 'providers', label: 'External providers & MarTech vendors' },
+    { id: 'checklist', label: 'Gateway checklist' },
+    { id: 'awardtasks', label: 'PR — award cycle tasks' }
   ];
   let body = '';
 
@@ -7264,7 +7492,7 @@ function renderControls() {
       <td>${esc(f.owner)}</td>
     </tr>`).join('');
     body = `
-      <div class="callout">${icon('chart', 18)}<div><strong>Marketing Control Tower (§8.1):</strong> nine metric families, no currency — every metric is a percentage, ratio, count, tier, timeframe or evidence status. Frequency is monthly unless marked quarterly.</div></div>
+      <div class="callout">${icon('chart', 18)}<div><strong>Marketing Control Tower (§8.1):</strong> ${(state.families || []).length} metric families, no currency — every metric is a percentage, ratio, count, tier, timeframe or evidence status. Frequency is monthly unless marked quarterly.</div></div>
       <div class="table-wrap mt-16">
         <table class="data-table">
           <thead><tr><th>Metric family</th><th>Example metrics (no currency)</th><th>Source</th><th>Frequency</th><th>Owner role</th></tr></thead>
@@ -7281,7 +7509,7 @@ function renderControls() {
       <td>${esc(n.owner)}</td>
     </tr>`).join('');
     body = `
-      <div class="callout">${icon('alert', 18)}<div><strong>Control of nonconforming output (Sec. 8.7):</strong> contain → correct → root cause → prevent recurrence → record. Nonconformity levels, definitions and declaration authority: <strong>Crisis Center</strong> (L1–L4).</div></div>
+      <div class="callout">${icon('alert', 18)}<div><strong>Control of nonconforming output (Sec. 8.7):</strong> contain → correct → root cause → prevent recurrence → record. Applies to every marketing output — campaigns, schemes, gateway evidence, MarTech data and PR. Where a nonconformity becomes a reputation issue, it escalates through the PR function's <a class="link" href="#/crisis">Crisis Center</a> using the levels below.</div></div>
       <div class="table-wrap mt-16">
         <table class="data-table">
           <thead><tr><th>Nonconformity</th><th>Containment</th><th>Correction</th><th>Root cause / prevention</th><th>Owner role</th></tr></thead>
@@ -7289,7 +7517,7 @@ function renderControls() {
         </table>
       </div>
       <div class="card mt-16">
-        <div class="card-head"><div><h3>Five crisis levels (§5.9)</h3><p class="card-sub">Definition, declaration authority, response expectation, spokesperson and evidence</p></div></div>
+        <div class="card-head"><div><h3>Crisis levels (§5.9)</h3><p class="card-sub">Definition, declaration authority, response expectation, spokesperson and evidence</p></div></div>
         <div class="table-wrap flat">
           <table class="data-table">
             <thead><tr><th>Level</th><th>Definition / trigger</th><th>Declaration authority</th><th>Response expectation</th><th>Spokesperson</th><th>Evidence</th></tr></thead>
@@ -7320,7 +7548,7 @@ function renderControls() {
     `;
   } else if (tab === 'providers') {
     body = `
-      <div class="callout">${icon('users', 18)}<div><strong>External providers and partners (§5.11):</strong> media agencies, creative agencies, PR vendors, activation vendors, award bodies and co-brand partners.</div></div>
+      <div class="callout">${icon('users', 18)}<div><strong>External providers and partners (§5.11):</strong> media and creative agencies, activation and POSM vendors, MarTech / SaaS vendors and data processors (ad platforms, CRM, analytics, AI tools), PR vendors, award bodies and co-brand partners. Every MarTech vendor that touches customer data also needs a data-processing agreement and a named tool owner in the <a class="link" href="#/martech">MarTech Stack</a>.</div></div>
       <div class="card mt-16">
         <div class="card-head"><div><h3>Six controls on every provider and partner</h3><p class="card-sub">Partner-originated content is a nonconforming risk until approved</p></div></div>
         ${mmsList(state.providers || [])}
@@ -7354,7 +7582,7 @@ function renderControls() {
   }
 
   return `
-    ${pageHead('Governance', 'Control & Assurance Library', 'The control tables behind the Marketing Management System — Control Tower metrics, nonconforming output, competence, providers, award tasks and the gateway checklist', '')}
+    ${pageHead('Governance', 'Control & Assurance Library', 'The control tables behind the Marketing Management System — Control Tower metrics, nonconforming output, competence, providers & MarTech vendors, the gateway checklist and the PR award cycle', '')}
     ${renderTabs('controls', tabs, tab)}
     ${body}
   `;
@@ -7503,7 +7731,7 @@ function renderRegistry() {
   </tr>`).join('');
 
   return `
-    ${pageHead('Awards & Recognition', 'Award Opportunity Registry', 'Indicative planning registry of national award opportunities across sectors, SBUs and pillars', addBtn('add-award', 'Award'))}
+    ${pageHead('PR & Media Management · Awards', 'Award Opportunity Registry', 'Indicative planning registry of national award opportunities across sectors, SBUs and pillars', addBtn('add-award', 'Award'))}
     <div class="callout">
       ${icon('shield', 18)}
       <div>
@@ -7613,7 +7841,7 @@ function renderTracker() {
   }).join('');
 
   return `
-    ${pageHead('Awards & Recognition', 'Award Submission Tracker', 'Track submissions, deadlines, outcomes and the 6-point award requirement checklist', addBtn('add-submission', 'Submission'))}
+    ${pageHead('PR & Media Management · Awards', 'Award Submission Tracker', 'Track submissions, deadlines, outcomes and the 6-point award requirement checklist', addBtn('add-submission', 'Submission'))}
     <div class="stat-grid">
       ${statCard('Total submissions', String(m.subs.length), m.activeSubs.length + ' active in pipeline')}
       ${statCard('Submitted / decided', String(m.submittedOrDecided.length), 'Dossiers lodged with awarding bodies')}
@@ -7690,7 +7918,7 @@ function renderPipeline() {
   }).join('');
 
   return `
-    ${pageHead('Marketing Operations', 'PR Pipeline — Engage-to-Reputation', 'Stakeholder/media map → message/narrative → release/dossier → approval (Legal + sponsor) → publish → monitor → report', addBtn('add-release', 'Release'))}
+    ${pageHead('PR & Media Management', 'PR Pipeline — Engage-to-Reputation', 'Stakeholder/media map → message/narrative → release/dossier → approval (Legal + sponsor) → publish → monitor → report', addBtn('add-release', 'Release'))}
     <div class="toolbar">
       ${searchInput('pipeline.q', 'Search releases…')}
       <div class="toolbar-spacer"></div>
@@ -7735,7 +7963,7 @@ function renderCoverage() {
   const rows = list.map(c => {
     const sent = SENTIMENT[c.sentiment] || { label: c.sentiment || '—', tone: 'neutral' };
     const title = c.url
-      ? `<a class="link" href="${esc(c.url)}" target="_blank" rel="noopener noreferrer">${esc(c.headline)} ${icon('external', 12)}</a>`
+      ? `<a class="link" href="${esc(safeUrl(c.url) || '#')}" target="_blank" rel="noopener noreferrer">${esc(c.headline)} ${icon('external', 12)}</a>`
       : `<span class="cell-title">${esc(c.headline)}</span>`;
     return `<tr>
       <td class="nowrap">${esc(fmtDate(c.date))}</td>
@@ -7771,7 +7999,7 @@ function renderCoverage() {
     </div>`).join('');
 
   return `
-    ${pageHead('Marketing Operations', 'Coverage Log & Sentiment', 'Track every mention — feeds positive share-of-voice, sentiment ratio and engagement metrics', addBtn('add-coverage', 'Coverage'))}
+    ${pageHead('PR & Media Management', 'Coverage Log & Sentiment', 'Track every mention — feeds positive share-of-voice, sentiment ratio and engagement metrics', addBtn('add-coverage', 'Coverage'))}
     <div class="stat-grid">
       ${statCard('Total coverage', String(m.total), 'Logged mentions')}
       ${statCard('Positive share of voice', m.total ? m.positiveSov.toFixed(0) + '%' : '—', m.pos + ' positive · ' + m.neu + ' neutral · ' + m.neg + ' negative', 'tone-success')}
@@ -7967,7 +8195,7 @@ function renderCrisis() {
   }
 
   return `
-    ${pageHead('Marketing Operations', 'Crisis Center', 'Crisis levels, spokesperson matrix, holding statements and quarterly readiness drills', addBtn(addAction, addLabel))}
+    ${pageHead('PR & Media Management', 'Crisis Center', 'Crisis levels, spokesperson matrix, holding statements and quarterly readiness drills', addBtn(addAction, addLabel))}
     ${renderTabs('crisis', tabs, tab)}
     ${body}
   `;
@@ -8046,7 +8274,7 @@ function renderStakeholders() {
   }
 
   return `
-    ${pageHead('Stakeholders', 'Stakeholders & Media', 'Stakeholder map and media contact list — the base of the Engage-to-Reputation loop', addBtn(addAction, addLabel))}
+    ${pageHead('PR & Media Management', 'Stakeholders & Media', 'Stakeholder map and media contact list — the base of the Engage-to-Reputation loop', addBtn(addAction, addLabel))}
     ${renderTabs('stakeholders', tabs, tab)}
     ${body}
   `;
@@ -8058,9 +8286,9 @@ function renderStakeholders() {
 function evidenceFields(prefill) {
   return [
     { name: 'title', label: 'Document / evidence title', type: 'text', required: true, full: true },
-    { name: 'category', label: 'Category', type: 'select', required: true, options: ['Management System', 'Policy', 'Register', 'Playbook', 'Matrix', 'Dashboard', 'Sign-off Record', 'ESG Data', 'Financial', 'HR', 'Other'].map(v => ({ value: v, label: v })) },
-    { name: 'owner', label: 'Owner', type: 'text', required: true, placeholder: 'Media & PR Lead' },
-    { name: 'sbu', label: 'SBU', type: 'select', required: true, options: sbuOpts(prefill && prefill.sbu, 'Select SBU…') },
+    { name: 'category', label: 'Category', type: 'select', required: true, options: selectOptsFromList(['Management System', 'Policy', 'Charter', 'Register', 'Playbook', 'Matrix', 'Dashboard', 'Assurance', 'Master data', 'MarTech / Data', 'Sign-off Record', 'ESG Data', 'Financial', 'HR', 'Other'], prefill && prefill.category) },
+    { name: 'owner', label: 'Owner', type: 'text', required: true, placeholder: 'Strategic Planner' },
+    { name: 'sbu', label: 'SBU', type: 'select', required: true, options: mmsSbuOpts(prefill && prefill.sbu, 'Select SBU…') },
     { name: 'lastRefreshed', label: 'Last refreshed', type: 'date', hint: 'Documents older than 1 year are flagged Stale; over 310 days are Due soon.' },
     { name: 'link', label: 'Link / location', type: 'text', placeholder: 'https://… or shared drive path' },
     { name: 'notes', label: 'Notes', type: 'textarea', full: true, rows: 2 }
@@ -8086,7 +8314,7 @@ function renderEvidence() {
       <td>${esc(e.sbu || '—')}</td>
       <td class="nowrap">${esc(fmtDate(e.lastRefreshed))}</td>
       <td>${badge(st.label, st.tone)}<div class="cell-sub">${esc(st.age)}</div></td>
-      <td>${e.link ? `<a class="link" href="${esc(e.link)}" target="_blank" rel="noopener noreferrer">Open ${icon('external', 12)}</a>` : '<span class="muted">—</span>'}</td>
+      <td>${safeUrl(e.link) ? `<a class="link" href="${esc(safeUrl(e.link))}" target="_blank" rel="noopener noreferrer">Open ${icon('external', 12)}</a>` : (e.link ? `<span class="cell-sub">${esc(e.link)}</span>` : '<span class="muted">—</span>')}</td>
       <td class="right nowrap">
         ${iconBtn('edit-evidence', e.id, 'edit', 'Edit document')}
         ${iconBtn('delete-evidence', e.id, 'trash', 'Delete document', 'danger-hover')}
@@ -8121,9 +8349,17 @@ function renderEvidence() {
 /* -------------------------------------------------------------------------
    15. Objectives & Risks
    ------------------------------------------------------------------------- */
+const OBJECTIVE_METRICS = [
+  ['charterCoverage', 'Process charter coverage (%)'], ['gatewayRatio', 'Gateway active ratio (%)'], ['roleKpiCoverage', 'Role / JD / KPI coverage (%)'],
+  ['idsCoverage', 'Campaign ID coverage (%)'], ['martechLive', 'MarTech live adoption (%)'],
+  ['positiveSov', 'PR — positive share of voice (%)'], ['responseHours', 'PR — avg crisis response (hrs)'], ['winRate', 'PR — award win-rate (%)'],
+  ['engagement', 'PR — coverage engagement'], ['p4Coverage', 'PR — P4 coverage items']
+];
 function objectiveFields(obj) {
   return [
     { name: 'name', label: 'Objective', type: 'text', required: true },
+    { name: 'metric', label: 'Measured by (live metric)', type: 'select', required: true, options: OBJECTIVE_METRICS.map(m => ({ value: m[0], label: m[1] })) },
+    { name: 'owner', label: 'Owner (role)', type: 'text', placeholder: 'CBDO / Strategic Planner' },
     { name: 'target', label: 'Target', type: 'text', required: true, placeholder: 'e.g. 60' },
     { name: 'unit', label: 'Unit', type: 'text', required: true, placeholder: 'e.g. %, hrs, items, interactions' },
     { name: 'statement', label: 'Objective statement', type: 'textarea', required: true, full: true, rows: 2 },
@@ -8157,7 +8393,7 @@ function renderObjectives() {
       return `<div class="card obj-card">
         <div class="card-head">
           <div><h3>${esc(o.name)}</h3><p class="card-sub">${esc(o.statement)}</p></div>
-          <button type="button" class="btn sm" data-action="edit-objective" data-id="${esc(o.id)}">${icon('edit', 13)}<span>Edit target</span></button>
+          <button type="button" class="btn sm" data-action="edit-objective" data-id="${esc(o.id)}">${icon('edit', 13)}<span>Edit target</span></button> ${iconBtn('delete-objective', o.id, 'trash', 'Delete objective', 'danger-hover')}
         </div>
         <div class="obj-edit-row">
           <div><span class="muted small">Actual</span><b>${esc(p.display)}</b></div>
@@ -8170,9 +8406,9 @@ function renderObjectives() {
     }).join('');
     body = `
       <div class="grid-4">${pillarCards}</div>
-      <div class="callout mt-16">${icon('flag', 18)}<div><strong>Mission:</strong> claims must show continuous improvement benefiting society &amp; environment. <strong>Vision:</strong> every story points to being the benchmark of the customer's choice. <strong>Values:</strong> positivity, ownership, teamwork, customer orientation, service orientation — when speed and a value conflict, the value wins.</div></div>
+      <div class="callout mt-16">${icon('flag', 18)}<div><strong>Mission:</strong> claims must show continuous improvement benefiting society &amp; environment. <strong>Vision:</strong> every campaign and story points to being the benchmark of the customer's choice. <strong>Values:</strong> positivity, ownership, teamwork, customer orientation, service orientation — when speed and a value conflict, the value wins.</div></div>
       <div class="grid-2 mt-16">${objCards}</div>
-      <p class="muted small mt-12">Absolute targets are set each planning cycle and owned by CFO / Strategy. Actuals compute live from the Coverage Log, Award Tracker and Crisis Center.</p>`;
+      <p class="muted small mt-12">Absolute targets are set each planning cycle and owned by CFO / Strategy. Actuals compute live from the process charters, Brand Custodian Gateway, role master, Campaign &amp; Scheme Register and MarTech Stack — plus the PR function's coverage, award and crisis logs.</p>`;
   } else {
     const q = F('objectives.q').toLowerCase();
     const fCat = F('objectives.category');
@@ -8208,7 +8444,7 @@ function renderObjectives() {
   }
 
   return `
-    ${pageHead('Planning', 'Objectives, Risks & Opportunities', 'Strategy alignment to the four corporate pillars, marketing objectives and risk controls', '')}
+    ${pageHead('Strategy & Planning', 'Objectives, Risks & Opportunities', 'Strategy alignment to the four corporate pillars, marketing objectives and risk controls', addBtn('add-objective', 'Objective'))}
     ${renderTabs('objectives', tabs, tab)}
     ${body}
   `;
@@ -8249,7 +8485,7 @@ function renderRoleCharter() {
     const tracked = !!k.module;
     const statusBadge = tracked ? badge('Tracked', 'success') : (k.outOfScope ? badge('Out of scope', 'warning') : badge('Not tracked yet', 'neutral'));
     const action = tracked
-      ? `<button type="button" class="btn sm" data-action="goto" data-view="${esc(k.module)}">${icon('arrow-right', 13)}<span>${esc(KPI_MODULE_LABELS[k.module] || k.module)}</span></button>`
+      ? `<button type="button" class="btn sm" data-action="goto" data-view="${esc(k.module)}">${icon('arrow-right', 13)}<span>${esc(KPI_MODULE_LABELS[k.module] || (VIEWS[k.module] && VIEWS[k.module].title) || k.module)}</span></button>`
       : `<span class="muted small">${esc(k.note || '—')}</span>`;
     return `<tr>
       <td class="muted">${i + 1}</td>
@@ -8535,7 +8771,7 @@ function auditFields(prefill) {
 function ncFields(prefill) {
   return [
     { name: 'title', label: 'Nonconformity title', type: 'text', required: true, full: true },
-    { name: 'source', label: 'Source', type: 'select', required: true, options: ['Coverage', 'PR release', 'Award dossier', 'Crisis', 'Internal audit', 'Other'].map(v => ({ value: v, label: v })) },
+    { name: 'source', label: 'Source', type: 'select', required: true, options: selectOptsFromList(['Gap register (Appendix B)', 'Internal audit', 'Campaign / scheme', 'Brand Custodian Gateway', 'MarTech / data', 'Customer complaint', 'PR — coverage / release', 'PR — award dossier', 'PR — crisis', 'Other'], prefill && prefill.source) },
     { name: 'date', label: 'Date raised', type: 'date', required: true },
     { name: 'severity', label: 'Severity', type: 'select', required: true, options: Object.keys(NC_SEVERITY).map(k => ({ value: k, label: NC_SEVERITY[k].label })) },
     { name: 'status', label: 'Status', type: 'select', required: true, options: Object.keys(NC_STATUS).map(k => ({ value: k, label: NC_STATUS[k].label })) },
@@ -8561,7 +8797,8 @@ function reviewFields(prefill) {
 }
 function winlossFields(prefill) {
   return [
-    { name: 'award', label: 'Award / submission', type: 'text', required: true, full: true },
+    { name: 'type', label: 'Type', type: 'select', required: true, options: selectOptsFromList(['Campaign', 'Pitch / tender', 'Partnership', 'Award (PR)', 'Other'], prefill && prefill.type) },
+    { name: 'award', label: 'Initiative (campaign, pitch, partnership or award)', type: 'text', required: true, full: true },
     { name: 'date', label: 'Review date', type: 'date', required: true },
     { name: 'outcome', label: 'Outcome', type: 'select', required: true, options: [{ value: 'Won', label: 'Won' }, { value: 'Lost', label: 'Lost' }] },
     { name: 'whatWentWell', label: 'What went well', type: 'textarea', full: true, rows: 2 },
@@ -8597,7 +8834,7 @@ function renderPerformance() {
       </td>
     </tr>`).join('');
     body = `
-      <div class="callout">${icon('chart', 18)}<div>Internal Audit independently tests evidence accuracy and control operation (ISO 9001 §9.2). Performance evaluation: coverage &amp; sentiment dashboards, award tracker and reputation index.</div></div>
+      <div class="callout">${icon('chart', 18)}<div>Internal Audit independently tests evidence accuracy and control operation (ISO 9001 §9.2). Performance evaluation: the Control Tower metric families, campaign readouts, gateway status, MarTech adoption and the PR function's coverage, crisis and award results.</div></div>
       <div class="table-wrap">
         <table class="data-table">
           <thead><tr><th>Audit</th><th>Date</th><th>Scope</th><th>Findings</th><th>Status</th><th>Closed</th><th class="right">Actions</th></tr></thead>
@@ -8619,7 +8856,7 @@ function renderPerformance() {
       </td>
     </tr>`).join('');
     body = `
-      <div class="callout">${icon('alert', 18)}<div><strong>Nonconforming output (§8.7 / §10.2):</strong> any inaccurate claim, misstatement, breach or negative coverage that breaches policy → contain, correct, root-cause, prevent recurrence, and record.</div></div>
+      <div class="callout">${icon('alert', 18)}<div><strong>Nonconforming output (§8.7 / §10.2):</strong> any inaccurate claim, off-brand or untracked campaign, scheme without an ID, data / consent breach, or negative coverage that breaches policy → contain, correct, root-cause, prevent recurrence, and record.</div></div>
       <div class="stat-grid">
         ${statCard('Total nonconformities', String(list.length), 'Recorded')}
         ${statCard('Open', String(open), 'Not yet closed', open ? 'tone-danger' : '')}
@@ -8660,7 +8897,7 @@ function renderPerformance() {
     const list = state.winloss || [];
     const rows = list.slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))).map(w => `<tr>
       <td class="nowrap">${esc(fmtDate(w.date))}</td>
-      <td><div class="cell-title">${esc(w.award)}</div></td>
+      <td><div class="cell-title">${esc(w.award)}</div>${w.type ? `<div class="cell-sub">${esc(w.type)}</div>` : ''}</td>
       <td>${badge(w.outcome || '—', w.outcome === 'Won' ? 'success' : 'danger')}</td>
       <td>${esc(w.whatWentWell || '—')}</td>
       <td>${esc(w.lessons || '—')}</td>
@@ -8671,10 +8908,10 @@ function renderPerformance() {
       </td>
     </tr>`).join('');
     body = `
-      <div class="callout">${icon('trophy', 18)}<div>Win/loss reviews feed continual improvement (§10.3) and the next planning cycle.</div></div>
+      <div class="callout">${icon('trophy', 18)}<div>Win/loss reviews — campaigns, pitches / tenders, partnerships and awards — feed continual improvement (§10.3) and the next planning cycle.</div></div>
       <div class="table-wrap">
         <table class="data-table">
-          <thead><tr><th>Date</th><th>Award / submission</th><th>Outcome</th><th>What went well</th><th>Lessons</th><th>Actions to improve</th><th class="right">Actions</th></tr></thead>
+          <thead><tr><th>Date</th><th>Initiative</th><th>Outcome</th><th>What went well</th><th>Lessons</th><th>Actions to improve</th><th class="right">Actions</th></tr></thead>
           <tbody>${rows || `<tr><td colspan="7">${emptyState('trophy', 'No win/loss reviews yet', 'Capture what worked, what didn\'t and actions for the next cycle.')}</td></tr>`}</tbody>
         </table>
       </div>`;
@@ -8719,8 +8956,8 @@ function calendarFields(prefill) {
     { name: 'monthlyMode', label: 'Monthly pattern', type: 'select', required: true, options: [{ value: 'day', label: 'Same day of month as start date' }, { value: 'last_days', label: 'Last N days of every month' }], hint: 'Use "Last N days" for month-end work such as the newsletter editorial window.' },
     { name: 'lastDays', label: 'Last N days (Monthly)', type: 'number', min: 1, max: 31, step: 1, placeholder: '5' },
     { name: 'activity', label: 'Activity', type: 'textarea', required: true, full: true, rows: 2 },
-    { name: 'owner', label: 'Owner', type: 'text', placeholder: 'PR Lead' },
-    { name: 'signoff', label: 'Sign-off', type: 'text', placeholder: 'Sponsor' }
+    { name: 'owner', label: 'Owner', type: 'text', placeholder: 'Employee or role' },
+    { name: 'signoff', label: 'Sign-off', type: 'text', placeholder: 'Line manager' }
   ];
 }
 
@@ -8998,14 +9235,16 @@ function renderCalendar() {
 function renderSettings() {
   const bytes = new Blob([JSON.stringify(state)]).size;
   const kb = (bytes / 1024).toFixed(1);
+  const n = k => (state[k] || []).length;
   const counts = [
-    ['Coverage items', state.coverage.length],
-    ['Award submissions', state.submissions.length],
-    ['PR releases', state.releases.length],
-    ['Crisis incidents', state.incidents.length],
-    ['Media contacts', state.media.length],
-    ['Evidence documents', state.evidence.length],
-    ['Nonconformities', state.nonconformities.length]
+    ['Campaigns & schemes', n('campaigns')],
+    ['Gateway records (SBUs)', n('sbus')],
+    ['Calendar activities', n('calendar')],
+    ['MarTech categories', martechList().length],
+    ['Evidence documents', n('evidence')],
+    ['Nonconformities', n('nonconformities')],
+    ['PR — coverage / releases / incidents', n('coverage') + ' / ' + n('releases') + ' / ' + n('incidents')],
+    ['PR — award submissions', n('submissions')]
   ];
   const theme = state.settings.theme === 'dark' ? 'dark' : 'light';
   const statRows = counts.map(c => `<div class="kv-row"><span>${esc(c[0])}</span><b>${c[1]}</b></div>`).join('');
@@ -9016,8 +9255,9 @@ function renderSettings() {
         <div class="card-head"><div><h3>Profile &amp; appearance</h3><p class="card-sub">Displayed in the top bar; stored locally</p></div></div>
         <form id="profileForm" class="settings-form">
           <div class="field">
-            <label for="userNameInput">Display name</label>
-            <input id="userNameInput" type="text" value="${esc(state.settings.userName || 'Strategic Planning and Analysis')}" placeholder="Your name">
+            <label for="userNameInput">Employee profile</label>
+            <select id="userNameInput">${['<option value="">— Select employee —</option>'].concat(Object.keys(EMPLOYEE_DATA).sort().map(n => `<option value="${esc(n)}"${n === currentProfileName() ? ' selected' : ''}>${esc(n)}</option>`)).join('')}</select>
+            <small class="hint">Loads that person's JD tasks, function KPIs and MarTech. Each person's edits are kept separately.</small>
           </div>
           <div class="field">
             <label>Theme</label>
@@ -9053,9 +9293,9 @@ function renderSettings() {
       </div>
       <div class="card">
         <div class="card-head"><div><h3>About this build</h3><p class="card-sub">AKIJ Resource — Marketing Management System</p></div></div>
-        <p class="small">Local single-user build of the v1.0 management-system document. Pure HTML, CSS and vanilla JavaScript — no frameworks, no build step, no network calls.</p>
+        <p class="small">Local single-user build (v2.0) of the management-system document — full Marketing scope with the MarTech stack. Pure HTML, CSS and vanilla JavaScript — no frameworks, no build step, no network calls.</p>
         <div class="divider"></div>
-        <div class="kv"><span>Purpose</span><p>Operate media, PR, reputation, crisis and award/recognition as one controlled management system across AKIJ Resource.</p></div>
+        <div class="kv"><span>Purpose</span><p>Run the whole Marketing function as one controlled management system across AKIJ Resource — strategy &amp; planning, brand &amp; campaigns, MarTech, digital, creative, activation, CRM, partnerships and PR &amp; reputation (one of the 9 functions).</p></div>
         <div class="kv"><span>Alignment</span><p>Aligned to ISO 9001 clause families 4–10. <strong>Aligned, not certified</strong> — no certification claim for any SBU.</p></div>
         <div class="kv"><span>Data policy</span><p>No-currency. Budget allocation is recommended to CFO / Head of Brand and owned by CFO.</p></div>
         <div class="kv"><span>Scope</span><p>Enterprise — all SBUs, 34 businesses, 7 sectors · FY 2026-27 → FY 2030-31.</p></div>
@@ -9073,6 +9313,11 @@ function renderTasks() {
   const repetitive = list.filter(c => c.category !== 'Innovative');
   const prof = state.profile || {};
   const dailyHrs = list.filter(c => c.frequency === 'daily').reduce((a, c) => a + (Number(c.hours) || 0), 0);
+  const fn = prof.section ? functionFor(prof.section) : null;
+  const fnTech = fn ? techForFunction(fn.name).map(m => `<div class="mt-tech">
+      <div class="mt-cat"><span>${esc(m.cat)}</span>${badge(m.adopt, adoptTone(m.adopt))}</div>
+      <div class="mt-tools">${(m.tools || []).map(esc).join(' · ')}</div>
+    </div>`).join('') : '';
 
   function taskTable(items) {
     const rows = items.slice().sort((a, b) => String(a.date || '9999').localeCompare(String(b.date || '9999'))).map(c => {
@@ -9086,17 +9331,30 @@ function renderTasks() {
         <td class="right nowrap">${iconBtn('edit-calendar', c.id, 'edit', 'Edit activity')} ${iconBtn('delete-calendar', c.id, 'trash', 'Delete activity', 'danger-hover')}</td>
       </tr>`;
     }).join('');
-    return `<div class="table-wrap"><table class="data-table"><thead><tr><th>Task</th><th>Frequency</th><th>Hours</th><th>Owner</th><th class="right">Actions</th></tr></thead><tbody>${rows || `<tr><td colspan="5">${emptyState('check', 'No tasks yet', 'Add a task from the Calendar view.')}</td></tr>`}</tbody></table></div>`;
+    return `<div class="table-wrap"><table class="data-table"><thead><tr><th>Task</th><th>Frequency</th><th>Hours</th><th>Owner</th><th class="right">Actions</th></tr></thead><tbody>${rows || `<tr><td colspan="5">${emptyState('check', 'No tasks yet', 'Use “+ Task” above to add one, or pick your name in the top-bar employee list.')}</td></tr>`}</tbody></table></div>`;
   }
 
   return `
     ${pageHead('My Work', 'My Tasks — Job Description', 'Every JD task is a scheduled calendar activity. ✦ = Innovative work · target 8–10 hours per working day (Sun–Thu).', addBtn('add-calendar', 'Task'))}
+    ${!prof.name ? `<div class="callout">${icon('users', 18)}<div><strong>Pick your name</strong> in the employee list at the top right to load your JD tasks, function KPIs and MarTech.</div></div>` : ''}
     ${prof.name ? `<div class="card">
       <div class="card-head">
         <div><h3>${esc(prof.name)}</h3><p class="card-sub">${esc(prof.designation)} · ${esc(prof.section)} · ${esc(prof.sbu || '')}</p></div>
         <div>${badge(prof.section, 'info')} ${badge(prof.supervisor ? 'Reports to: ' + prof.supervisor : '', 'neutral')}</div>
       </div>
       <div class="callout">${icon('check', 18)}<div><strong>Job purpose.</strong> ${esc(prof.purpose || '—')}</div></div>
+    </div>` : ''}
+    ${fn ? `<div class="grid-2 mt-16">
+      <div class="card">
+        <div class="card-head"><div><h3>KPIs my tasks feed</h3><p class="card-sub">${esc(fn.name)} · ${fn.proc.map(esc).join(' · ')}</p></div>
+          <button type="button" class="btn sm" data-action="goto" data-view="overall">All functions</button></div>
+        ${fn.kpis.map(k => `<div class="cell-sub" style="margin-bottom:6px">${icon('target', 13)} ${esc(k)}</div>`).join('')}
+      </div>
+      <div class="card">
+        <div class="card-head"><div><h3>My MarTech</h3><p class="card-sub">Tools this function is expected to use</p></div>
+          <button type="button" class="btn sm" data-action="goto" data-view="techbyfunction">By function</button></div>
+        ${fnTech || '<p class="muted small">No MarTech mapped to this function yet.</p>'}
+      </div>
     </div>` : ''}
     <div class="card mt-16">
       <div class="card-head"><div><h3>✦ Innovative Work</h3><p class="card-sub">New ideas, methods, solutions and initiatives · ${innovative.length} task(s)</p></div></div>
@@ -9108,13 +9366,499 @@ function renderTasks() {
     </div>`;
 }
 
+const MARTECH = [{"cat": "CRM & Customer Engagement", "fn": ["CRM, CEC & E-Commerce"], "tools": ["iBOS ERP (CRM)", "WhatsApp / SMS CRM", "Contact-center desk", "Google Business Profiles"], "adopt": "Live", "src": "ERP · CRM · POS", "proc": "S3 Customer-Experience-to-Retention", "kpi": "CSAT / NPS / FCR / retention"}, {"cat": "Marketing Automation (MAP)", "fn": ["Digital Management", "CRM, CEC & E-Commerce"], "tools": ["Meta Ads Manager", "Google Ads", "Email / WhatsApp journeys", "Lead scoring"], "adopt": "Live", "src": "Meta · Google · CRM", "proc": "S1 Digital & always-on", "kpi": "Lead conversion · campaign ROAS"}, {"cat": "CMS & Digital Asset Management (DAM)", "fn": ["Creative", "Motion & Cinematography"], "tools": ["Adobe Creative Cloud Libraries", "Google Drive asset library", "Brand asset repository"], "adopt": "Live", "src": "Drive · DAM", "proc": "S5 Content & Video Production", "kpi": "Asset reuse · first-pass approval"}, {"cat": "Design & Creative Suite", "fn": ["Creative"], "tools": ["Adobe Photoshop", "Adobe Illustrator", "Adobe InDesign", "Canva", "AI image tools"], "adopt": "Live", "src": "Creative files", "proc": "C3 Brief-to-Campaign", "kpi": "Brief-to-delivery TAT · first-pass approval"}, {"cat": "Video & Motion Production", "fn": ["Motion & Cinematography"], "tools": ["Premiere Pro", "After Effects", "Media Encoder", "Blender / Cinema 4D / Maya", "AI video (Sora / Runway)"], "adopt": "Live", "src": "Video files", "proc": "S5 Content & Video Production", "kpi": "On-time delivery · engagement rate"}, {"cat": "Social Media Management & Paid Ads", "fn": ["Digital Management"], "tools": ["Meta Business Suite", "Google Ads (Search / Display / YouTube)", "LinkedIn Ads", "TikTok Ads", "GA4 + GTM + Meta Pixel"], "adopt": "Live", "src": "Ad platforms · GA4", "proc": "S1 Digital & always-on", "kpi": "CTR / CPC / CPA / CPL / ROAS"}, {"cat": "SEO & Discovery", "fn": ["Digital Management", "Brand / Portfolio Management"], "tools": ["Google Search Console", "Ahrefs / SEMrush", "Google Business Profile"], "adopt": "Live", "src": "Search Console", "proc": "S1 Digital & always-on", "kpi": "Organic reach · visibility"}, {"cat": "Analytics & BI", "fn": ["Strategic Planning & Analysis"], "tools": ["Power BI", "SQL Server (22-schema DWH)", "Excel / Google Sheets", "Python / Node.js"], "adopt": "Live", "src": "DWH · ERP", "proc": "C1 Insight-to-Strategy", "kpi": "Forecast accuracy · dashboard currency"}, {"cat": "Customer Data Platform (CDP)", "fn": ["CRM, CEC & E-Commerce", "Digital Management", "Strategic Planning & Analysis"], "tools": ["Unified first-party profiles", "Supabase", "1P data lake"], "adopt": "Planned", "src": "CRM + Digital + ERP", "proc": "C1 Insight-to-Strategy", "kpi": "ICP coverage · segment accuracy"}, {"cat": "Marketing Performance / ROMI / Attribution", "fn": ["Strategic Planning & Analysis"], "tools": ["Custom ROMI / attribution models", "MMM / incrementality", "Elasticity gating", "Self-contained HTML dashboards"], "adopt": "Live", "src": "ERP + CRM + Finance", "proc": "C1 Insight-to-Strategy", "kpi": "ROMI · campaign ROI"}, {"cat": "OOH / DOOH & Programmatic", "fn": ["OOH & Activation"], "tools": ["Billboard / LED management", "Site booking & media-owner network", "Neon / lightbox / bus branding"], "adopt": "Live", "src": "OOH asset records", "proc": "S4 Activation & Field Execution", "kpi": "Activation coverage · visibility"}, {"cat": "Field Activation & POSM", "fn": ["OOH & Activation"], "tools": ["POSM inventory tracker", "Field execution tracker", "Photo evidence capture"], "adopt": "Live", "src": "POSM records", "proc": "S4 Activation & Field Execution", "kpi": "Execution compliance · sell-out lift"}, {"cat": "Media Monitoring & PR Distribution", "fn": ["PR & Media Management"], "tools": ["Media monitoring (print / online / TV / social)", "Press-release distribution", "Newsroom / influencer platforms"], "adopt": "Live", "src": "Media coverage", "proc": "C4 Engage-to-Reputation", "kpi": "Positive share of voice · coverage quality"}, {"cat": "Media Buying & Planning", "fn": ["PR & Media Management"], "tools": ["Media planning (print / TV / online)", "Rate negotiation & buying"], "adopt": "Live", "src": "Media plans", "proc": "C4 Engage-to-Reputation", "kpi": "Reach · media ROI"}, {"cat": "Brand & Portfolio Management", "fn": ["Brand / Portfolio Management"], "tools": ["Brand guideline / DAM", "Competitive intelligence", "Packaging management", "Brand health trackers"], "adopt": "Live", "src": "Brand assets", "proc": "C2 Lead-to-Order · Gateway", "kpi": "Gateway status · brand plan renewal"}, {"cat": "Partnership / PRM & Stakeholder CRM", "fn": ["Networking, Partnership & BD"], "tools": ["Partner pipeline tracker", "MoU / contract management", "Stakeholder database", "Event management"], "adopt": "Live", "src": "Partner records", "proc": "S2 Partnership-to-Revenue", "kpi": "Partner pipeline conversion · partner revenue"}, {"cat": "Generative & Agentic AI", "fn": ["All functions (cross-cutting)"], "tools": ["ChatGPT / Claude / Gemini", "AI agents & skills", "MCP servers", "Prompt engineering"], "adopt": "Pilot", "src": "AI platforms", "proc": "C1–C6 + S1–S5 (all)", "kpi": "Automation coverage · productivity"}, {"cat": "Integration & Automation (iPaaS, MCP, CI/CD)", "fn": ["Strategic Planning & Analysis", "Digital Management"], "tools": ["enterprise-api-gateway MCP", "MSSQL MCP", "GitHub Actions / Pages", "Netlify", "Supabase", "Python / Node ETL"], "adopt": "Live", "src": "APIs · repos", "proc": "C1 Insight-to-Strategy + S1", "kpi": "Data availability · audit-trail completeness"}];
+const FUNCTIONS = [{"name": "Strategic Planning & Analysis", "owner": "Strategic Planner / Market Analyst", "proc": ["C1 Insight-to-Strategy"], "kpis": ["SP-F01 Marketing-Led Revenue", "SP-I01 Cross-Functional Coordination", "SP-F02 Strategic Initiative Delivery", "SP-L01 Analytics & BI Proficiency"], "daily": ["DWH sync-health check before any analysis", "Daily T-1 revenue / volume / spend pull", "Daily SBU sales flash report (HTML)", "Completeness / reconciliation / duplicate checks", "Monthly SBU performance & budget report", "KPI scorecards & register update", "Market & competitor intelligence pack", "ROMI / attribution / elasticity models"], "tech": ["Analytics & BI", "Customer Data Platform (CDP)", "Marketing Performance / ROMI / Attribution", "Generative & Agentic AI", "Integration & Automation (iPaaS, MCP, CI/CD)"]}, {"name": "Brand / Portfolio Management", "owner": "Brand Custodian / Brand Manager", "proc": ["C2 Lead-to-Order", "C3 Brief-to-Campaign (with CBDO)", "Brand Custodian Gateway"], "kpis": ["BM-F01 Marketing-Led Revenue", "BM-C01 Customer Acquisition", "BM-C02 Customer Retention", "BM-F03 Marketing Execution Achievement"], "daily": ["Campaign / asset approval & guideline compliance", "Agency & vendor follow-up", "Field BTL & dealer engagement", "POSM inventory & deployment", "Budget & payment tracking"], "tech": ["Brand & Portfolio Management", "CMS & Digital Asset Management (DAM)", "SEO & Discovery", "Social Media Management & Paid Ads"]}, {"name": "Creative", "owner": "Cluster Head of Creative Management", "proc": ["C3 Brief-to-Campaign (process manager)", "S5 Content & Video Production"], "kpis": ["CR-F01 Marketing-Led Revenue", "CR-I01 Brief-to-Delivery TAT", "CR-I02 First-Pass Approval Rate", "CR-F02 Asset Utilisation Rate"], "daily": ["Design social / banners / brochures", "Print & digital artwork prep", "Revisions & resizes from feedback", "File organisation & delivery", "Quality & brand checks"], "tech": ["Design & Creative Suite", "CMS & Digital Asset Management (DAM)", "Generative & Agentic AI"]}, {"name": "Motion & Cinematography", "owner": "Motion / Video Lead", "proc": ["S5 Content & Video Production"], "kpis": ["MT-F01 Marketing-Led Revenue", "MT-I01 On-Time Delivery", "MT-C01 Content Engagement Rate", "MT-F02 Production Cost Discipline"], "daily": ["Video shooting (promo / product / events)", "Video editing & assembly", "Color correction & grading", "Audio post-production", "Final delivery & asset archive"], "tech": ["Video & Motion Production", "CMS & Digital Asset Management (DAM)", "Generative & Agentic AI"]}, {"name": "Digital Management", "owner": "Head of Digital Management", "proc": ["S1 Digital & always-on"], "kpis": ["Digital lead conversion", "Digital channel performance", "UTM / pixel compliance"], "daily": ["Run Meta / Google / LinkedIn / TikTok campaigns", "Budget & delivery-risk monitoring", "CTR / CPC / CPA / CPL / ROAS checks", "Tracking maintenance & QA (GA4 / GTM / Pixel)", "Business-wise & campaign-wise reports"], "tech": ["Marketing Automation (MAP)", "Social Media Management & Paid Ads", "SEO & Discovery", "Analytics & BI", "Customer Data Platform (CDP)"]}, {"name": "OOH & Activation", "owner": "Activation Lead", "proc": ["S4 Activation & Field Execution"], "kpis": ["Activation coverage", "Execution compliance", "Sell-out lift"], "daily": ["OOH requisitions & site verification", "Vendor / SCM coordination", "POSM & branding deployment", "Budget & bill tracking", "Project status & utilisation reports"], "tech": ["OOH / DOOH & Programmatic", "Field Activation & POSM"]}, {"name": "PR & Media Management", "owner": "Media & PR Lead", "proc": ["C4 Engage-to-Reputation"], "kpis": ["Positive share of voice", "Crisis response time", "Coverage quality", "PR plan completion"], "daily": ["Media coverage monitoring", "Press-release distribution", "Media relationship & query management", "Coverage reporting", "Crisis & reputation comms"], "tech": ["Media Monitoring & PR Distribution", "Media Buying & Planning"]}, {"name": "CRM, CEC & E-Commerce", "owner": "CX Lead / CRM Head", "proc": ["S3 Customer-Experience-to-Retention", "C6 Order-to-Cash (with Sales)"], "kpis": ["CSAT / NPS / FCR", "Customer retention / repeat", "Complaint resolution TAT"], "daily": ["CRM operations (leads & customer data)", "E-commerce operations (orders / COD / fulfillment)", "RTM & field-force monitoring", "Contact-center & complaint management", "SLA / KPI tracking & reports"], "tech": ["CRM & Customer Engagement", "Customer Data Platform (CDP)", "Marketing Automation (MAP)"]}, {"name": "Networking, Partnership & BD", "owner": "Partnership Lead", "proc": ["S2 Partnership-to-Revenue"], "kpis": ["Partner pipeline conversion", "Partner revenue", "Partner engagement"], "daily": ["Partner onboarding & discount terms", "Partnership coordination (banks / embassies / media)", "Proposal & correspondence prep", "Partner database & tracker upkeep", "Corporate event planning"], "tech": ["Partnership / PRM & Stakeholder CRM"]}];
+
+const FUNCTION_ALIASES = {
+  'CRM, E-Commerce & Contact Center': 'CRM, CEC & E-Commerce',
+  'Networking & Partnerships': 'Networking, Partnership & BD'
+};
+function functionFor(section) {
+  const name = FUNCTION_ALIASES[section] || section;
+  return FUNCTIONS.find(f => f.name === name) || null;
+}
+
+function adoptTone(a) { return a === 'Live' ? 'success' : a === 'Pilot' ? 'warning' : a === 'Planned' ? 'info' : 'neutral'; }
+
+const ADOPT_LEVELS = ['Live', 'Pilot', 'Planned', 'Retired'];
+
+/* MarTech register lives in state so teams can maintain it; seeded from MARTECH on first use. */
+function martechList() {
+  if (!Array.isArray(state.martech)) {
+    state.martech = MARTECH.map((m, i) => Object.assign({ id: 'mt-' + (i + 1), owner: '', notes: '' }, clone(m)));
+    FUNCTIONS.forEach(f => (f.tech || []).forEach(t => {
+      const m = state.martech.find(x => x.cat === t);
+      if (m && !m.fn.includes(f.name) && !m.fn.includes('All functions (cross-cutting)')) m.fn.push(f.name);
+    }));
+  }
+  return state.martech;
+}
+
+/* Sample-data variety for the MarTech register (owners, a retired tool, an extra pilot). */
+function applyDemoMartech() {
+  const mt = martechList();
+  const set = (cat, patch) => { const m = mt.find(x => x.cat === cat); if (m) Object.assign(m, patch); };
+  set('CRM & Customer Engagement', { owner: 'CX Lead / CRM Head' });
+  set('Social Media Management & Paid Ads', { owner: 'Head of Digital Management' });
+  set('Analytics & BI', { owner: 'Strategic Planner' });
+  set('Marketing Automation (MAP)', { adopt: 'Pilot', owner: 'Head of Digital Management', notes: 'WhatsApp journeys in pilot for AEL.' });
+  set('Customer Data Platform (CDP)', { adopt: 'Planned', owner: 'Strategic Planner' });
+  if (!mt.some(x => x.cat === 'Legacy SMS gateway')) mt.push({ id: 'mt-legacy-sms', cat: 'Legacy SMS gateway', fn: ['CRM, CEC & E-Commerce'], tools: ['Old bulk-SMS portal'], adopt: 'Retired', src: 'SMS logs', proc: 'S3 Customer-Experience-to-Retention', kpi: '—', owner: 'CX Lead / CRM Head', notes: 'Replaced by WhatsApp / SMS CRM.' });
+}
+
+function martechForm(mt) {
+  const isEdit = !!mt;
+  const base = mt || { cat: '', fn: [], tools: [], adopt: 'Planned', src: '', proc: '', kpi: '', owner: '', notes: '' };
+  const fnNames = FUNCTIONS.map(f => f.name).concat(['All functions (cross-cutting)']);
+  const fnChecks = {};
+  (base.fn || []).forEach(f => { fnChecks['fn' + fnNames.indexOf(f)] = true; });
+  openFormModal({
+    title: isEdit ? 'Edit MarTech category' : 'Add MarTech category',
+    subtitle: 'One row per capability — list the tools in use and the functions that own them.',
+    size: 'lg',
+    fields: [
+      { name: 'cat', label: 'Category', type: 'text', required: true, full: true, placeholder: 'e.g. Marketing Automation (MAP)' },
+      { name: 'fnChecks', label: 'Function(s) using it', type: 'checks', full: true, options: fnNames.map((n, i) => ({ name: 'fn' + i, label: n })) },
+      { name: 'tools', label: 'Tools (one per line)', type: 'textarea', required: true, full: true, rows: 4 },
+      { name: 'adopt', label: 'Adoption status', type: 'select', required: true, options: ADOPT_LEVELS.map(v => ({ value: v, label: v })) },
+      { name: 'owner', label: 'Tool owner (role)', type: 'text', placeholder: 'Head of Digital Management' },
+      { name: 'src', label: 'Data source', type: 'text', placeholder: 'ERP · CRM · GA4' },
+      { name: 'proc', label: 'Process supported', type: 'text', placeholder: 'S1 Digital & always-on' },
+      { name: 'kpi', label: 'KPI it moves', type: 'text', full: true, placeholder: 'CTR / CPL / ROAS' },
+      { name: 'notes', label: 'Notes', type: 'textarea', full: true, rows: 2 }
+    ],
+    values: Object.assign({}, base, { tools: (base.tools || []).join('\n'), fnChecks }),
+    submitLabel: isEdit ? 'Save changes' : 'Add category',
+    onSubmit(v) {
+      const rec = {
+        cat: v.cat, adopt: v.adopt, owner: v.owner, src: v.src, proc: v.proc, kpi: v.kpi, notes: v.notes,
+        fn: fnNames.filter((n, i) => v.fnChecks && v.fnChecks['fn' + i]),
+        tools: String(v.tools || '').split(/\n+/).map(t => t.trim()).filter(Boolean)
+      };
+      if (!rec.fn.length) { toast('Pick at least one function.', 'warning'); return false; }
+      if (isEdit) { Object.assign(mt, rec); toast('MarTech category updated.'); }
+      else { martechList().push(Object.assign({ id: uid('mt') }, rec)); toast('MarTech category added.'); }
+      save(); renderView();
+    }
+  });
+}
+
+function renderMartech() {
+  const all = martechList();
+  const counts = { Live: 0, Pilot: 0, Planned: 0, Retired: 0 };
+  all.forEach(m => { counts[m.adopt] = (counts[m.adopt] || 0) + 1; });
+  const q = String(F('mtQ') || '').toLowerCase();
+  const fFn = F('mtFn'), fAd = F('mtAdopt');
+  const list = all.filter(m => (!fFn || (m.fn || []).includes(fFn)) && (!fAd || m.adopt === fAd) &&
+    (!q || [m.cat, m.src, m.proc, m.kpi, m.owner].concat(m.tools || []).join(' ').toLowerCase().includes(q)));
+  const toolCount = all.reduce((a, m) => a + (m.tools || []).length, 0);
+  const rows = list.map(m => `<tr>
+    <td><div class="cell-title">${esc(m.cat)}</div>${m.owner ? `<div class="cell-sub">Owner: ${esc(m.owner)}</div>` : ''}</td>
+    <td>${(m.fn || []).map(f => badge(f, 'neutral')).join(' ')}</td>
+    <td>${(m.tools || []).map(t => `<div class="cell-sub">${esc(t)}</div>`).join('')}</td>
+    <td class="nowrap">${inlineSelect('martech-adopt', m.id, ADOPT_LEVELS.map(v => ({ value: v, label: v })), m.adopt)}</td>
+    <td>${esc(m.src || '—')}</td>
+    <td>${esc(m.proc || '—')}</td>
+    <td>${esc(m.kpi || '—')}</td>
+    <td class="right nowrap">${iconBtn('edit-martech', m.id, 'edit', 'Edit category')} ${iconBtn('delete-martech', m.id, 'trash', 'Delete category', 'danger-hover')}</td>
+  </tr>`).join('');
+  const fnOpts = FUNCTIONS.map(f => ({ value: f.name, label: f.name })).concat([{ value: 'All functions (cross-cutting)', label: 'All functions (cross-cutting)' }]);
+  return `
+    ${pageHead('Marketing Technology', 'MarTech Stack', 'The software and platform stack marketing teams use to create, automate, manage and measure campaigns — ' + all.length + ' categories mapped to the ' + FUNCTIONS.length + ' marketing functions.', addBtn('add-martech', 'Category'))}
+    <div class="kpi-grid">
+      ${kpiCard('sparkle', 'blue', 'Categories', all.length, toolCount + ' tools listed')}
+      ${kpiCard('check', 'green', 'Live', counts.Live, 'in production')}
+      ${kpiCard('activity', 'amber', 'Pilot', counts.Pilot, 'being tested')}
+      ${kpiCard('calendar', 'purple', 'Planned', counts.Planned, 'on the roadmap' + (counts.Retired ? ' · ' + counts.Retired + ' retired' : ''))}
+    </div>
+    <div class="toolbar mt-16">
+      ${searchInput('mtQ', 'Search category, tool, KPI…')}
+      ${filterSelect('mtFn', fnOpts, 'All functions')}
+      ${filterSelect('mtAdopt', ADOPT_LEVELS.map(v => ({ value: v, label: v })), 'All statuses')}
+    </div>
+    <div class="table-wrap mt-12"><table class="data-table registry-table">
+      <thead><tr><th>Category</th><th>Function(s)</th><th>Tools</th><th>Adoption</th><th>Data source</th><th>Process</th><th>KPI</th><th class="right">Actions</th></tr></thead>
+      <tbody>${rows || `<tr><td colspan="8">${emptyState('sparkle', 'No matching MarTech', 'Change the filters or add a category.')}</td></tr>`}</tbody>
+    </table></div>`;
+}
+
+function techForFunction(fnName) {
+  return martechList().filter(m => (m.fn || []).includes(fnName) || (m.fn || []).includes('All functions (cross-cutting)'));
+}
+
+function renderTechByFunction() {
+  const cards = FUNCTIONS.map(f => {
+    const tech = techForFunction(f.name).map(m => `<div class="mt-tech">
+        <div class="mt-cat"><span>${esc(m.cat)}</span>${badge(m.adopt, adoptTone(m.adopt))}</div>
+        <div class="mt-tools">${(m.tools || []).map(esc).join(' · ')}</div>
+      </div>`).join('');
+    return `<div class="card">
+      <div class="card-head">
+        <div><h3>${esc(f.name)}</h3><p class="card-sub">${esc(f.owner)}</p></div>
+        <div>${f.proc.map(p => badge(p, 'info')).join(' ')}</div>
+      </div>
+      ${tech || `<div class="muted small">No MarTech assigned yet. <a class="link" href="#/martech">Map a tool in the MarTech Stack</a>.</div>`}
+    </div>`;
+  }).join('');
+  return `
+    ${pageHead('Marketing Technology', 'Technology by Function', 'Each marketing function and the MarTech stack it uses.', '')}
+    <div class="grid-2">${cards}</div>`;
+}
+
+function renderOverall() {
+  const maintRows = FUNCTIONS.map(f => `<tr>
+    <td class="cell-title">${esc(f.name)}</td>
+    <td>${esc(f.owner)}</td>
+    <td>${f.proc.map(p => badge(p, 'info')).join(' ')}</td>
+    <td>${f.kpis.map(k => `<div class="cell-sub">${esc(k)}</div>`).join('')}</td>
+  </tr>`).join('');
+  const fulfillCards = FUNCTIONS.map(f => `<div class="card">
+    <div class="card-head">
+      <div><h3>${esc(f.name)}</h3><p class="card-sub">${esc(f.owner)}</p></div>
+      <div>${f.proc.map(p => badge(p, 'info')).join(' ')}</div>
+    </div>
+    <div class="overview-sec">KPIs</div>
+    ${f.kpis.map(k => `<div class="cell-sub" style="margin-bottom:4px">${icon('check', 13)} ${esc(k)}</div>`).join('')}
+    <div class="overview-sec">How daily activities fill these KPIs</div>
+    ${f.daily.map(d => `<div class="cell-sub" style="margin-bottom:4px">${icon('calendar', 13)} ${esc(d)}</div>`).join('')}
+  </div>`).join('');
+  return `
+    ${pageHead('Management', 'Functions Overview', 'Which marketing functions maintain the MMS and how they fill their KPIs through daily activities.', '')}
+    <div class="callout">${icon('chart', 18)}<div>This view is for <strong>Strategic Planning &amp; Analysis and management</strong>: it shows the 9 functions that maintain the MMS, their process ownership, and the daily activities that drive each KPI.</div></div>
+    <div class="card">
+      <div class="card-head"><div><h3>MMS Maintenance Map</h3><p class="card-sub">9 marketing functions → processes maintained → KPIs</p></div></div>
+      <div class="table-wrap"><table class="data-table">
+        <thead><tr><th>Function</th><th>Owner role</th><th>Processes maintained</th><th>KPIs</th></tr></thead>
+        <tbody>${maintRows}</tbody>
+      </table></div>
+    </div>
+    <div class="grid-2 mt-16">${fulfillCards}</div>`;
+}
+
+/* -------------------------------------------------------------------------
+   Function workspaces — every marketing function gets its own sections and
+   operations registers where its team logs function-wise activities.
+   ------------------------------------------------------------------------- */
+const FN_KEYS = {
+  sp: 'Strategic Planning & Analysis',
+  brand: 'Brand / Portfolio Management',
+  creative: 'Creative',
+  motion: 'Motion & Cinematography',
+  digital: 'Digital Management',
+  ooh: 'OOH & Activation',
+  pr: 'PR & Media Management',
+  crm: 'CRM, CEC & E-Commerce',
+  bd: 'Networking, Partnership & BD'
+};
+const FN_ICONS = { sp: 'chart', brand: 'building', creative: 'sparkle', motion: 'activity', digital: 'send', ooh: 'flag', pr: 'users', crm: 'check', bd: 'target' };
+
+/* Sections each function owns elsewhere in the app (shown under the function in the sidebar). */
+const FN_SECTIONS = {
+  sp: [['objectives', 'Objectives & Risks', 'target'], ['processes', 'Process Architecture', 'clipboard'], ['framework', 'System Overview', 'file']],
+  brand: [['gateway', 'Brand Custodian Gateway', 'building'], ['campaigns', 'Campaign & Scheme Register', 'send']],
+  pr: [['pipeline', 'PR Pipeline', 'send'], ['coverage', 'Coverage & Sentiment', 'activity'], ['crisis', 'Crisis Center', 'alert'], ['stakeholders', 'Stakeholders & Media', 'users'], ['registry', 'Award Registry', 'trophy'], ['tracker', 'Award Tracker', 'flag']]
+};
+
+const OPS_DONE = ['Delivered', 'Reviewed', 'Shared', 'Done', 'Completed', 'Reported', 'Resolved', 'Closed', 'Active', 'Billed', 'Published'];
+const opt = arr => arr.map(v => ({ value: v, label: v }));
+
+/* Registers per function: id, label, singular, statuses (last ones count as done via OPS_DONE), extra fields. */
+const FN_REGISTERS = {
+  sp: [
+    { id: 'reports', label: 'Reports & dashboards', one: 'Report', statuses: ['Planned', 'In progress', 'Delivered', 'Reviewed'],
+      fields: [{ name: 'cadence', label: 'Cadence', type: 'select', options: opt(['Daily', 'Weekly', 'Monthly', 'Quarterly', 'Ad hoc']) }, { name: 'audience', label: 'Audience', type: 'text', placeholder: 'CBDO, Brand Custodians…' }] },
+    { id: 'intel', label: 'Market & competitor intelligence', one: 'Insight', statuses: ['Collecting', 'Analysing', 'Shared'],
+      fields: [{ name: 'source', label: 'Source', type: 'text', placeholder: 'DWH, field visit, competitor ad…' }] },
+    { id: 'initiatives', label: 'Strategic initiatives', one: 'Initiative', statuses: ['Idea', 'Approved', 'In delivery', 'Done'],
+      fields: [{ name: 'kpi', label: 'KPI it moves', type: 'text' }] }
+  ],
+  brand: [
+    { id: 'activities', label: 'Brand activities & approvals', one: 'Brand activity', statuses: ['Planned', 'In progress', 'Awaiting approval', 'Done'],
+      fields: [{ name: 'kind', label: 'Activity type', type: 'select', options: opt(['Campaign / asset approval', 'Brand plan', 'Packaging', 'Competitor review', 'Guideline compliance', 'Other']) }] },
+    { id: 'posm', label: 'POSM & dealer engagement', one: 'POSM / dealer item', statuses: ['Requested', 'In production', 'Deployed', 'Completed'],
+      fields: [{ name: 'location', label: 'Area / dealer', type: 'text' }, { name: 'qty', label: 'Quantity', type: 'number', min: 0 }] },
+    { id: 'vendors', label: 'Agency & vendor follow-up', one: 'Follow-up', statuses: ['Open', 'Waiting on vendor', 'Closed'],
+      fields: [{ name: 'vendor', label: 'Agency / vendor', type: 'text' }] }
+  ],
+  creative: [
+    { id: 'jobs', label: 'Creative job tracker', one: 'Creative job', statuses: ['Brief received', 'In design', 'In review', 'Revisions', 'Delivered'],
+      fields: [{ name: 'deliverable', label: 'Deliverable', type: 'select', options: opt(['Social post', 'Banner / digital ad', 'Brochure / leaflet', 'Packaging', 'Print / OOH artwork', 'Presentation', 'Other']) },
+        { name: 'requester', label: 'Requested by', type: 'text' }, { name: 'revisions', label: 'Revision rounds', type: 'number', min: 0 },
+        { name: 'firstPass', label: 'Approved first pass?', type: 'select', options: opt(['—', 'Yes', 'No']) }] }
+  ],
+  motion: [
+    { id: 'productions', label: 'Video production tracker', one: 'Production', statuses: ['Pre-production', 'Shooting', 'Editing', 'Review', 'Delivered'],
+      fields: [{ name: 'format', label: 'Format', type: 'select', options: opt(['Promo / TVC', 'Product video', 'Event coverage', 'Reel / short', 'Motion graphics', 'Other']) },
+        { name: 'length', label: 'Length (sec)', type: 'number', min: 0 }, { name: 'shootDate', label: 'Shoot date', type: 'date' }] }
+  ],
+  digital: [
+    { id: 'campaigns', label: 'Digital campaign tracker', one: 'Digital campaign', statuses: ['Planned', 'Live', 'Paused', 'Completed', 'Reported'],
+      fields: [{ name: 'platform', label: 'Platform', type: 'select', options: opt(['Meta', 'Google Search', 'YouTube', 'LinkedIn', 'TikTok', 'Email / WhatsApp', 'Other']) },
+        { name: 'objective', label: 'Objective', type: 'text', placeholder: 'Leads, reach, traffic…' },
+        { name: 'utm', label: 'UTM / pixel in place?', type: 'select', options: opt(['—', 'Yes', 'No']) }] },
+    { id: 'tracking', label: 'Tracking & tag QA', one: 'Tracking check', statuses: ['To check', 'Issue found', 'Fixed', 'Done'],
+      fields: [{ name: 'property', label: 'Site / property', type: 'text' }] }
+  ],
+  ooh: [
+    { id: 'sites', label: 'OOH sites & requisitions', one: 'OOH site', statuses: ['Requisition', 'Approved', 'Installed / live', 'Completed', 'Billed'],
+      fields: [{ name: 'location', label: 'Location', type: 'text' }, { name: 'media', label: 'Media type', type: 'select', options: opt(['Billboard', 'LED / DOOH', 'Lightbox / neon', 'Bus / transit', 'Shop branding', 'Other']) }, { name: 'vendor', label: 'Vendor', type: 'text' }] },
+    { id: 'activations', label: 'Activations & field execution', one: 'Activation', statuses: ['Planned', 'Approved', 'Running', 'Completed'],
+      fields: [{ name: 'location', label: 'Location / area', type: 'text' }, { name: 'reach', label: 'Reach / contacts', type: 'number', min: 0 }] }
+  ],
+  pr: [
+    { id: 'media', label: 'Media relations log', one: 'Media interaction', statuses: ['Open', 'In progress', 'Closed'],
+      fields: [{ name: 'outlet', label: 'Outlet / journalist', type: 'text' }, { name: 'kind', label: 'Type', type: 'select', options: opt(['Query', 'Interview', 'Briefing', 'Placement', 'Other']) }] }
+  ],
+  crm: [
+    { id: 'cases', label: 'CX cases & complaints', one: 'Case', statuses: ['Open', 'In progress', 'Resolved', 'Closed'],
+      fields: [{ name: 'channel', label: 'Channel', type: 'select', options: opt(['Call center', 'WhatsApp', 'Facebook', 'Email', 'Walk-in / dealer', 'Other']) }, { name: 'caseRef', label: 'Case / ticket ref', type: 'text', hint: 'Reference only — no customer personal data.' }] },
+    { id: 'ops', label: 'CRM & e-commerce operations', one: 'Operation', statuses: ['Planned', 'In progress', 'Done'],
+      fields: [{ name: 'area', label: 'Area', type: 'select', options: opt(['CRM data', 'E-commerce orders', 'RTM / field force', 'Contact center', 'Reporting', 'Other']) }] }
+  ],
+  bd: [
+    { id: 'partners', label: 'Partner pipeline', one: 'Partner', statuses: ['Prospect', 'Contacted', 'Proposal sent', 'MoU signed', 'Active'],
+      fields: [{ name: 'partnerType', label: 'Partner type', type: 'select', options: opt(['Bank', 'Embassy / association', 'Corporate', 'Media', 'Institution', 'Other']) }] },
+    { id: 'events', label: 'Corporate events', one: 'Event', statuses: ['Planning', 'Confirmed', 'Held', 'Reported'],
+      fields: [{ name: 'venue', label: 'Venue', type: 'text' }] }
+  ]
+};
+
+function fnKeyOf(fnName) { return Object.keys(FN_KEYS).find(k => FN_KEYS[k] === fnName) || ''; }
+function myFnKey() {
+  const p = state.profile || {};
+  const f = p.section ? functionFor(p.section) : null;
+  return f ? fnKeyOf(f.name) : '';
+}
+function opsList() {
+  if (!Array.isArray(state.fnOps)) state.fnOps = [];
+  return state.fnOps;
+}
+function opIsDone(o) { return OPS_DONE.indexOf(o.status) !== -1; }
+function opIsOverdue(o) { return !opIsDone(o) && o.dueDate && o.dueDate < todayISO(); }
+function teamOf(fnName) {
+  return Object.keys(EMPLOYEE_DATA).sort().map(n => EMPLOYEE_DATA[n].profile).filter(p => { const f = functionFor(p.section); return f && f.name === fnName; });
+}
+function fnOpsStats(key) {
+  const list = opsList().filter(o => o.fn === key);
+  const month = todayISO().slice(0, 7);
+  return {
+    list,
+    open: list.filter(o => !opIsDone(o)).length,
+    overdue: list.filter(opIsOverdue).length,
+    doneMonth: list.filter(o => opIsDone(o) && String(o.doneDate || '').slice(0, 7) === month).length
+  };
+}
+
+function fnOpForm(key, regId, op) {
+  const reg = (FN_REGISTERS[key] || []).find(r => r.id === regId);
+  if (!reg) return;
+  const isEdit = !!op;
+  const me = currentProfileName();
+  const base = op || { title: '', sbu: (state.profile && state.profile.sbu && mmsSbuOpts().some(o => o.value === state.profile.sbu)) ? state.profile.sbu : 'Enterprise (Group level)', owner: me || '', status: reg.statuses[0], startDate: todayISO(), dueDate: '', result: '', notes: '' };
+  openFormModal({
+    title: (isEdit ? 'Edit ' : 'Add ') + reg.one.toLowerCase(),
+    subtitle: FN_KEYS[key] + ' · ' + reg.label,
+    size: 'lg',
+    fields: [
+      { name: 'title', label: reg.one, type: 'text', required: true, full: true },
+      { name: 'status', label: 'Status', type: 'select', required: true, options: selectOptsFromList(reg.statuses, base.status) },
+      { name: 'sbu', label: 'Brand / SBU', type: 'select', options: mmsSbuOpts(base.sbu, 'Select brand / SBU…') },
+      { name: 'owner', label: 'Owner', type: 'text', placeholder: 'Employee name' },
+      { name: 'startDate', label: 'Start date', type: 'date' },
+      { name: 'dueDate', label: 'Due date', type: 'date' }
+    ].concat(reg.fields).concat([
+      { name: 'result', label: 'Result / KPI value', type: 'text', full: true, placeholder: 'e.g. CPL 42 · 3 dealers onboarded · CSAT 4.6' },
+      { name: 'notes', label: 'Notes', type: 'textarea', full: true, rows: 2 }
+    ]),
+    values: base,
+    submitLabel: isEdit ? 'Save changes' : 'Add ' + reg.one.toLowerCase(),
+    onSubmit(v) {
+      if (v.dueDate && v.startDate && v.dueDate < v.startDate) { toast('Due date must be on or after the start date.', 'warning'); return false; }
+      const wasDone = op && opIsDone(op);
+      const rec = Object.assign({}, v, { fn: key, reg: regId });
+      if (opIsDone(rec) && !wasDone) rec.doneDate = todayISO();
+      if (!opIsDone(rec)) rec.doneDate = '';
+      if (isEdit) { Object.assign(op, rec); toast(reg.one + ' updated.'); }
+      else { opsList().push(Object.assign({ id: uid('op'), created: todayISO() }, rec)); toast(reg.one + ' added.'); }
+      save(); renderView();
+    }
+  });
+}
+
+function renderFnWorkspace(key) {
+  const fnName = FN_KEYS[key];
+  const fn = FUNCTIONS.find(f => f.name === fnName);
+  if (!fn) return emptyState('alert', 'Unknown function', 'Pick a function from the sidebar.');
+  const regs = FN_REGISTERS[key] || [];
+  const view = 'fn-' + key;
+  const tab = activeTab(view, regs[0] ? regs[0].id : '');
+  const reg = regs.find(r => r.id === tab) || regs[0];
+  const st = fnOpsStats(key);
+  const team = teamOf(fnName);
+  const mine = myFnKey() === key;
+
+  const qKey = 'op_q_' + key, sKey = 'op_s_' + key;
+  const q = String(F(qKey) || '').toLowerCase(), sf = F(sKey);
+  const rows = st.list.filter(o => o.reg === reg.id)
+    .filter(o => (!sf || o.status === sf) && (!q || [o.title, o.owner, o.sbu, o.result, o.notes].concat(reg.fields.map(f => o[f.name])).join(' ').toLowerCase().includes(q)))
+    .sort((a, b) => (opIsDone(a) - opIsDone(b)) || String(a.dueDate || '9999').localeCompare(String(b.dueDate || '9999')))
+    .map(o => {
+      const extra = reg.fields.map(f => o[f.name] && o[f.name] !== '—' ? `${esc(f.label)}: ${esc(o[f.name])}` : '').filter(Boolean).join(' · ');
+      const due = o.dueDate ? `<span class="${opIsOverdue(o) ? 'text-danger' : ''}">${esc(fmtDate(o.dueDate))}${opIsOverdue(o) ? ' · overdue' : ''}</span>` : '<span class="muted">—</span>';
+      return `<tr>
+        <td><div class="cell-title">${esc(o.title)}</div>${extra ? `<div class="cell-sub">${extra}</div>` : ''}</td>
+        <td>${esc(o.sbu || '—')}</td>
+        <td>${esc(o.owner || '—')}</td>
+        <td class="nowrap">${inlineSelect('fnop-status', o.id, opt(selectOptsFromList(reg.statuses, o.status).map(x => x.value)), o.status)}</td>
+        <td class="nowrap">${due}</td>
+        <td>${esc(o.result || '—')}</td>
+        <td class="right nowrap">${iconBtn('edit-fnop', o.id, 'edit', 'Edit')} ${iconBtn('delete-fnop', o.id, 'trash', 'Delete', 'danger-hover')}</td>
+      </tr>`;
+    }).join('');
+
+  const addHtml = reg ? `<button type="button" class="btn primary" data-action="add-fnop" data-fn="${key}" data-reg="${reg.id}">${icon('plus', 15)}<span>${esc(reg.one)}</span></button>` : '';
+  const sections = (FN_SECTIONS[key] || []).map(s => `<a class="chip-link" href="#/${s[0]}">${icon(s[2], 14)}<span>${esc(s[1])}</span></a>`).join('');
+  const tech = techForFunction(fnName).map(m => `<div class="mt-tech"><div class="mt-cat"><span>${esc(m.cat)}</span>${badge(m.adopt, adoptTone(m.adopt))}</div><div class="mt-tools">${(m.tools || []).map(esc).join(' · ')}</div></div>`).join('');
+  const teamHtml = team.map(p => `<div class="team-row"><div><div class="cell-title">${esc(p.name)}${p.name === currentProfileName() ? ' ' + badge('You', 'info') : ''}</div><div class="cell-sub">${esc(p.designation || '')}</div></div>
+      ${p.name === currentProfileName() ? '' : `<button type="button" class="btn sm" data-action="switch-profile" data-name="${esc(p.name)}">Switch</button>`}</div>`).join('');
+
+  return `
+    ${pageHead('Function workspace' + (mine ? ' · your function' : ''), fnName, esc(fn.owner) + ' · ' + fn.proc.join(' · ') + ' — log this function\'s operations here; daily JD tasks live in My Tasks.', addHtml)}
+    <div class="kpi-grid">
+      ${kpiCard('clipboard', 'blue', 'Open items', st.open, st.list.length + ' logged in total')}
+      ${kpiCard('alert', st.overdue ? 'red' : 'green', 'Overdue', st.overdue, st.overdue ? 'past due date and not done' : 'nothing overdue')}
+      ${kpiCard('check', 'green', 'Done this month', st.doneMonth, 'closed since the 1st')}
+      ${kpiCard('users', 'purple', 'Team', team.length, 'employees in this function')}
+    </div>
+    ${sections ? `<div class="card mt-16"><div class="card-head"><div><h3>${esc(fnName)} sections</h3><p class="card-sub">Registers this function owns</p></div></div><div class="chip-row">${sections}</div></div>` : ''}
+    <div class="card mt-16">
+      <div class="card-head"><div><h3>Function operations</h3><p class="card-sub">Function-wise activities logged by the team</p></div></div>
+      ${regs.length > 1 ? renderTabs(view, regs.map(r => ({ id: r.id, label: r.label + ' (' + st.list.filter(o => o.reg === r.id).length + ')' })), reg.id) : ''}
+      <div class="toolbar">
+        ${searchInput(qKey, 'Search ' + reg.label.toLowerCase() + '…')}
+        ${filterSelect(sKey, opt(reg.statuses), 'All statuses')}
+      </div>
+      <div class="table-wrap flat"><table class="data-table">
+        <thead><tr><th>${esc(reg.one)}</th><th>Brand / SBU</th><th>Owner</th><th>Status</th><th>Due</th><th>Result / KPI</th><th class="right">Actions</th></tr></thead>
+        <tbody>${rows || `<tr><td colspan="7">${emptyState('clipboard', 'Nothing logged yet', 'Use “+ ' + reg.one + '” to log the first one.')}</td></tr>`}</tbody>
+      </table></div>
+    </div>
+    <div class="grid-2 mt-16">
+      <div class="card">
+        <div class="card-head"><div><h3>KPIs</h3><p class="card-sub">What this function's work is measured on</p></div></div>
+        ${fn.kpis.map(k => `<div class="cell-sub" style="margin-bottom:6px">${icon('target', 13)} ${esc(k)}</div>`).join('')}
+        <div class="overview-sec">Daily activities that feed them</div>
+        ${fn.daily.map(d => `<div class="cell-sub" style="margin-bottom:4px">${icon('calendar', 13)} ${esc(d)}</div>`).join('')}
+      </div>
+      <div class="card">
+        <div class="card-head"><div><h3>Team</h3><p class="card-sub">${team.length} employee(s) — switch to log as them</p></div></div>
+        ${teamHtml || '<p class="muted small">No employees mapped to this function yet.</p>'}
+        <div class="overview-sec">MarTech</div>
+        ${tech || `<p class="muted small">No MarTech mapped. <a class="link" href="#/martech">Open the MarTech Stack</a>.</p>`}
+      </div>
+    </div>`;
+}
+
+function renderMyFunction() {
+  const key = myFnKey();
+  if (key) return renderFnWorkspace(key);
+  return `${pageHead('Function workspace', 'My Function', 'Pick your name in the employee search at the top to open your function\'s workspace.', '')}
+    <div class="grid-3">${Object.keys(FN_KEYS).map(k => `<a class="card fn-card" href="#/fn-${k}">${icon(FN_ICONS[k], 18)}<h3>${esc(FN_KEYS[k])}</h3></a>`).join('')}</div>`;
+}
+
+/* ---------------- Employee search (top bar) ---------------- */
+function normName(s) { return String(s || '').toLowerCase().replace(/[.\-_,]/g, ' ').replace(/\s+/g, ' ').trim(); }
+function isSubsequence(q, s) { let i = 0; for (const ch of s) { if (ch === q[i]) i++; if (i === q.length) return true; } return false; }
+function empSearch(query) {
+  const q = normName(query);
+  const all = Object.keys(EMPLOYEE_DATA).sort().map(n => ({ name: n, p: EMPLOYEE_DATA[n].profile || {} }));
+  if (!q) return all;
+  const toks = q.split(' ');
+  return all.map(e => {
+    const n = normName(e.name);
+    const words = n.split(' ');
+    const hay = n + ' ' + normName([e.p.designation, e.p.section, e.p.enroll, e.p.sbu].join(' '));
+    let score = 99;
+    if (n.startsWith(q)) score = 0;
+    else if (words.some(w => w.startsWith(q))) score = 1;
+    else if (toks.every(t => words.some(w => w.startsWith(t)))) score = 2;
+    else if (n.includes(q)) score = 3;
+    else if (toks.every(t => hay.includes(t))) score = 4;
+    else if (q.length >= 3 && isSubsequence(q.replace(/ /g, ''), n.replace(/ /g, ''))) score = 5;
+    return Object.assign({ score }, e);
+  }).filter(e => e.score < 99).sort((a, b) => a.score - b.score || a.name.localeCompare(b.name));
+}
+const empUi = { items: [], idx: 0 };
+function renderEmpList(query) {
+  const list = $('#empList'), inp = $('#empSearch');
+  if (!list || !inp) return;
+  empUi.items = empSearch(query);
+  empUi.idx = 0;
+  const hl = name => {
+    const q = String(query || '').trim();
+    if (!q) return esc(name);
+    const i = name.toLowerCase().indexOf(q.toLowerCase());
+    return i < 0 ? esc(name) : esc(name.slice(0, i)) + '<mark>' + esc(name.slice(i, i + q.length)) + '</mark>' + esc(name.slice(i + q.length));
+  };
+  list.innerHTML = empUi.items.length
+    ? empUi.items.map((e, i) => `<div class="emp-opt${i === 0 ? ' active' : ''}${e.name === currentProfileName() ? ' current' : ''}" role="option" id="empopt-${i}" data-emp-idx="${i}" aria-selected="${i === 0}">
+        <div class="emp-name">${hl(e.name)}</div><div class="emp-meta">${esc([e.p.designation, e.p.section].filter(Boolean).join(' · '))}</div></div>`).join('')
+    : `<div class="emp-empty">No employee matches “${esc(query)}”</div>`;
+  list.hidden = false;
+  inp.setAttribute('aria-expanded', 'true');
+}
+function moveEmp(d) {
+  if (!empUi.items.length) return;
+  empUi.idx = (empUi.idx + d + empUi.items.length) % empUi.items.length;
+  $$('#empList .emp-opt').forEach((el, i) => { el.classList.toggle('active', i === empUi.idx); el.setAttribute('aria-selected', i === empUi.idx); });
+  const el = $('#empopt-' + empUi.idx);
+  if (el) { el.scrollIntoView({ block: 'nearest' }); $('#empSearch').setAttribute('aria-activedescendant', el.id); }
+}
+function closeEmpList() {
+  const list = $('#empList'), inp = $('#empSearch');
+  if (list) list.hidden = true;
+  if (inp) { inp.setAttribute('aria-expanded', 'false'); if (document.activeElement !== inp) inp.value = currentProfileName(); }
+}
+function chooseEmp(i) {
+  const e = empUi.items[i];
+  if (!e) return;
+  const inp = $('#empSearch');
+  closeEmpList();
+  if (inp) { inp.value = e.name; inp.blur(); }
+  selectProfile(e.name);
+}
+function initEmpPicker() {
+  const inp = $('#empSearch'), list = $('#empList');
+  if (!inp || !list) return;
+  inp.value = currentProfileName();
+  inp.addEventListener('focus', () => { inp.select(); renderEmpList(''); });
+  inp.addEventListener('input', () => renderEmpList(inp.value));
+  inp.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); if (list.hidden) renderEmpList(inp.value); else moveEmp(1); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); moveEmp(-1); }
+    else if (e.key === 'Enter') { e.preventDefault(); chooseEmp(empUi.idx); }
+    else if (e.key === 'Escape') { e.stopPropagation(); inp.value = currentProfileName(); closeEmpList(); inp.blur(); }
+  });
+  inp.addEventListener('blur', () => setTimeout(closeEmpList, 150));
+  list.addEventListener('mousedown', e => {
+    const opt = e.target.closest('[data-emp-idx]');
+    if (!opt) return;
+    e.preventDefault();
+    chooseEmp(Number(opt.dataset.empIdx));
+  });
+}
+
 const VIEWS = {
   tasks: { title: 'My Tasks', render: renderTasks },
+  overall: { title: 'Functions Overview', render: renderOverall },
+  martech: { title: 'MarTech Stack', render: renderMartech },
+  techbyfunction: { title: 'Technology by Function', render: renderTechByFunction },
   dashboard: { title: 'Control Tower', render: renderDashboard },
   framework: { title: 'System Overview', render: renderFramework },
   processes: { title: 'Process Architecture', render: renderProcesses },
   gateway: { title: 'Brand Custodian Gateway', render: renderGateway },
   campaigns: { title: 'Campaign & Scheme Register', render: renderCampaigns },
+  pipeline: { title: 'PR Pipeline', render: renderPipeline },
   coverage: { title: 'Coverage & Sentiment Log', render: renderCoverage },
   crisis: { title: 'Crisis Center', render: renderCrisis },
   registry: { title: 'Award Registry', render: renderRegistry },
@@ -9127,51 +9871,87 @@ const VIEWS = {
   performance: { title: 'Performance & Improvement', render: renderPerformance },
   calendar: { title: 'Calendar', render: renderCalendar },
   reference: { title: 'Reference & Glossary', render: renderReference },
-  settings: { title: 'Settings', render: renderSettings }
+  settings: { title: 'Settings', render: renderSettings },
+  myfn: { title: 'My Function', render: renderMyFunction }
 };
+Object.keys(FN_KEYS).forEach(k => { VIEWS['fn-' + k] = { title: FN_KEYS[k], render: () => renderFnWorkspace(k) }; });
 
 const NAV = [
-  { section: 'Overview', items: [
-    { view: 'tasks', label: 'My Tasks', icon: 'check' },
+  { section: 'Home', items: [
     { view: 'dashboard', label: 'Control Tower', icon: 'dashboard' },
-    { view: 'framework', label: 'System Overview', icon: 'file' }
+    { view: 'myfn', label: 'My Function', icon: 'target' },
+    { view: 'tasks', label: 'My Tasks', icon: 'check' },
+    { view: 'calendar', label: 'Calendar', icon: 'calendar' },
+    { view: 'overall', label: 'Functions Overview', icon: 'chart' }
   ] },
-  { section: 'Operating Model', items: [
-    { view: 'processes', label: 'Process Architecture', icon: 'clipboard' },
-    { view: 'gateway', label: 'Brand Custodian Gateway', icon: 'building' }
+  { section: 'Function Operations', functions: true },
+  { section: 'Marketing Technology', items: [
+    { view: 'martech', label: 'MarTech Stack', icon: 'sparkle' },
+    { view: 'techbyfunction', label: 'Technology by Function', icon: 'chart' }
   ] },
-  { section: 'Marketing Operations', items: [
-    { view: 'campaigns', label: 'Campaign & Scheme', icon: 'send' },
-    { view: 'coverage', label: 'Coverage & Sentiment', icon: 'activity' },
-    { view: 'crisis', label: 'Crisis Center', icon: 'alert' }
-  ] },
-  { section: 'Awards & Recognition', items: [
-    { view: 'registry', label: 'Award Registry', icon: 'trophy' },
-    { view: 'tracker', label: 'Award Tracker', icon: 'flag' }
-  ] },
-  { section: 'Planning', items: [
-    { view: 'objectives', label: 'Objectives & Risks', icon: 'target' },
-    { view: 'stakeholders', label: 'Stakeholders & Media', icon: 'users' },
-    { view: 'calendar', label: 'Calendar', icon: 'calendar' }
-  ] },
-  { section: 'Governance', items: [
+  { section: 'Governance & Assurance', items: [
     { view: 'governance', label: 'Governance & RACI', icon: 'shield' },
     { view: 'controls', label: 'Control Library', icon: 'sparkle' },
-    { view: 'evidence', label: 'Evidence & Docs', icon: 'folder' }
+    { view: 'evidence', label: 'Evidence & Docs', icon: 'folder' },
+    { view: 'performance', label: 'Performance', icon: 'chart' }
   ] },
-  { section: 'Assurance', items: [{ view: 'performance', label: 'Performance', icon: 'chart' }] },
   { section: 'System', items: [
     { view: 'reference', label: 'Reference & Glossary', icon: 'search' },
     { view: 'settings', label: 'Settings', icon: 'settings' }
   ] }
 ];
 
+/* Sidebar: collapsible sections; each function is its own group with its own sections. */
+function navOpen(id, defOpen) {
+  const o = (state.settings && state.settings.navOpen) || {};
+  return o[id] == null ? defOpen : !!o[id];
+}
+function fnGroupOf(view) {
+  const m = /^fn-(\w+)$/.exec(view || '');
+  if (m) return m[1];
+  return Object.keys(FN_SECTIONS).find(k => FN_SECTIONS[k].some(s => s[0] === view)) || '';
+}
 function buildNav() {
   const nav = $('#nav');
-  nav.innerHTML = NAV.map(g => `<div class="nav-section">
-    <div class="nav-title">${esc(g.section)}</div>
-    ${g.items.map(it => `<a class="nav-item" href="#/${it.view}" data-nav="${it.view}">${icon(it.icon, 17)}<span>${esc(it.label)}</span></a>`).join('')}
-  </div>`).join('');
+  if (!nav) return;
+  const keep = nav.scrollTop;
+  const activeFn = fnGroupOf(ui.view), mineFn = myFnKey();
+  const item = (view, label, ic, cls) => `<a class="nav-item${cls ? ' ' + cls : ''}" href="#/${view}" data-nav="${view}">${icon(ic, 17)}<span>${esc(label)}</span></a>`;
+  nav.innerHTML = NAV.map(g => {
+    const sid = 'sec:' + g.section;
+    const open = navOpen(sid, true);
+    let body;
+    if (g.functions) {
+      body = Object.keys(FN_KEYS).map(k => {
+        const subs = FN_SECTIONS[k] || [];
+        const gid = 'fn:' + k;
+        const gOpen = navOpen(gid, k === activeFn || k === mineFn);
+        const mineTag = k === mineFn ? '<span class="nav-tag">You</span>' : '';
+        const head = `<div class="nav-fn${subs.length ? '' : ' solo'}">
+            <a class="nav-item" href="#/fn-${k}" data-nav="fn-${k}">${icon(FN_ICONS[k], 17)}<span>${esc(FN_KEYS[k])}</span>${mineTag}</a>
+            ${subs.length ? `<button type="button" class="nav-caret${gOpen ? ' open' : ''}" data-action="nav-toggle" data-key="${esc(gid)}" aria-expanded="${gOpen}" aria-label="${gOpen ? 'Hide' : 'Show'} ${esc(FN_KEYS[k])} sections">${icon('chevron', 15)}</button>` : ''}
+          </div>`;
+        const kids = subs.length ? `<div class="nav-sub"${gOpen ? '' : ' hidden'}>${subs.map(sx => item(sx[0], sx[1], sx[2], 'sub')).join('')}</div>` : '';
+        return head + kids;
+      }).join('');
+    } else {
+      body = g.items.map(it => item(it.view, it.label, it.icon)).join('');
+    }
+    return `<div class="nav-section">
+      <button type="button" class="nav-title" data-action="nav-toggle" data-key="${esc(sid)}" aria-expanded="${open}">${esc(g.section)}<span class="nav-title-caret${open ? ' open' : ''}">${icon('chevron', 12)}</span></button>
+      <div class="nav-body"${open ? '' : ' hidden'}>${body}</div>
+    </div>`;
+  }).join('');
+  nav.scrollTop = keep;
+  updateNavShadows();
+}
+function updateNavShadows() {
+  const nav = $('#nav');
+  if (!nav) return;
+  const sb = nav.closest('.sidebar');
+  if (!sb) return;
+  sb.classList.toggle('nav-more-up', nav.scrollTop > 4);
+  sb.classList.toggle('nav-more-down', nav.scrollTop + nav.clientHeight < nav.scrollHeight - 4);
 }
 
 function applyTheme() {
@@ -9182,10 +9962,18 @@ function updateChrome() {
   const view = VIEWS[ui.view] ? ui.view : 'dashboard';
   const titleEl = $('#topbarTitle');
   if (titleEl) titleEl.textContent = VIEWS[view].title;
+  const fnG = fnGroupOf(view);
+  const caret = fnG && document.querySelector('.nav-caret[data-key="fn:' + fnG + '"]');
+  if (caret && !caret.classList.contains('open') && !(state.settings.navOpen && state.settings.navOpen['fn:' + fnG] === false)) buildNav();
   $$('[data-nav]').forEach(a => a.classList.toggle('active', a.dataset.nav === view));
-  const userName = (state.settings && state.settings.userName) || 'Strategic Planning and Analysis';
-  const sel = $('#profileSelect');
-  if (sel) sel.value = userName;
+  const act = document.querySelector('.nav-item.active');
+  if (act && act.offsetParent) {
+    const nav = $('#nav'), r = act.getBoundingClientRect(), nr = nav.getBoundingClientRect();
+    if (r.top < nr.top || r.bottom > nr.bottom) act.scrollIntoView({ block: 'nearest' });
+  }
+  updateNavShadows();
+  const empInp = $('#empSearch');
+  if (empInp && document.activeElement !== empInp) empInp.value = currentProfileName();
   const themeBtn = $('#themeBtn');
   if (themeBtn) themeBtn.innerHTML = icon(state.settings.theme === 'dark' ? 'sun' : 'moon', 18);
   updateSaveIndicator();
@@ -9221,11 +10009,10 @@ function bindSettings() {
     pf.addEventListener('submit', e => {
       e.preventDefault();
       const inp = document.getElementById('userNameInput');
-      const name = (inp && inp.value || '').trim() || 'Strategic Planning and Analysis';
-      state.settings.userName = name;
-      save();
-      updateChrome();
-      toast('Profile updated.');
+      const name = (inp && inp.value || '').trim();
+      if (!name) { toast('Pick an employee.', 'warning'); return; }
+      if (name === currentProfileName()) { toast('Already selected.'); return; }
+      selectProfile(name);
     });
   }
 }
@@ -9266,6 +10053,19 @@ function openSidebar() { $('#app').classList.add('sidebar-open'); }
 /* -------------------------------------------------------------------------
    21. Import / export / demo / reset
    ------------------------------------------------------------------------- */
+/* Keep the selected employee (and their saved calendars) when the data set is replaced. */
+function carryProfile(prev, opts) {
+  opts = opts || {};
+  if (!prev) return;
+  if (!state.profile && prev.profile) state.profile = clone(prev.profile);
+  if (state.profile && state.profile.name) state.settings.userName = state.profile.name;
+  if (opts.keepCalendars && !state.profileCalendars && prev.profileCalendars) state.profileCalendars = clone(prev.profileCalendars);
+  if (opts.employeeCalendar) {
+    const emp = state.profile && EMPLOYEE_DATA[state.profile.name];
+    if (emp) state.calendar = clone(emp.calendar);
+  }
+}
+
 function exportData() {
   try {
     const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
@@ -9288,14 +10088,17 @@ function importData(file) {
   reader.onload = () => {
     try {
       const parsed = JSON.parse(String(reader.result));
-      if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.awards)) throw new Error('Not a valid Marketing Management System backup file');
+      const known = ['campaigns', 'sbus', 'processes', 'calendar', 'awards', 'martech'];
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || !known.some(k => Array.isArray(parsed[k]))) throw new Error('Not a valid Marketing Management System backup file');
       confirmDialog({
         title: 'Import backup?',
         message: 'This will replace all current local data with the selected backup file. Export first if you want to keep the current data.',
         confirmLabel: 'Import & replace',
         danger: true,
         onConfirm: () => {
+          const prev = state;
           state = normalizeState(parsed);
+          carryProfile(prev, { keepCalendars: true });
           applyTheme();
           save();
           renderView();
@@ -9312,10 +10115,14 @@ function importData(file) {
 function loadDemo() {
   confirmDialog({
     title: 'Load sample data?',
-    message: 'All current local data will be replaced with demo records (coverage, award submissions, campaigns, crisis items, audits, gaps, contacts and updated calendar) for evaluation. You can reset to the clean seed afterwards.',
+    message: 'All current local data will be replaced with demo records (campaigns, MarTech, audits, gaps, plus PR coverage, awards, crisis items and contacts) for evaluation. The selected employee and their saved task calendars are kept. You can reset to the clean seed afterwards.',
     confirmLabel: 'Load sample data',
     onConfirm: () => {
-      state = buildDemoState();
+      const prev = state;
+      state = normalizeState(buildDemoState());
+      applyDemoMartech();
+      carryProfile(prev, { keepCalendars: true });
+      if (currentProfileName() && Array.isArray(prev.calendar) && prev.calendar.length) state.calendar = clone(prev.calendar);
       applyTheme();
       save();
       renderView();
@@ -9327,11 +10134,13 @@ function loadDemo() {
 function resetSeed() {
   confirmDialog({
     title: 'Reset to seed data?',
-    message: 'All records you have added or edited in this browser will be permanently deleted and the app will return to the clean Marketing Management System baseline (reference data only).',
+    message: 'All records you have added or edited in this browser will be permanently deleted — including every employee\'s edited task calendar — and the app will return to the clean Marketing Management System baseline. The selected employee stays selected with their original JD calendar.',
     confirmLabel: 'Reset everything',
     danger: true,
     onConfirm: () => {
+      const prev = state;
       state = freshSeed();
+      carryProfile(prev, { employeeCalendar: true });
       applyTheme();
       save();
       renderView();
@@ -9544,7 +10353,7 @@ function mediaForm(med) {
 
 function evidenceForm(ev) {
   const isEdit = !!ev;
-  const base = ev || { title: '', category: 'Management System', owner: 'Media & PR Lead', sbu: 'Enterprise (Group level)', lastRefreshed: todayISO(), link: '', notes: '' };
+  const base = ev || { title: '', category: 'Management System', owner: 'Strategic Planner', sbu: 'Enterprise (Group level)', lastRefreshed: todayISO(), link: '', notes: '' };
   openFormModal({
     title: isEdit ? 'Edit document / evidence' : 'Add document / evidence',
     fields: evidenceFields(base),
@@ -9559,15 +10368,17 @@ function evidenceForm(ev) {
 }
 
 function objectiveForm(obj) {
+  const isEdit = !!obj;
+  const base = obj || { name: '', metric: 'martechLive', owner: '', target: '', unit: '%', statement: '', note: '' };
   openFormModal({
-    title: 'Edit reputation objective',
+    title: isEdit ? 'Edit marketing objective' : 'Add marketing objective',
     subtitle: 'Absolute targets are set each planning cycle and owned by CFO / Strategy.',
-    fields: objectiveFields(obj),
-    values: obj,
-    submitLabel: 'Save changes',
+    fields: objectiveFields(base),
+    values: base,
+    submitLabel: isEdit ? 'Save changes' : 'Add objective',
     onSubmit(v) {
-      Object.assign(obj, v);
-      toast('Objective updated.');
+      if (isEdit) { Object.assign(obj, v); toast('Objective updated.'); }
+      else { state.objectives.push(Object.assign({ id: uid('obj') }, v)); toast('Objective added.'); }
       save(); renderView();
     }
   });
@@ -9657,7 +10468,8 @@ function reviewForm(rev) {
 
 function winlossForm(wl) {
   const isEdit = !!wl;
-  const base = wl || { award: '', date: todayISO(), outcome: 'Won', whatWentWell: '', lessons: '', actions: '' };
+  /* Older reviews were award-only, so an untyped record is an award. */
+  const base = wl ? Object.assign({ type: 'Award (PR)' }, wl) : { type: 'Campaign', award: '', date: todayISO(), outcome: 'Won', whatWentWell: '', lessons: '', actions: '' };
   openFormModal({
     title: isEdit ? 'Edit win/loss review' : 'Add win/loss review',
     fields: winlossFields(base),
@@ -9675,7 +10487,7 @@ function calendarForm(cal, prefill) {
   const isEdit = !!cal;
   const base = cal
     ? Object.assign({ timeline: 'single', frequency: 'once', endDate: '', weekdays: [], monthlyMode: 'day', lastDays: '' }, cal)
-    : { timeline: 'single', date: (prefill && prefill.date) || todayISO(), endDate: '', frequency: 'once', weekdays: [], monthlyMode: 'day', lastDays: '', period: '', activity: '', owner: 'PR Lead', signoff: 'Sponsor', status: 'not_started', category: 'Repetitive', hours: 1 };
+    : { timeline: 'single', date: (prefill && prefill.date) || todayISO(), endDate: '', frequency: 'once', weekdays: [], monthlyMode: 'day', lastDays: '', period: '', activity: '', owner: (state.profile && state.profile.name) || '', signoff: (state.profile && state.profile.supervisor) || 'Line manager', status: 'not_started', category: 'Repetitive', hours: 1 };
   const wdArr = Array.isArray(base.weekdays) ? base.weekdays.map(Number) : [];
   const wdObj = {};
   ['0', '1', '2', '3', '4', '5', '6'].forEach(d => { wdObj[d] = wdArr.indexOf(Number(d)) !== -1; });
@@ -9751,6 +10563,7 @@ function handleAction(action, id, el) {
     case 'goto': goto(el.dataset.view); return;
     case 'switch-tab':
       ui.tabs[el.dataset.view] = el.dataset.tab;
+      try { history.replaceState(null, '', '#/' + el.dataset.view + '/' + el.dataset.tab); } catch (e) { /* file:// fallback */ }
       renderView();
       return;
     case 'raci-focus': {
@@ -9853,12 +10666,34 @@ function handleAction(action, id, el) {
     case 'delete-media': { const m = find(state.media); if (m) askDelete('media contact', m.name, () => { state.media = state.media.filter(x => x.id !== id); }); return; }
 
     /* Evidence */
+    /* Sidebar groups */
+    case 'nav-toggle': {
+      const k = el.dataset.key;
+      state.settings.navOpen = state.settings.navOpen || {};
+      state.settings.navOpen[k] = el.getAttribute('aria-expanded') !== 'true';
+      save(); buildNav(); updateChrome();
+      return;
+    }
+    case 'switch-profile': selectProfile(el.dataset.name); return;
+
+    /* Function operations */
+    case 'add-fnop': fnOpForm(el.dataset.fn, el.dataset.reg, null); return;
+    case 'edit-fnop': { const o = findById(opsList(), id); if (o) fnOpForm(o.fn, o.reg, o); return; }
+    case 'delete-fnop': { const o = findById(opsList(), id); if (o) askDelete('item', o.title, () => { state.fnOps = opsList().filter(x => x.id !== id); }); return; }
+
+    /* MarTech register */
+    case 'add-martech': martechForm(null); return;
+    case 'edit-martech': { const m = findById(martechList(), id); if (m) martechForm(m); return; }
+    case 'delete-martech': { const m = findById(martechList(), id); if (m) askDelete('MarTech category', m.cat, () => { state.martech = martechList().filter(x => x.id !== id); }); return; }
+
     case 'add-evidence': evidenceForm(null); return;
     case 'edit-evidence': { const e = find(state.evidence); if (e) evidenceForm(e); return; }
     case 'delete-evidence': { const e = find(state.evidence); if (e) askDelete('document', e.title, () => { state.evidence = state.evidence.filter(x => x.id !== id); }); return; }
 
     /* Objectives & risks */
+    case 'add-objective': objectiveForm(null); return;
     case 'edit-objective': { const o = find(state.objectives); if (o) objectiveForm(o); return; }
+    case 'delete-objective': { const o = find(state.objectives); if (o) askDelete('objective', o.name, () => { state.objectives = state.objectives.filter(x => x.id !== id); }); return; }
     case 'add-risk': riskForm(null); return;
     case 'edit-risk': { const r = find(state.risks); if (r) riskForm(r); return; }
     case 'delete-risk': { const r = find(state.risks); if (r) askDelete('risk / opportunity', r.risk, () => { state.risks = state.risks.filter(x => x.id !== id); }); return; }
@@ -9924,7 +10759,22 @@ function handleAction(action, id, el) {
 function handleChange(el) {
   const change = el.dataset.change;
   const id = el.dataset.id;
-  if (change === 'screening') {
+  if (change === 'fnop-status') {
+    const o = findById(opsList(), id);
+    if (!o) return;
+    const wasDone = opIsDone(o);
+    o.status = el.value;
+    if (opIsDone(o) && !wasDone) o.doneDate = todayISO();
+    if (!opIsDone(o)) o.doneDate = '';
+    save(); renderView();
+    toast('Status set to ' + o.status + '.');
+  } else if (change === 'martech-adopt') {
+    const m = findById(martechList(), id);
+    if (!m) return;
+    m.adopt = el.value;
+    save(); renderView();
+    toast(m.cat + ' set to ' + m.adopt + '.');
+  } else if (change === 'screening') {
     const a = findById(state.awards, id);
     if (!a) return;
     a.screening = el.value;
@@ -23801,22 +24651,36 @@ const EMPLOYEE_DATA = {
   }
 };
 
-function populateProfileSelect() {
-  const sel = $('#profileSelect');
-  if (!sel) return;
-  const names = Object.keys(EMPLOYEE_DATA).sort();
-  sel.innerHTML = names.map(function (n) { return '<option value="' + esc(n) + '">' + esc(n) + '</option>'; }).join('');
+function populateProfileSelect() { initEmpPicker(); }
+
+/* Each employee keeps their own edited task calendar; switching profiles no longer overwrites it. */
+function currentProfileName() {
+  const p = state.profile && state.profile.name;
+  if (p && EMPLOYEE_DATA[p]) return p;
+  const u = state.settings && state.settings.userName;
+  return u && EMPLOYEE_DATA[u] ? u : '';
+}
+
+function stashCurrentProfile() {
+  const cur = currentProfileName();
+  if (!cur || !EMPLOYEE_DATA[cur]) return;
+  state.profileCalendars = state.profileCalendars || {};
+  state.profileCalendars[cur] = clone(state.calendar || []);
 }
 
 function selectProfile(name) {
   const emp = EMPLOYEE_DATA[name];
   if (!emp) return;
-  state.calendar = clone(emp.calendar);
+  if (name === currentProfileName()) return;
+  stashCurrentProfile();
+  const saved = state.profileCalendars && state.profileCalendars[name];
+  state.calendar = clone(saved || emp.calendar);
   state.profile = clone(emp.profile);
   state.settings.userName = name;
   save();
+  buildNav();
   renderView();
-  toast('Loaded: ' + name);
+  toast('Loaded: ' + name + (saved ? ' (your saved edits)' : ''));
 }
 
 
@@ -23827,7 +24691,10 @@ function init() {
   applyTheme();
   buildNav();
   populateProfileSelect();
-  if (!EMPLOYEE_DATA[state.settings.userName]) {
+  const _cur = currentProfileName();
+  if (_cur) {
+    if (!state.profile || state.profile.name !== _cur) state.profile = clone(EMPLOYEE_DATA[_cur].profile);
+  } else if (!(state.calendar || []).length) {
     const _first = Object.keys(EMPLOYEE_DATA).sort()[0];
     if (_first) {
       state.calendar = clone(EMPLOYEE_DATA[_first].calendar);
@@ -23837,10 +24704,15 @@ function init() {
   }
   save(); // persist merged seed on first run
   parseHash();
+  buildNav();
   renderView();
+  const _nav = $('#nav');
+  if (_nav) _nav.addEventListener('scroll', updateNavShadows, { passive: true });
+  window.addEventListener('resize', updateNavShadows);
 
   document.addEventListener('click', e => {
     if (e.target && e.target.matches && e.target.matches('[data-modal-overlay]')) { closeModal(); return; }
+    if (e.target && e.target.closest && e.target.closest('[data-nav]')) closeSidebar();
     const el = e.target && e.target.closest ? e.target.closest('[data-action]') : null;
     if (!el) return;
     e.preventDefault();
