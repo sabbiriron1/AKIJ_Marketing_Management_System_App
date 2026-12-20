@@ -1,0 +1,7 @@
+
+# Local secrets: never commit
+All Secrets.txt
+*secret*.txt
+*Secret*.txt
+.env
+.env.*

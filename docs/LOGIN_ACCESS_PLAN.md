@@ -2,7 +2,7 @@
 
 **System:** AKIJ Resource Marketing Management System (MMS) v2
 **Prepared:** 20 Dec 2026 · Strategic Planning & Analysis
-**Status:** Phase 1 built (v2.4, 20 Dec 2026), switched off until the Supabase project is connected. Decisions taken: Supabase; the five roles below; Md. Abir Ul Islam is System Admin; sign-in with Google (Gmail), email + password, or an emailed one-time code; each person may have a work email and a Gmail on file; Microsoft sign-in ready to switch on. Setup steps: [`supabase/SETUP.md`](../supabase/SETUP.md).
+**Status:** Phase 1 built (v2.4, 20 Dec 2026), switched off until the Supabase project is connected. Decisions taken: Supabase; the five roles below; Md. Abir Ul Islam is System Admin; sign-in with the company Google account, email + password, or an emailed one-time code; only @akijresource.com addresses are allowed (enforced on screen, in the database and by a sign-up hook); Microsoft sign-in ready to switch on. Setup steps: [`supabase/SETUP.md`](../supabase/SETUP.md).
 
 ---
 

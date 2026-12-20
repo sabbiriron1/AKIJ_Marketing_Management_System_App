@@ -84,6 +84,19 @@ create table if not exists public.audit_log (
 );
 
 -- ---------------------------------------------------------------------
+-- Company-only addresses. To allow another company domain later, add it here
+-- (and in MMS_CLOUD_CONFIG.allowedDomains in the app), then re-run this file.
+-- ---------------------------------------------------------------------
+create or replace function app.allowed_domains() returns text[]
+language sql immutable as $$ select array['akijresource.com'] $$;
+
+create or replace function app.is_company_email(p text) returns boolean
+language sql immutable as $$
+  select p is not null and lower(split_part(trim(p), '@', 2)) = any (app.allowed_domains())
+         and position('@' in trim(p)) > 1
+$$;
+
+-- ---------------------------------------------------------------------
 -- Who is signed in (helpers used by the policies)
 -- ---------------------------------------------------------------------
 create or replace function app.jwt_email() returns text
@@ -94,7 +107,7 @@ $$;
 create or replace function app.me() returns public.employees
 language sql stable security definer set search_path = public, app as $$
   select e.* from public.employees e
-  where e.active and app.jwt_email() <> ''
+  where e.active and app.is_company_email(app.jwt_email())
     and (lower(e.email) = app.jwt_email() or lower(e.alt_email) = app.jwt_email())
   limit 1
 $$;
@@ -128,7 +141,7 @@ $$;
 -- Used by the sign-in page to say "this email is not registered" before sending a link.
 create or replace function public.is_registered_email(p_email text) returns boolean
 language sql stable security definer set search_path = public as $$
-  select exists (select 1 from public.employees
+  select app.is_company_email(p_email) and exists (select 1 from public.employees
                  where active and lower(trim(p_email)) in (lower(email), lower(alt_email)))
 $$;
 
@@ -142,6 +155,10 @@ language plpgsql security definer set search_path = public, app as $$
 begin
   new.email := nullif(lower(trim(new.email)), '');
   new.alt_email := nullif(lower(trim(new.alt_email)), '');
+  if (new.email is not null and not app.is_company_email(new.email))
+     or (new.alt_email is not null and not app.is_company_email(new.alt_email)) then
+    raise exception 'Only company addresses (%) can be registered', array_to_string(app.allowed_domains(), ', ');
+  end if;
   if new.email is not null and new.email = new.alt_email then
     raise exception 'The two sign-in addresses must be different';
   end if;
@@ -284,3 +301,33 @@ grant select on public.audit_log to authenticated;
 revoke all on public.employees, public.employee_state, public.docs, public.fn_ops, public.audit_log from anon;
 grant execute on function public.is_registered_email(text) to anon, authenticated;
 grant execute on function public.my_profile() to authenticated;
+
+-- ---------------------------------------------------------------------
+-- Optional, recommended: stop non-company or unregistered addresses from
+-- even creating a sign-in account (password or Google). Switch it on in
+-- Supabase → Authentication → Hooks → "Before User Created" → Postgres
+-- function → public.hook_before_user_created.
+-- ---------------------------------------------------------------------
+create or replace function public.hook_before_user_created(event jsonb) returns jsonb
+language plpgsql security definer set search_path = public, app as $$
+declare
+  em text := lower(trim(coalesce(event -> 'user' ->> 'email', '')));
+begin
+  if not app.is_company_email(em) then
+    return jsonb_build_object('error', jsonb_build_object('http_code', 403,
+      'message', 'Only @' || array_to_string(app.allowed_domains(), ', @') || ' accounts can use the Marketing Management System.'));
+  end if;
+  if not public.is_registered_email(em) then
+    return jsonb_build_object('error', jsonb_build_object('http_code', 403,
+      'message', 'This email is not on the marketing team list. Ask the System Admin to add it.'));
+  end if;
+  return '{}'::jsonb;
+end $$;
+revoke execute on function public.hook_before_user_created(jsonb) from public, anon, authenticated;
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'supabase_auth_admin') then
+    grant usage on schema public, app to supabase_auth_admin;
+    grant execute on function public.hook_before_user_created(jsonb) to supabase_auth_admin;
+    grant execute on all functions in schema app to supabase_auth_admin;
+  end if;
+end $$;
