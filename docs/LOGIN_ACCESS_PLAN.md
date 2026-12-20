@@ -106,6 +106,7 @@ Every calendar activity now records a **Task objective** (Revenue, Market Share 
   - marks it **Done**. The owner is asked for evidence and a note, and the item waits for review. Cancelling puts the status back.
 - In **Notifications → Sign-off** the sign-off person can **Approve**, ask for a **Revision** (a comment is required) or **Reject**, one at a time or with **Approve all / Reject all**.
 - The owner sees the results in **Notifications → My reviews** and on the activity in the day view.
+- **Ask for evidence:** on any open item (a received task, a status update, or a done item not yet decided) the sign-off person can click **Ask for evidence** and say what is needed, or use **Ask evidence where missing** for all items without evidence. The owner is notified, sees it under **My reviews** and in the day view, and clicks **Add evidence**; the evidence is also saved on the activity, and the sign-off person is notified again. If the evidence is not good enough, they can ask again (`signoff_ask_evidence()`, `signoff_give_evidence()`).
 - Only status changes the owner makes on their **own** calendar send notices. The database checks that an item can only be filed about your own work, and only the named sign-off person can decide it (`public.signoff_events`, `signoff_decide()`, `signoff_mark_seen()`).
 
 ---

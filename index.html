@@ -11173,6 +11173,9 @@ function handleAction(action, id, el) {
     case 'so-decide-all': signoffDecideAsk(soToDecide().map(x => x.id), el.dataset.decision); return;
     case 'desktop-notify': desktopToggle(); return;
     case 'so-seen-all': signoffMarkSeen(soUnseen().map(x => x.id)); return;
+    case 'so-ask-evidence': signoffAskEvidence([id]); return;
+    case 'so-ask-evidence-all': signoffAskEvidence(soEvMissing().map(x => x.id)); return;
+    case 'so-give-evidence': signoffGiveEvidence(id); return;
     case 'mine-seen-all': signoffMarkSeen(soMineUnseen().map(x => x.id)); return;
     case 'receive-order': receiveOrder(id); return;
     case 'withdraw-order': withdrawOrder(id); return;
@@ -26038,9 +26041,11 @@ async function ordersLoad(notify) {
       cloud.sb.from('signoff_events').select('*').or('signoff_enroll.eq.' + me + ',owner_enroll.eq.' + me).order('created_at', { ascending: false }).limit(500)
     ]);
   } catch (err) { return; }
-  const before = {};
+  const before = {}, evBefore = {};
+  const evSig = x => (x.ev_requested_at || '') + '|' + (x.ev_given_at || '');
   orders.list.concat(orders.so).forEach(o => { before[o.id] = o.decision || o.status || true; });
-  const sig = () => orders.so.map(x => x.id + ':' + (x.decision || '')).join(',');
+  orders.so.forEach(x => { evBefore[x.id] = evSig(x); });
+  const sig = () => orders.so.map(x => x.id + ':' + (x.decision || '') + ':' + evSig(x)).join(',');
   const sigBefore = sig();
   if (r && !r.error) orders.list = r.data || [];
   if (e && !e.error) orders.so = e.data || [];
@@ -26052,6 +26057,10 @@ async function ordersLoad(notify) {
     if (newSo.length) msgs.push(newSo.length > 1 ? newSo.length + ' new sign-off updates' : soLine(newSo[0]));
     const newDec = orders.so.filter(x => x.owner_enroll === me && x.decision && x.decision !== 'pending' && before[x.id] && before[x.id] !== x.decision);
     if (newDec.length) msgs.push(newDec.length > 1 ? newDec.length + ' of your activities were reviewed' : '"' + newDec[0].activity + '" — ' + DECISIONS[newDec[0].decision].label.toLowerCase() + ' by ' + nameOfEnroll(newDec[0].signoff_enroll));
+    const asked = orders.so.filter(x => x.owner_enroll === me && soEvOpen(x) && before[x.id] && evBefore[x.id] !== evSig(x));
+    if (asked.length) msgs.push(asked.length > 1 ? asked.length + ' evidence requests' : nameOfEnroll(asked[0].signoff_enroll) + ' asks for evidence on "' + asked[0].activity + '"');
+    const given = orders.so.filter(x => x.signoff_enroll === me && x.ev_given_at && before[x.id] && evBefore[x.id] !== evSig(x));
+    if (given.length) msgs.push(given.length > 1 ? given.length + ' evidence replies' : nameOfEnroll(given[0].owner_enroll) + ' added evidence for "' + given[0].activity + '"');
     if (msgs.length) { toast(msgs.join(' · ') + ' — open the bell to see.', 'info'); desktopNotify(msgs); }
   }
   orders.loaded = true;
@@ -26099,10 +26108,14 @@ function ordersWaiting() { return orders.list.filter(o => o.to_enroll === cloud.
 function soForMe() { return orders.so.filter(x => x.signoff_enroll === cloud.me.enroll); }
 function soToDecide() { return soForMe().filter(x => x.kind === 'done' && x.decision === 'pending'); }
 function soUnseen() { return soForMe().filter(x => x.kind !== 'done' && !x.seen_at); }
-function soMine() { return orders.so.filter(x => x.owner_enroll === cloud.me.enroll && x.kind === 'done'); }
-function soMineUnseen() { return soMine().filter(x => x.decision !== 'pending' && !x.owner_seen_at); }
+function soEvOpen(x) { return !!(x && x.ev_requested_at && !x.ev_given_at); }
+function soMine() { return orders.so.filter(x => x.owner_enroll === cloud.me.enroll && (x.kind === 'done' || x.ev_requested_at)); }
+function soMineUnseen() { return soMine().filter(x => !soEvOpen(x) && x.decision && x.decision !== 'pending' && !x.owner_seen_at); }
+function soEvToGive() { return soMine().filter(soEvOpen); }
+/* items the sign-off person can still ask evidence for, where none was given */
+function soEvMissing() { return soForMe().filter(x => (x.kind !== 'done' || x.decision === 'pending') && !soEvOpen(x) && !x.evidence); }
 function notifCounts() {
-  return { orders: ordersWaiting().length, so: soToDecide().length + soUnseen().length, mine: soMineUnseen().length };
+  return { orders: ordersWaiting().length, so: soToDecide().length + soUnseen().length, mine: soMineUnseen().length + soEvToGive().length };
 }
 function renderOrdersBell() {
   const b = $('#ordersBell');
@@ -26113,7 +26126,8 @@ function renderOrdersBell() {
   if (c.orders) parts.push(c.orders + ' task order(s) to receive');
   if (soToDecide().length) parts.push(soToDecide().length + ' activity(ies) to sign off');
   if (soUnseen().length) parts.push(soUnseen().length + ' status update(s)');
-  if (c.mine) parts.push(c.mine + ' review result(s)');
+  if (soEvToGive().length) parts.push(soEvToGive().length + ' evidence request(s)');
+  if (soMineUnseen().length) parts.push(soMineUnseen().length + ' review result(s)');
   b.hidden = false;
   b.title = parts.length ? parts.join(' · ') : 'Notifications';
   b.setAttribute('aria-label', b.title);
@@ -26193,9 +26207,15 @@ function signoffReview(c, ds) {
 }
 function signoffReviewBadge(c, ds) {
   const r = signoffReview(c, ds);
-  if (!r) return '';
-  const d = DECISIONS[r.decision] || DECISIONS.pending;
-  return `<div class="mt-4">${badge(d.label, d.tone)}</div>${r.decision_note ? `<div class="cell-sub">“${esc(r.decision_note)}”</div>` : ''}`;
+  const isSingle = c && (c.frequency || 'once') === 'once' && c.timeline !== 'range';
+  const ask = c && orders.so.find(x => x.cal_id === c.id && soEvOpen(x) && (isSingle || x.occ_date === ds || x.occ_date == null));
+  let html = '';
+  if (r) {
+    const d = DECISIONS[r.decision] || DECISIONS.pending;
+    html += `<div class="mt-4">${badge(d.label, d.tone)}</div>${r.decision_note ? `<div class="cell-sub">“${esc(r.decision_note)}”</div>` : ''}`;
+  }
+  if (ask) html += `<div class="mt-4">${badge('Evidence requested', 'warning')}</div><div class="cell-sub">“${esc(ask.ev_request || '')}”</div>`;
+  return html;
 }
 async function signoffSend(c, kind, x) {
   const so = signoffPerson(c);
@@ -26278,6 +26298,53 @@ function signoffDecideAsk(ids, decision) {
     onCancel() { setTimeout(() => { orders.tab = 'so'; openOrdersModal(); }, 0); }
   });
 }
+function signoffAskEvidence(ids) {
+  if (!ids.length) return;
+  const one = ids.length === 1 ? orders.so.find(x => x.id === ids[0]) : null;
+  openFormModal({
+    title: 'Ask for evidence' + (ids.length > 1 ? ' (' + ids.length + ' activities)' : ''),
+    subtitle: one ? nameOfEnroll(one.owner_enroll) + ' is asked to add evidence for “' + one.activity + '”.' : 'Each person is asked to add evidence for their activity.',
+    fields: [{ name: 'note', label: 'What evidence is needed', type: 'textarea', full: true, rows: 3, placeholder: 'e.g. shelf photos, invoice, report link, post link…' }],
+    values: { note: '' },
+    submitLabel: 'Ask for evidence',
+    async onSubmit(v) {
+      const r = await cloud.sb.rpc('signoff_ask_evidence', { p_ids: ids, p_note: v.note || null });
+      if (r.error) toast('Could not send the request: ' + (r.error.message || r.error), 'danger');
+      else toast('Evidence requested for ' + (r.data || 0) + ' activity(ies).', 'success');
+      await ordersLoad(false);
+      orders.tab = 'so'; openOrdersModal();
+    },
+    onCancel() { setTimeout(() => { orders.tab = 'so'; openOrdersModal(); }, 0); }
+  });
+}
+function signoffGiveEvidence(id) {
+  const x = orders.so.find(o => o.id === id);
+  if (!x || !soEvOpen(x)) return;
+  const who = nameOfEnroll(x.signoff_enroll);
+  openFormModal({
+    title: 'Add evidence',
+    subtitle: who + ' asks: “' + (x.ev_request || 'Please add evidence') + '” — for “' + x.activity + '”' + (x.occ_date ? ' (' + fmtDate(x.occ_date) + ')' : '') + '.',
+    fields: [
+      { name: 'evidence', label: 'Evidence', type: 'text', full: true, required: true, placeholder: 'Link to a file, photo, report or post — or a short note' },
+      { name: 'note', label: 'Note for ' + who, type: 'textarea', full: true, rows: 2 }
+    ],
+    values: { evidence: x.evidence || '', note: '' },
+    submitLabel: 'Send to ' + who,
+    async onSubmit(v) {
+      const r = await cloud.sb.rpc('signoff_give_evidence', { p_id: id, p_evidence: v.evidence, p_note: v.note || null });
+      if (r.error || !r.data) { toast('Could not send the evidence' + (r.error ? ': ' + (r.error.message || r.error) : ' — the request may have changed.'), 'danger'); }
+      else {
+        toast('Evidence sent to ' + who + '.', 'success');
+        /* keep the activity's own Evidence field in step, in your own calendar */
+        const c = cloud.viewing === cloud.me.name ? (state.calendar || []).find(a => a.id === x.cal_id) : null;
+        if (c) { c.evidence = v.evidence; save(); }
+      }
+      await ordersLoad(false);
+      orders.tab = 'mine'; openOrdersModal();
+    },
+    onCancel() { setTimeout(() => { orders.tab = 'mine'; openOrdersModal(); }, 0); }
+  });
+}
 async function signoffMarkSeen(ids) {
   if (!ids.length) return;
   await cloud.sb.rpc('signoff_mark_seen', { p_ids: ids });
@@ -26287,7 +26354,7 @@ async function signoffMarkSeen(ids) {
 function openOrdersModal() {
   const c = notifCounts();
   if (!orders.tab || !document.querySelector('#ordersModal')) {
-    orders.tab = c.orders ? 'in' : soToDecide().length || soUnseen().length ? 'so' : c.mine ? 'mine' : (orders.tab || 'in');
+    orders.tab = c.orders ? 'in' : soEvToGive().length ? 'mine' : soToDecide().length || soUnseen().length ? 'so' : c.mine ? 'mine' : (orders.tab || 'in');
   }
   $('#modalRoot').innerHTML = `<div class="modal-overlay" data-modal-overlay><div class="modal lg" role="dialog" aria-modal="true" id="ordersModal"></div></div>`;
   document.body.classList.add('modal-open');
@@ -26320,20 +26387,27 @@ function orderRows(list, tab) {
 function soRows(list, mode) {
   return list.map(x => {
     const d = x.decision ? (DECISIONS[x.decision] || DECISIONS.pending) : null;
-    const isNew = mode === 'so' ? (x.kind === 'done' ? x.decision === 'pending' : !x.seen_at) : (x.decision !== 'pending' && !x.owner_seen_at);
+    const isNew = mode === 'so' ? (x.kind === 'done' ? x.decision === 'pending' : !x.seen_at) : (soEvOpen(x) || (x.decision && x.decision !== 'pending' && !x.owner_seen_at));
     const head = mode === 'so' ? soLine(x) : '“' + x.activity + '” — sign-off by ' + nameOfEnroll(x.signoff_enroll);
     let st = d ? badge(d.label, d.tone) : badge((CAL_STATUS[x.status] || {}).label || (x.kind === 'received' ? 'Received' : x.status || ''), x.kind === 'received' ? 'info' : (CAL_STATUS[x.status] || {}).tone || 'neutral');
+    if (soEvOpen(x)) st += ' ' + badge('Evidence requested', 'warning');
+    else if (x.ev_given_at) st += ' ' + badge('Evidence added', 'info');
     let act = '';
+    if (mode === 'mine' && soEvOpen(x)) act = `<button type="button" class="btn primary sm" data-action="so-give-evidence" data-id="${esc(x.id)}">Add evidence</button>`;
     if (mode === 'so' && x.kind === 'done' && x.decision === 'pending') {
       act = `<button type="button" class="btn primary sm" data-action="so-decide" data-decision="approved" data-id="${esc(x.id)}">Approve</button>
         <button type="button" class="btn sm" data-action="so-decide" data-decision="revision" data-id="${esc(x.id)}">Revision</button>
         <button type="button" class="btn sm danger-hover" data-action="so-decide" data-decision="rejected" data-id="${esc(x.id)}">Reject</button>`;
+    }
+    if (mode === 'so' && (x.kind !== 'done' || x.decision === 'pending') && !soEvOpen(x)) {
+      act += `<button type="button" class="btn sm" data-action="so-ask-evidence" data-id="${esc(x.id)}" title="Ask ${esc(nameOfEnroll(x.owner_enroll))} to add evidence">Ask for evidence</button>`;
     }
     return `<tr class="order-row">
       <td><div class="cell-title">${isNew ? badge('New', 'info') + ' ' : ''}${esc(head)} ${objectiveBadge(x.objective)}</div>
         ${x.occ_date ? `<div class="cell-sub">For ${esc(fmtDate(x.occ_date))}</div>` : ''}
         ${x.note ? `<div class="cell-sub">Note: ${esc(x.note)}</div>` : ''}${x.evidence ? `<div class="cell-sub">Evidence: ${esc(x.evidence)}</div>` : ''}
         ${x.decision_note ? `<div class="cell-sub">${mode === 'so' ? 'Your' : nameOfEnroll(x.signoff_enroll) + '’s'} comment: ${esc(x.decision_note)}</div>` : ''}
+        ${x.ev_requested_at ? `<div class="cell-sub">${mode === 'so' ? 'You asked for evidence' : nameOfEnroll(x.signoff_enroll) + ' asks for evidence'}: “${esc(x.ev_request || '')}” · ${esc(fmtStamp(x.ev_requested_at))}${x.ev_given_at ? ' · evidence added ' + esc(fmtStamp(x.ev_given_at)) : ''}</div>` : ''}
         <div class="cell-sub">${esc(fmtStamp(x.created_at))}${x.decided_at ? ' · decided ' + esc(fmtStamp(x.decided_at)) : ''}</div></td>
       <td>${st}</td>
       <td class="right"><div class="order-actions">${act}</div></td>
@@ -26347,7 +26421,7 @@ function renderOrdersModal() {
   const incoming = orders.list.filter(o => o.to_enroll === me);
   const sent = orders.list.filter(o => o.from_enroll === me);
   const soList = soForMe().slice().sort((a, b) => ((b.kind === 'done' && b.decision === 'pending') - (a.kind === 'done' && a.decision === 'pending')) || String(b.created_at).localeCompare(String(a.created_at)));
-  const mine = soMine();
+  const mine = soMine().slice().sort((a, b) => (soEvOpen(b) - soEvOpen(a)) || String(b.created_at).localeCompare(String(a.created_at)));
   const tab = ['in', 'so', 'mine', 'out'].indexOf(orders.tab) !== -1 ? orders.tab : 'in';
   const c = notifCounts();
   const toDecide = soToDecide(), unseen = soUnseen(), mineUnseen = soMineUnseen();
@@ -26362,15 +26436,16 @@ function renderOrdersModal() {
   } else if (tab === 'so') {
     tools = (toDecide.length > 1 ? `<button type="button" class="btn primary sm" data-action="so-decide-all" data-decision="approved">Approve all (${toDecide.length})</button>
       <button type="button" class="btn sm danger-hover" data-action="so-decide-all" data-decision="rejected">Reject all (${toDecide.length})</button>` : '') +
-      (unseen.length ? `<button type="button" class="btn sm" data-action="so-seen-all">Mark updates as seen (${unseen.length})</button>` : '');
+      (unseen.length ? `<button type="button" class="btn sm" data-action="so-seen-all">Mark updates as seen (${unseen.length})</button>` : '') +
+      (soEvMissing().length > 1 ? `<button type="button" class="btn sm" data-action="so-ask-evidence-all" title="Ask for evidence on every open item that has none">Ask evidence where missing (${soEvMissing().length})</button>` : '');
     body = soList.length ? `<table class="data-table"><thead><tr><th>Activity</th><th>Status</th><th class="right"></th></tr></thead><tbody>${soRows(soList, 'so')}</tbody></table>`
       : emptyState('check', 'Nothing to sign off', 'When someone who names you as their sign-off receives a task, updates a status or marks an activity done, it appears here.');
   } else {
     tools = mineUnseen.length ? `<button type="button" class="btn sm" data-action="mine-seen-all">Mark results as seen (${mineUnseen.length})</button>` : '';
     body = mine.length ? `<table class="data-table"><thead><tr><th>Activity</th><th>Result</th><th class="right"></th></tr></thead><tbody>${soRows(mine, 'mine')}</tbody></table>`
-      : emptyState('check', 'No reviews yet', 'When you mark an activity done, your sign-off person reviews it and the result appears here.');
+      : emptyState('check', 'No reviews yet', 'When you mark an activity done, your sign-off person reviews it and the result appears here. Evidence requests appear here too.');
   }
-  const summary = [c.orders ? c.orders + ' task order(s) to receive' : '', toDecide.length ? toDecide.length + ' to sign off' : '', unseen.length ? unseen.length + ' new update(s)' : '', c.mine ? c.mine + ' new review result(s)' : ''].filter(Boolean).join(' · ') || 'You are all caught up';
+  const summary = [c.orders ? c.orders + ' task order(s) to receive' : '', toDecide.length ? toDecide.length + ' to sign off' : '', unseen.length ? unseen.length + ' new update(s)' : '', soEvToGive().length ? soEvToGive().length + ' evidence request(s) for you' : '', mineUnseen.length ? mineUnseen.length + ' new review result(s)' : ''].filter(Boolean).join(' · ') || 'You are all caught up';
   box.innerHTML = `
     <div class="modal-head">
       <div><h2>Notifications</h2><p>${esc(summary)}</p></div>
