@@ -11102,6 +11102,27 @@ function wireCalendarForm(form, isEdit, findTask) {
       if (cat) cat.value = t.category === 'Innovative' ? 'Innovative' : 'Repetitive';
       if (hrs && t.hours != null && t.hours !== '') hrs.value = t.hours;
     });
+    /* the Task list shows only tasks of the chosen category (Repetitive or Innovative) */
+    const cat = form.querySelector('#f_category'), reg = comboReg.f_activity;
+    if (act && cat && reg) {
+      const all = reg.opts.slice();
+      const catOf = o => { const t = findTask(o.value); return (t && t.category === 'Innovative') || /^✦/.test(o.label) ? 'Innovative' : 'Repetitive'; };
+      const keep = act.value;   /* an activity being edited keeps its saved task */
+      const apply = changed => {
+        const want = cat.value || 'Repetitive';
+        const word = want === 'Innovative' ? 'innovative' : 'repetitive';
+        const tasks = all.filter(o => o.value !== '' && (catOf(o) === want || (!changed && o.value === keep && isEdit)));
+        reg.opts = [{ value: '', label: tasks.length ? 'Select one of the ' + word + ' tasks…' : 'No ' + word + ' tasks in this list' }].concat(tasks);
+        const q = form.querySelector('#f_activity_q');
+        if (act.value && !reg.opts.some(o => String(o.value) === act.value)) {
+          act.value = '';
+          act.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        if (q) { q.placeholder = reg.opts[0].label; q.value = comboLabelFor(reg.opts, act.value); }
+      };
+      cat.addEventListener('change', () => apply(true));
+      apply(false);
+    }
   }
 }
 
