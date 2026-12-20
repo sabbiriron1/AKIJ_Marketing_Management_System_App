@@ -1291,6 +1291,16 @@ html, body { overscroll-behavior-y: contain; }
 .combo-opt.selected { font-weight: 700; }
 .combo-opt mark { background: color-mix(in srgb, #facc15 45%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
 .combo-empty { padding: 10px; font-size: 12.5px; color: var(--text-3); }
+.multi-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.multi-chips:empty { display: none; }
+.multi-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 10px; border-radius: 999px; background: var(--primary-soft); color: var(--text); font-size: 12.5px; }
+.multi-chip button { border: 0; background: none; color: var(--text-3); cursor: pointer; width: 20px; height: 20px; border-radius: 50%; font-size: 14px; line-height: 1; }
+.multi-chip button:hover { background: var(--surface-2); color: var(--text); }
+.multi-clear { border: 0; background: none; color: var(--primary); font: inherit; font-size: 12px; cursor: pointer; padding: 3px 6px; }
+.combo-opt.multi-opt { display: flex; align-items: center; gap: 8px; }
+.combo-opt.multi-opt .mbox { width: 16px; height: 16px; flex: none; border: 1.5px solid var(--border-strong, var(--text-3)); border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; color: #fff; }
+.combo-opt.multi-opt.on .mbox { background: var(--primary); border-color: var(--primary); }
+.combo-opt.multi-opt .msub { margin-left: auto; font-size: 11.5px; color: var(--text-3); }
 /* ---- v2.1: function workspaces ---- */
 .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 @media (max-width: 1024px) { .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -6554,6 +6564,82 @@ function renderComboControl(f, val, id) {
       <button type="button" class="combo-toggle" tabindex="-1" aria-label="Show all options">${icon('chevron', 14)}</button>
     </div>`;
 }
+/* Searchable pick-several dropdown: type to filter, or open the full list with the arrow.
+   Chosen items show as tags; the real values live in hidden checkboxes (name__option). */
+const multiReg = {};
+function initMultis(form) {
+  $$('.multi', form).forEach(box => {
+    const id = box.dataset.multi, reg = multiReg[id];
+    if (!reg) return;
+    const inp = box.querySelector('.combo-input'), tog = box.querySelector('.combo-toggle'), chips = box.querySelector('.multi-chips');
+    const boxes = {};
+    $$('input[type=checkbox]', box).forEach(c => { boxes[c.name.slice(c.name.indexOf('__') + 2)] = c; });
+    const isOn = o => !!(boxes[o.name] && boxes[o.name].checked);
+    const list = document.createElement('div');
+    list.className = 'combo-list';
+    list.id = id + '_list';
+    list.setAttribute('role', 'listbox');
+    list.setAttribute('aria-multiselectable', 'true');
+    list.hidden = true;
+    $('#modalRoot').appendChild(list);
+    let items = [], idx = 0;
+    const place = () => {
+      const r = inp.getBoundingClientRect();
+      const below = window.innerHeight - r.bottom - 10, above = r.top - 10;
+      list.style.left = r.left + 'px';
+      list.style.width = Math.max(r.width, 260) + 'px';
+      list.style.maxHeight = Math.min(320, Math.max(below, above)) + 'px';
+      if (below >= 220 || below >= above) { list.style.top = (r.bottom + 4) + 'px'; list.style.bottom = ''; }
+      else { list.style.top = ''; list.style.bottom = (window.innerHeight - r.top + 4) + 'px'; }
+    };
+    const drawChips = () => {
+      const on = reg.opts.filter(isOn);
+      chips.innerHTML = on.map(o => `<span class="multi-chip">${esc(o.chip || o.label)}<button type="button" data-rm="${esc(o.name)}" aria-label="Remove ${esc(o.chip || o.label)}">×</button></span>`).join('') +
+        (on.length > 1 ? `<button type="button" class="multi-clear" data-clear="1">Clear all</button>` : '');
+    };
+    const draw = () => {
+      const q = inp.value.trim().toLowerCase();
+      items = reg.opts.filter(o => !q || (o.label + ' ' + (o.group || '') + ' ' + (o.sub || '')).toLowerCase().indexOf(q) !== -1);
+      if (idx >= items.length) idx = Math.max(0, items.length - 1);
+      let html = '', group = null;
+      items.forEach((o, i) => {
+        if (!q && o.group && o.group !== group) { group = o.group; html += `<div class="combo-group">${esc(group)}</div>`; }
+        html += `<div class="combo-opt multi-opt${i === idx ? ' active' : ''}${isOn(o) ? ' on' : ''}" role="option" aria-selected="${isOn(o)}" id="${id}_o${i}" data-i="${i}"><span class="mbox">${isOn(o) ? '✓' : ''}</span><span>${esc(o.label)}</span>${o.sub ? `<span class="msub">${esc(o.sub)}</span>` : ''}</div>`;
+      });
+      list.innerHTML = html || `<div class="combo-empty">No match for “${esc(inp.value.trim())}”</div>`;
+      list.hidden = false;
+      inp.setAttribute('aria-expanded', 'true');
+      place();
+      const a = list.querySelector('.combo-opt.active');
+      if (a) { a.scrollIntoView({ block: 'nearest' }); inp.setAttribute('aria-activedescendant', a.id); }
+    };
+    const close = () => { list.hidden = true; inp.setAttribute('aria-expanded', 'false'); };
+    const toggle = i => { const o = items[i]; if (!o || !boxes[o.name]) return; boxes[o.name].checked = !boxes[o.name].checked; idx = i; drawChips(); draw(); };
+    /* opens on click, typing or ↓, not on focus, so the window's first-field focus does not cover the boxes below */
+    inp.addEventListener('mousedown', () => { if (list.hidden) { idx = 0; setTimeout(draw, 0); } });
+    inp.addEventListener('input', () => { idx = 0; draw(); });
+    inp.addEventListener('keydown', e => {
+      if (e.key === 'ArrowDown') { e.preventDefault(); if (list.hidden) draw(); else { idx = Math.min(items.length - 1, idx + 1); draw(); } }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); idx = Math.max(0, idx - 1); draw(); }
+      else if (e.key === 'Enter') { e.preventDefault(); if (!list.hidden) toggle(idx); }
+      else if (e.key === 'Escape') { if (!list.hidden) { e.stopPropagation(); close(); } }
+      else if (e.key === 'Backspace' && !inp.value) { const on = reg.opts.filter(isOn).pop(); if (on) { boxes[on.name].checked = false; drawChips(); if (!list.hidden) draw(); } }
+    });
+    inp.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== inp) { inp.value = ''; close(); } }, 150));
+    tog.addEventListener('mousedown', e => { e.preventDefault(); if (!list.hidden) { close(); return; } inp.focus(); draw(); });
+    list.addEventListener('mousedown', e => { e.preventDefault(); const opt = e.target.closest('.combo-opt'); if (opt) toggle(Number(opt.dataset.i)); });
+    chips.addEventListener('click', e => {
+      const rm = e.target.closest('[data-rm]');
+      if (rm && boxes[rm.dataset.rm]) boxes[rm.dataset.rm].checked = false;
+      if (e.target.closest('[data-clear]')) Object.values(boxes).forEach(c => { c.checked = false; });
+      drawChips(); if (!list.hidden) draw();
+    });
+    const body = box.closest('.modal-body');
+    if (body) body.addEventListener('scroll', () => { if (!list.hidden) place(); }, { passive: true });
+    window.addEventListener('resize', () => { if (!list.hidden) place(); });
+    drawChips();
+  });
+}
 function initCombos(form) {
   $$('.combo', form).forEach(box => {
     const id = box.dataset.combo, reg = comboReg[id];
@@ -6667,6 +6753,17 @@ function renderField(f, allValues) {
       ).join('') + `</div>` +
       (f.hint ? `<small class="hint">${esc(f.hint)}</small>` : '') + `</div>`;
   }
+  if (f.type === 'multi') {
+    const cur = (allValues && allValues[f.name]) || {};
+    const id = 'f_' + f.name;
+    multiReg[id] = { opts: f.options || [] };
+    return `<div class="field${full}"><label for="${id}_q">${esc(f.label)}</label>` +
+      `<div class="multi" data-multi="${id}"><div class="multi-chips"></div>` +
+      `<div class="combo"><input type="text" id="${id}_q" class="combo-input" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="${id}_list" placeholder="${esc(f.placeholder || 'Type to search, or open the list…')}" autocomplete="off" spellcheck="false">` +
+      `<button type="button" class="combo-toggle" tabindex="-1" aria-label="Show all options">${icon('chevron', 14)}</button></div>` +
+      `<div hidden>` + (f.options || []).map(o => `<input type="checkbox" name="${esc(f.name)}__${esc(o.name)}" ${cur[o.name] ? 'checked' : ''}>`).join('') + `</div></div>` +
+      (f.hint ? `<small class="hint">${esc(f.hint)}</small>` : '') + `</div>`;
+  }
   const val = allValues ? (allValues[f.name] != null ? allValues[f.name] : '') : (f.value != null ? f.value : '');
   if (f.type === 'checkbox') {
     return `<label class="check-field${full}"><input type="checkbox" id="${id}" name="${esc(f.name)}" ${val ? 'checked' : ''}><span>${esc(f.label)}</span></label>`;
@@ -6730,12 +6827,13 @@ function openFormModal(cfg) {
   modalState = { fields, onSubmit: cfg.onSubmit };
   const form = $('#modalForm');
   initCombos(form);
+  initMultis(form);
   form.addEventListener('submit', e => {
     e.preventDefault();
     const vals = {};
     let firstInvalid = null;
     fields.forEach(f => {
-      if (f.type === 'checks') {
+      if (f.type === 'checks' || f.type === 'multi') {
         const obj = {};
         (f.options || []).forEach(o => {
           const box = form.elements.namedItem(f.name + '__' + o.name);
@@ -25805,8 +25903,12 @@ function assignTaskStart() {
   let fields;
   if (isStrategic()) {
     fields = [
-      { name: 'fns', label: 'Whole function(s)', type: 'checks', full: true, options: Object.keys(FN_KEYS).map(k => ({ name: k, label: FN_KEYS[k] + ' (' + active.filter(e => e.function_key === k).length + ')' })), hint: 'Everyone in a ticked function gets the task.' },
-      { name: 'people', label: 'And / or individual employees', type: 'checks', full: true, options: active.map(e => ({ name: e.enroll, label: e.name + ' · ' + (FN_KEYS[e.function_key] || e.function_key) })) }
+      { name: 'fns', label: 'Whole function(s)', type: 'multi', full: true, placeholder: 'Type a function name, or open the list…',
+        options: Object.keys(FN_KEYS).map(k => ({ name: k, label: FN_KEYS[k], sub: active.filter(e => e.function_key === k).length + ' people' })), hint: 'Everyone in a chosen function gets the task.' },
+      { name: 'people', label: 'And / or individual employees', type: 'multi', full: true, placeholder: 'Type a name, or open the list…',
+        options: active.slice().sort((a, b) => (FN_KEYS[a.function_key] || '').localeCompare(FN_KEYS[b.function_key] || '') || a.name.localeCompare(b.name))
+          .map(e => ({ name: e.enroll, label: e.name, chip: e.name, sub: e.designation || '', group: FN_KEYS[e.function_key] || e.function_key })),
+        hint: 'Search by name, title or function. Pick as many as you need.' }
     ];
   } else {
     fields = [{ name: 'to', label: 'Assign to', type: 'select', required: true, full: true,
