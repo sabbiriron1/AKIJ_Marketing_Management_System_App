@@ -56,16 +56,23 @@ Under **Authentication → Emails**, the *Confirm signup* and *Reset password* e
 You need a Google account that will own the sign-in setup. A company Google Workspace account is best, if you have one.
 
 1. Go to <https://console.cloud.google.com>. Create a project named `AKIJ MMS`.
-2. **APIs & Services → OAuth consent screen**:
-   - User type: **External**.
-   - App name: *AKIJ Marketing Management System*. Add a support email.
-   - Scopes: the defaults (email, profile, openid) are enough.
-   - **Publish the app** ("In production"), otherwise only listed test users can sign in.
-3. **APIs & Services → Credentials → Create credentials → OAuth client ID**:
+2. **Google Auth Platform → Branding** (older consoles: *OAuth consent screen*). Fill in:
+   - **App name:** `AKIJ Marketing Management System`
+   - **User support email:** your email
+   - **App home page:** `https://arl-marketing-management-system.vercel.app`
+   - **Privacy policy link:** `https://arl-marketing-management-system.vercel.app/privacy.html`
+   - **Terms of service:** leave empty (optional)
+   - **Authorized domains:** add `arl-marketing-management-system.vercel.app` and your Supabase project's domain, `YOUR-PROJECT.supabase.co`
+   - **Developer contact email:** your email
+
+   Leave the logo empty. A logo makes Google ask for a review that takes days, and sign-in works without one.
+3. **Audience:** User type **External**, then press **Publish app** → **Confirm**. While it says "Testing", only test users you list can sign in.
+4. **Data Access:** keep the defaults (`email`, `profile`, `openid`). These basic permissions need no Google review, so the app is usable as soon as it is published.
+5. **Clients → Create client** (older consoles: *Credentials → Create credentials → OAuth client ID*):
    - Type: **Web application**.
    - **Authorized JavaScript origins:** `https://arl-marketing-management-system.vercel.app`
    - **Authorized redirect URIs:** the callback address shown in Supabase under **Authentication → Sign In / Providers → Google**. It looks like `https://YOUR-PROJECT.supabase.co/auth/v1/callback`.
-4. Copy the **Client ID** and **Client secret** into Supabase under **Authentication → Sign In / Providers → Google**, switch it **on**, and save.
+6. Copy the **Client ID** and **Client secret** into Supabase under **Authentication → Sign In / Providers → Google**, switch it **on**, and save.
 
 The app already shows the Google button (`google: true` in `MMS_CLOUD_CONFIG`). Until step 5 is done, pressing it says "This sign-in option is not switched on yet". To hide the button instead, set `google: false`.
 
