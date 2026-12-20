@@ -8,7 +8,8 @@
 --   employee   — own calendar; own function's operations
 --   lead       — everything in their function, incl. team calendars
 --   oversight  — Strategic Planning: reads every function; owns shared registers
---   leadership — read-only across everything
+--   leadership — read-only across everything (also given automatically to
+--                any AKIJ company address that is not on the team list)
 --   admin      — oversight rights + users & roles
 --
 -- Every rule below is enforced by the database (row-level security),
@@ -109,12 +110,25 @@ language sql stable as $$
   select lower(coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'email', ''))
 $$;
 
+-- The signed-in person. A company address on the team list gets its own
+-- record. A company address NOT on the list at all gets a read-only
+-- Leadership "guest" record (enroll 'guest:<email>', no function); it has
+-- no row in employees, so it can never own a calendar or a function item.
+-- A listed person who has been switched off (active = false) gets nothing.
 create or replace function app.me() returns public.employees
 language sql stable security definer set search_path = public, app as $$
-  select e.* from public.employees e
-  where e.active and app.is_company_email(app.jwt_email())
-    and (lower(e.email) = app.jwt_email() or lower(e.alt_email) = app.jwt_email())
-  limit 1
+  select r from (
+    select e as r, 0 as k from public.employees e
+    where e.active and app.is_company_email(app.jwt_email())
+      and (lower(e.email) = app.jwt_email() or lower(e.alt_email) = app.jwt_email())
+    union all
+    select jsonb_populate_record(null::public.employees, jsonb_build_object(
+             'enroll', 'guest:' || app.jwt_email(), 'name', app.jwt_email(),
+             'email', app.jwt_email(), 'role', 'leadership', 'active', true)) as r, 1 as k
+    where app.is_company_email(app.jwt_email())
+      and not exists (select 1 from public.employees e
+                      where app.jwt_email() in (lower(e.email), lower(e.alt_email)))
+  ) x order by k limit 1
 $$;
 
 create or replace function app.my_enroll() returns text
@@ -308,8 +322,8 @@ grant execute on function public.is_registered_email(text) to anon, authenticate
 grant execute on function public.my_profile() to authenticated;
 
 -- ---------------------------------------------------------------------
--- Optional, recommended: stop non-company or unregistered addresses from
--- even creating a sign-in account (password or Google). Switch it on in
+-- Optional, recommended: stop non-company addresses from even creating a
+-- sign-in account (password or Google). Switch it on in
 -- Supabase → Authentication → Hooks → "Before User Created" → Postgres
 -- function → public.hook_before_user_created.
 -- ---------------------------------------------------------------------
@@ -322,10 +336,8 @@ begin
     return jsonb_build_object('error', jsonb_build_object('http_code', 403,
       'message', 'Only AKIJ company email accounts can use the Marketing Management System.'));
   end if;
-  if not public.is_registered_email(em) then
-    return jsonb_build_object('error', jsonb_build_object('http_code', 403,
-      'message', 'This email is not on the marketing team list. Ask the System Admin to add it.'));
-  end if;
+  -- Company addresses not on the team list may sign up: they get the
+  -- read-only Leadership view (see app.me()).
   return '{}'::jsonb;
 end $$;
 revoke execute on function public.hook_before_user_created(jsonb) from public, anon, authenticated;

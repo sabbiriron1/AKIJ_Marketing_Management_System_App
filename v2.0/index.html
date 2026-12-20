@@ -25188,6 +25188,8 @@ function cloudOn() {
 /* true as soon as the signed-in person is known (also while their data loads) */
 function cloudSignedIn() { return cloudOn() && !!cloud.me; }
 function myRole() { return cloud.me ? cloud.me.role : ''; }
+/* A company address that is not on the team list: read-only Leadership view, no own calendar */
+function isGuest() { return !!cloud.me && String(cloud.me.enroll || '').indexOf('guest:') === 0; }
 function seesAll() { return ['oversight', 'leadership', 'admin'].indexOf(myRole()) !== -1; }
 function isSteward() { return ['oversight', 'admin'].indexOf(myRole()) !== -1; }
 function rosterBy(field, v) { return cloud.roster.find(e => e[field] === v) || null; }
@@ -25215,6 +25217,7 @@ function canViewPerson(name) {
 }
 function canWriteCalOf(name) {
   if (!cloudSignedIn()) return true;
+  if (isGuest()) return false;
   if (name === cloud.me.name) return true;
   return myRole() === 'lead' && fnOfName(name) === cloud.me.function_key;
 }
@@ -25279,7 +25282,7 @@ function authGate(mode, msg) {
     body = `<div class="auth-msg danger">${esc(msg)}</div><button type="button" class="btn primary auth-wide" data-auth="retry">Try again</button>`;
   } else if (mode === 'unregistered') {
     body = `<h2>Not registered yet</h2>
-      <p class="auth-sub">You are signed in as <strong>${esc(msg)}</strong>, but ${isCompanyEmail(msg) ? 'this address isn\'t on the marketing team list. Ask the System Admin to add it in Users &amp; Roles.' : 'only ' + esc(companyDomainsText()) + ' accounts can use this system. Sign out, then choose your company Google account.'}</p>
+      <p class="auth-sub">You are signed in as <strong>${esc(msg)}</strong>, but ${isCompanyEmail(msg) ? 'this address has been switched off on the marketing team list. Ask the System Admin to turn it back on in Users &amp; Roles.' : 'only ' + esc(companyDomainsText()) + ' accounts can use this system. Sign out, then choose your company Google account.'}</p>
       <button type="button" class="btn auth-wide" data-auth="signout">Sign out</button>`;
   } else if (mode === 'signup') {
     body = `<h2>Create your password</h2>
@@ -25378,11 +25381,6 @@ function authErr(err) {
   if (/provider is not enabled|unsupported provider/i.test(m)) return 'This sign-in option is not switched on yet. Ask the System Admin, or use email and password.';
   return m || 'Something went wrong. Please try again.';
 }
-async function authRegistered(email) {
-  const reg = await cloud.sb.rpc('is_registered_email', { p_email: email });
-  if (reg.error) throw reg.error;
-  return !!reg.data;
-}
 const authHome = () => location.origin + location.pathname;
 function bindAuthGate() {
   if (bindAuthGate.done) return;
@@ -25407,7 +25405,6 @@ function bindAuthGate() {
         if (pw.length < PW_MIN) { authMsg('Use at least ' + PW_MIN + ' characters.', 'danger'); return; }
         if (pw !== val('authPw2')) { authMsg('The two passwords do not match.', 'danger'); return; }
         authMsg('Checking…');
-        if (!await authRegistered(email)) { authMsg('This email is not on the marketing team list. Ask the System Admin to add it in Users & Roles.', 'danger'); return; }
         const r = await cloud.sb.auth.signUp({ email, password: pw, options: { emailRedirectTo: authHome() } });
         if (r.error) throw r.error;
         if (r.data && r.data.user && Array.isArray(r.data.user.identities) && !r.data.user.identities.length) {
@@ -25433,7 +25430,6 @@ function bindAuthGate() {
         if (cloud.startSession) cloud.startSession(s.data && s.data.session);
       } else if (form.id === 'authForm') {
         authMsg('Checking…');
-        if (!await authRegistered(email)) { authMsg('This email is not on the marketing team list. Ask the System Admin to add it in Users & Roles.', 'danger'); return; }
         const r = await cloud.sb.auth.signInWithOtp({ email, options: { emailRedirectTo: authHome() } });
         if (r.error) throw r.error;
         cloud.pendingEmail = email;
@@ -25580,7 +25576,8 @@ async function cloudLoadAll() {
   cloud.snap.ops = {};
   state.fnOps.forEach(o => { cloud.snap.ops[o.id] = JSON.stringify(o); });
 
-  await cloudOpenCalendar(cloud.me.name);
+  /* a guest has no calendar of their own: start on the first team member's */
+  await cloudOpenCalendar(isGuest() && cloud.roster.length ? cloud.roster[0].name : cloud.me.name);
 }
 
 /* Load (or start) a person's calendar into the app. */
