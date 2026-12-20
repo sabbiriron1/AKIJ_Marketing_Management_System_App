@@ -84,11 +84,16 @@ create table if not exists public.audit_log (
 );
 
 -- ---------------------------------------------------------------------
--- Company-only addresses. To allow another company domain later, add it here
--- (and in MMS_CLOUD_CONFIG.allowedDomains in the app), then re-run this file.
+-- Company-only addresses: AKIJ Resource and its sister companies. To allow
+-- another company domain later, add it here (and in
+-- MMS_CLOUD_CONFIG.allowedDomains in the app), then re-run this file.
 -- ---------------------------------------------------------------------
 create or replace function app.allowed_domains() returns text[]
-language sql immutable as $$ select array['akijresource.com'] $$;
+language sql immutable as $$ select array[
+  'akijresource.com', 'akijcement.com', 'akijessential.com', 'akijair.com',
+  'akijagrofeed.com', 'akijlifecare.com', 'akijispat.com', 'akijlogistics.com',
+  'akijmediplex.com', 'akijce.com'
+] $$;
 
 create or replace function app.is_company_email(p text) returns boolean
 language sql immutable as $$
@@ -315,7 +320,7 @@ declare
 begin
   if not app.is_company_email(em) then
     return jsonb_build_object('error', jsonb_build_object('http_code', 403,
-      'message', 'Only @' || array_to_string(app.allowed_domains(), ', @') || ' accounts can use the Marketing Management System.'));
+      'message', 'Only AKIJ company email accounts can use the Marketing Management System.'));
   end if;
   if not public.is_registered_email(em) then
     return jsonb_build_object('error', jsonb_build_object('http_code', 403,

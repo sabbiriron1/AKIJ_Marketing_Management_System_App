@@ -4,11 +4,11 @@ Sign-in is **built but switched off**. Until the steps below are done, the app w
 
 People can sign in three ways, all with the same rights:
 
-- **Continue with Google**, using their company Google account (`@akijresource.com` runs on Google Workspace).
+- **Continue with Google**, using their company Google account (AKIJ company addresses run on Google Workspace).
 - **Email and password** with their company email. The first time, they choose **First time? Create your password**.
 - **A one-time code by email**, as a backup.
 
-**Only `@akijresource.com` addresses are allowed.** The rule is enforced in three places: the sign-in screen, the database (a Gmail or other outside address cannot be registered, and a session from one sees no data), and a Supabase sign-up hook that stops outside addresses from even creating an account (step 4b). To allow another company domain later, add it to `app.allowed_domains()` in `schema.sql` and to `allowedDomains` in the app.
+**Only AKIJ company addresses are allowed:** `@akijresource.com`, `@akijcement.com`, `@akijessential.com`, `@akijair.com`, `@akijagrofeed.com`, `@akijlifecare.com`, `@akijispat.com`, `@akijlogistics.com`, `@akijmediplex.com` and `@akijce.com`. The rule is enforced in three places: the sign-in screen, the database (a Gmail or other outside address cannot be registered, and a session from one sees no data), and a Supabase sign-up hook that stops outside addresses from even creating an account (step 4b). To allow another company domain later, add it to `app.allowed_domains()` in `schema.sql` and to `allowedDomains` in the app.
 
 It takes about 45 minutes. Steps 1–9 are done once, by the System Admin (Md. Abir Ul Islam).
 
@@ -53,7 +53,7 @@ Under **Authentication → Emails**, the *Confirm signup* and *Reset password* e
 
 ## 4b. Block outside addresses at sign-up
 
-`schema.sql` creates a function that refuses any address that is not `@akijresource.com` or not on the team list, before Supabase creates the account.
+`schema.sql` creates a function that refuses any address that is not an allowed AKIJ company domain or not on the team list, before Supabase creates the account.
 
 1. **Authentication → Hooks → Add hook → Before User Created**.
 2. Type: **Postgres function**. Schema `public`, function `hook_before_user_created`.
@@ -76,7 +76,7 @@ You need a Google account that will own the sign-in setup. A company Google Work
    - **Developer contact email:** your email
 
    Leave the logo empty. A logo makes Google ask for a review that takes days, and sign-in works without one.
-3. **Audience:** if this Google Cloud project belongs to the `akijresource.com` Google Workspace (you created it signed in with your company account), choose **Internal**. Google then shows the sign-in only to company accounts, and no publishing or Google review is needed. Otherwise choose **External** and press **Publish app** → **Confirm**; the app still turns away every non-company account. While an External app says "Testing", only test users you list can sign in.
+3. **Audience:** if this Google Cloud project belongs to the `akijresource.com` Google Workspace (you created it signed in with your company account), choose **Internal**. Google then shows the sign-in only to accounts in that Workspace, and no publishing or Google review is needed. Sister-company addresses (`@akijcement.com` and others) work with Internal only if they are in the same Google Workspace; if they are a separate Workspace, choose **External** instead. Otherwise choose **External** and press **Publish app** → **Confirm**; the app still turns away every non-company account. While an External app says "Testing", only test users you list can sign in.
 4. **Data Access:** keep the defaults (`email`, `profile`, `openid`). These basic permissions need no Google review, so the app is usable as soon as it is published.
 5. **Clients → Create client** (older consoles: *Credentials → Create credentials → OAuth client ID*):
    - Type: **Web application**.
@@ -139,7 +139,7 @@ Before inviting everyone, ask IT for SMTP details (Microsoft 365, or a service s
    - Changes save straight away and take effect the next time that person opens the app.
 3. New joiners: use **+ Person**.
 4. Tell people how to sign in:
-   - **Google:** press *Continue with Google* and pick their `@akijresource.com` account (not a personal Gmail).
+   - **Google:** press *Continue with Google* and pick their AKIJ company account (not a personal Gmail).
    - **Password:** press *First time? Create your password*, confirm from the email, then sign in.
    - **Forgot it?** Press *Forgot password?*, open the email on the same device, and set a new one.
 
