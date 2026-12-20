@@ -2,7 +2,15 @@
 
 Sign-in is **built but switched off**. Until the steps below are done, the app works exactly as before, and each person's data stays in their own browser.
 
-It takes about 30 minutes. Steps 1–6 are done once, by the System Admin (Md. Abir Ul Islam).
+People can sign in three ways, all with the same rights:
+
+- **Continue with Google**, using their Gmail.
+- **Email and password**: work email or Gmail. The first time, they choose **First time? Create your password**.
+- **A one-time code by email**, as a backup.
+
+Each person can have two addresses on file, a work email and a Gmail, and can sign in with either one.
+
+It takes about 45 minutes. Steps 1–9 are done once, by the System Admin (Md. Abir Ul Islam).
 
 ---
 
@@ -33,7 +41,35 @@ Open **Authentication → URL Configuration**:
 - **Site URL:** `https://arl-marketing-management-system.vercel.app`
 - **Redirect URLs:** add `https://arl-marketing-management-system.vercel.app/**` and, for testing on your PC, `http://localhost:8765/**`
 
-## 4. Put the 6-digit code in the sign-in email
+## 4. Passwords: keep "Confirm email" on
+
+Open **Authentication → Sign In / Providers → Email** and check:
+
+- **Enable Email provider**: on.
+- **Confirm email**: **on**. This matters: it proves a person owns the address before they can set a password for it. If it were off, anyone could create a password for a colleague's email.
+- **Minimum password length**: 8.
+
+Under **Authentication → Emails**, the *Confirm signup* and *Reset password* emails work as they are. You can reword them if you like.
+
+## 5. Switch on "Continue with Google"
+
+You need a Google account that will own the sign-in setup. A company Google Workspace account is best, if you have one.
+
+1. Go to <https://console.cloud.google.com>. Create a project named `AKIJ MMS`.
+2. **APIs & Services → OAuth consent screen**:
+   - User type: **External**.
+   - App name: *AKIJ Marketing Management System*. Add a support email.
+   - Scopes: the defaults (email, profile, openid) are enough.
+   - **Publish the app** ("In production"), otherwise only listed test users can sign in.
+3. **APIs & Services → Credentials → Create credentials → OAuth client ID**:
+   - Type: **Web application**.
+   - **Authorized JavaScript origins:** `https://arl-marketing-management-system.vercel.app`
+   - **Authorized redirect URIs:** the callback address shown in Supabase under **Authentication → Sign In / Providers → Google**. It looks like `https://YOUR-PROJECT.supabase.co/auth/v1/callback`.
+4. Copy the **Client ID** and **Client secret** into Supabase under **Authentication → Sign In / Providers → Google**, switch it **on**, and save.
+
+The app already shows the Google button (`google: true` in `MMS_CLOUD_CONFIG`). Until step 5 is done, pressing it says "This sign-in option is not switched on yet". To hide the button instead, set `google: false`.
+
+## 6. Put the 6-digit code in the sign-in email
 
 Company mail filters (for example Microsoft Defender) often "click" links to scan them, and that can use up a one-time sign-in link before the person opens it. The app therefore also accepts the 6-digit code from the same email.
 
@@ -46,13 +82,13 @@ Open **Authentication → Emails → Magic Link** and replace the message body w
 <p>If you did not ask for this, ignore this email.</p>
 ```
 
-## 5. Send emails through the company mail server (before rollout)
+## 7. Send emails through the company mail server (before rollout)
 
-Supabase's built-in email sends only a few messages an hour. That is enough to test, but not for 59 people.
+Supabase's built-in email sends only a few messages an hour. That is enough to test, but not for 59 people. Confirmation, password-reset and code emails all count towards that limit.
 
 Before inviting everyone, ask IT for SMTP details (Microsoft 365, or a service such as SendGrid). Enter them under **Project Settings → Authentication → SMTP Settings**.
 
-## 6. Connect the app
+## 8. Connect the app
 
 1. Open **Project Settings → API**. Copy:
    - the **Project URL**,
@@ -65,6 +101,7 @@ Before inviting everyone, ask IT for SMTP details (Microsoft 365, or a service s
    const MMS_CLOUD_CONFIG = {
      url: 'https://YOUR-PROJECT.supabase.co',
      anonKey: 'eyJ...',
+     google: true,
      microsoft: false
    };
    ```
@@ -72,18 +109,24 @@ Before inviting everyone, ask IT for SMTP details (Microsoft 365, or a service s
    The anon key is meant to be public. The database's access rules are what protect the data.
 3. Copy `v2.0/index.html` to the root `index.html`, commit, and push. Vercel deploys within a minute or two, and the live site then opens on the sign-in screen.
 
-## 7. First sign-in and adding people
+## 9. First sign-in and adding people
 
-1. On the live site, sign in with `abirul.islam@akijresource.com`. Open the link in the email, or type the 6-digit code.
+1. On the live site, choose **First time? Create your password** and use `abirul.islam@akijresource.com`. Open the confirmation email, then sign in. You can also use **Email me a one-time code instead**.
 2. Go to **System → Users & Roles**:
-   - Type each person's **sign-in email**. Use the *No email yet* filter to find the gaps.
+   - Type each person's **work email**, and their **Gmail** if they want to use it. Use the *No email yet* filter to find the gaps.
+   - An address can belong to only one person, and someone's work email and Gmail must be different.
    - Set **Function Leads** (role: Function Lead) for each function.
    - Set the CBDO and other heads to **Leadership (view)**.
    - Changes save straight away and take effect the next time that person opens the app.
 3. New joiners: use **+ Person**.
-4. Everyone can now sign in. Anyone whose email is not on the list is told to ask the System Admin.
+4. Tell people how to sign in:
+   - **Google:** press *Continue with Google* and pick the Gmail you gave the admin.
+   - **Password:** press *First time? Create your password*, confirm from the email, then sign in.
+   - **Forgot it?** Press *Forgot password?*, open the email on the same device, and set a new one.
 
-## 8. Moving each person's existing data
+   Anyone whose address is not on the list sees "Not registered yet — ask the System Admin" and sees no data.
+
+## 10. Moving each person's existing data
 
 Calendars saved in a browser before sign-in are **not** uploaded automatically. Each person can upload their own:
 
@@ -119,5 +162,6 @@ Blank out `url` and `anonKey` in `MMS_CLOUD_CONFIG` and push. The app goes back 
 ## Known limits (phase 1)
 
 - When two people change **the same register** at the same moment, the second person sees the other's version and is asked to redo their change. Nothing is overwritten silently.
+- Passwords are stored by Supabase, never in the app or this database's tables. Each person can reset their own password, but the admin cannot see it.
 - The sign-in page can tell a visitor whether an email is registered. This allows a clear "ask the admin" message, but it also lets someone test whether an address is on the list.
 - Microsoft (Azure AD) sign-in is built in, but needs IT to register the app in Azure first. Then turn it on in **Authentication → Providers → Azure** and set `microsoft: true`.

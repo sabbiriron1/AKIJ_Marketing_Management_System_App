@@ -1335,6 +1335,14 @@ html, body { overscroll-behavior-y: contain; }
     .auth-or::before, .auth-or::after { content: ''; flex: 1; height: 1px; background: var(--border, #e5e7eb); }
     .auth-msg { font-size: 13px; padding: 9px 11px; border-radius: 9px; background: var(--surface-2, #f1f5f9); }
     .auth-msg.danger { background: color-mix(in srgb, #dc2626 10%, transparent); color: #b91c1c; }
+    .auth-social { gap: 10px; background: var(--surface); border: 1px solid var(--border-strong, #cbd5e1); color: var(--text); font-weight: 600; }
+    .auth-social:hover { background: var(--surface-2); }
+    .auth-pw { position: relative; }
+    .auth-pw input { padding-right: 62px; }
+    .auth-eye { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); border: 0; background: none; color: var(--primary); font: inherit; font-size: 12.5px; cursor: pointer; padding: 6px 8px; }
+    .auth-hint { color: var(--text-3); font-size: 12px; margin-top: -4px; }
+    .auth-links { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .link-btn.auth-small { font-size: 12.5px; color: var(--text-3); justify-self: center; }
     .link-btn { background: none; border: 0; padding: 0; color: var(--primary, #2563eb); cursor: pointer; font: inherit; font-size: 13px; justify-self: start; }
     .cloud-user { display: flex; align-items: center; gap: 8px; padding-left: 4px; }
     .cloud-user[hidden] { display: none; }
@@ -11203,6 +11211,7 @@ function handleChange(el) {
   const change = el.dataset.change;
   const id = el.dataset.id;
   if (change === 'user-email') { cloudUpdateUser(id, { email: el.value.trim().toLowerCase() || null }); return; }
+  if (change === 'user-alt-email') { cloudUpdateUser(id, { alt_email: el.value.trim().toLowerCase() || null }); return; }
   if (change === 'user-fn') { cloudUpdateUser(id, { function_key: el.value }); return; }
   if (change === 'user-role') { cloudUpdateUser(id, { role: el.value }); return; }
   if (change === 'user-active') { cloudUpdateUser(id, { active: el.checked }); return; }
@@ -25145,6 +25154,7 @@ function selectProfile(name) {
 const MMS_CLOUD_CONFIG = {
   url: '',          /* e.g. https://abcdefgh.supabase.co  (Supabase → Project Settings → API) */
   anonKey: '',      /* the "anon public" key — safe to publish; never put the service_role key here */
+  google: true,     /* "Continue with Google" — needs Google switched on in Supabase → Authentication → Providers */
   microsoft: false  /* true once Microsoft (Azure) sign-in is enabled in Supabase → Authentication → Providers */
 };
 const CLOUD_UI_KEY = 'akij_mms_cloud_ui';
@@ -25236,11 +25246,22 @@ function loadSupabaseLib() {
 }
 
 /* ---- sign-in screen ---- */
+const GOOGLE_ICON = '<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
+const MS_ICON = '<svg width="16" height="16" viewBox="0 0 21 21" aria-hidden="true"><path fill="#f25022" d="M1 1h9v9H1z"/><path fill="#7fba00" d="M11 1h9v9h-9z"/><path fill="#00a4ef" d="M1 11h9v9H1z"/><path fill="#ffb900" d="M11 11h9v9h-9z"/></svg>';
+const PW_MIN = 8;
+
 function authGate(mode, msg) {
   let gate = $('#authGate');
   if (!gate) { gate = document.createElement('div'); gate.id = 'authGate'; document.body.appendChild(gate); }
   document.body.classList.add('auth-locked');
+  cloud.gateMode = mode;
   const brand = `<div class="auth-brand"><div class="auth-logo">A</div><div><strong>AKIJ Resource</strong><span>Marketing Management System</span></div></div>`;
+  const msgBox = `<div class="auth-msg" id="authMsg" ${msg ? '' : 'hidden'}>${esc(msg || '')}</div>`;
+  const emailField = (id, label) => `<label for="${id}">${label || 'Email'}</label>
+        <input id="${id}" type="email" autocomplete="email" placeholder="name@akijresource.com or Gmail" value="${esc(cloud.lastEmail || '')}" required>`;
+  const pwField = (id, label, auto, hint) => `<label for="${id}">${label}</label>
+        <div class="auth-pw"><input id="${id}" type="password" autocomplete="${auto}" minlength="${auto === 'current-password' ? 1 : PW_MIN}" required>
+        <button type="button" class="auth-eye" data-auth="toggle-pw" data-for="${id}" aria-label="Show password">Show</button></div>${hint ? `<small class="auth-hint">${hint}</small>` : ''}`;
   let body = '';
   if (mode === 'loading') {
     body = `<p class="auth-sub">${esc(msg || 'Connecting…')}</p>`;
@@ -25248,8 +25269,50 @@ function authGate(mode, msg) {
     body = `<div class="auth-msg danger">${esc(msg)}</div><button type="button" class="btn primary auth-wide" data-auth="retry">Try again</button>`;
   } else if (mode === 'unregistered') {
     body = `<h2>Not registered yet</h2>
-      <p class="auth-sub">You are signed in as <strong>${esc(msg)}</strong>, but this email isn't linked to a marketing employee. Ask the System Admin to add it in Users &amp; Roles.</p>
+      <p class="auth-sub">You are signed in as <strong>${esc(msg)}</strong>, but this address isn't on the marketing team list. Ask the System Admin to add it (work email or Gmail) in Users &amp; Roles.</p>
       <button type="button" class="btn auth-wide" data-auth="signout">Sign out</button>`;
+  } else if (mode === 'signup') {
+    body = `<h2>Create your password</h2>
+      <p class="auth-sub">First time here? Use the work email or Gmail the System Admin registered for you.</p>
+      <form id="authSignup" class="auth-form" novalidate>
+        ${emailField('authEmail')}
+        ${pwField('authPw', 'New password', 'new-password', 'At least ' + PW_MIN + ' characters.')}
+        ${pwField('authPw2', 'Repeat password', 'new-password')}
+        <button type="submit" class="btn primary auth-wide">Create account</button>
+      </form>
+      <button type="button" class="link-btn" data-auth="to-signin">I already have a password — sign in</button>
+      ${msgBox}`;
+  } else if (mode === 'forgot') {
+    body = `<h2>Reset your password</h2>
+      <p class="auth-sub">We'll email you a link to set a new password.</p>
+      <form id="authForgot" class="auth-form" novalidate>
+        ${emailField('authEmail')}
+        <button type="submit" class="btn primary auth-wide">Send reset link</button>
+      </form>
+      <button type="button" class="link-btn" data-auth="to-signin">Back to sign in</button>
+      ${msgBox}`;
+  } else if (mode === 'newpass') {
+    body = `<h2>Set a new password</h2>
+      <p class="auth-sub">${msg ? 'For <strong>' + esc(msg) + '</strong>.' : ''} Choose a password you don't use elsewhere.</p>
+      <form id="authNewPw" class="auth-form" novalidate>
+        ${pwField('authPw', 'New password', 'new-password', 'At least ' + PW_MIN + ' characters.')}
+        ${pwField('authPw2', 'Repeat password', 'new-password')}
+        <button type="submit" class="btn primary auth-wide">Save password and continue</button>
+      </form>
+      <div class="auth-msg" id="authMsg" hidden></div>`;
+  } else if (mode === 'checkmail') {
+    body = `<h2>Check your email</h2>
+      <p class="auth-sub">${msg}</p>
+      <button type="button" class="link-btn" data-auth="to-signin">Back to sign in</button>`;
+  } else if (mode === 'code') {
+    body = `<h2>Sign in with a code</h2>
+      <p class="auth-sub">No password needed: we'll email you a sign-in link and a 6-digit code.</p>
+      <form id="authForm" class="auth-form" novalidate>
+        ${emailField('authEmail')}
+        <button type="submit" class="btn primary auth-wide">Email me a code</button>
+      </form>
+      <button type="button" class="link-btn" data-auth="to-signin">Back to sign in with password</button>
+      ${msgBox}`;
   } else if (mode === 'sent') {
     body = `<h2>Check your email</h2>
       <p class="auth-sub">We sent a sign-in link to <strong>${esc(msg)}</strong>. Open it on this device, or type the 6-digit code from the email:</p>
@@ -25257,24 +25320,29 @@ function authGate(mode, msg) {
         <input id="authCode" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="6-digit code" aria-label="Sign-in code">
         <button type="submit" class="btn primary auth-wide">Sign in with code</button>
       </form>
-      <button type="button" class="link-btn" data-auth="back">Use a different email</button>
+      <button type="button" class="link-btn" data-auth="to-code">Use a different email</button>
       <div class="auth-msg" id="authMsg" hidden></div>`;
   } else {
+    const social = (MMS_CLOUD_CONFIG.google ? `<button type="button" class="btn auth-wide auth-social" data-auth="google">${GOOGLE_ICON}<span>Continue with Google</span></button>` : '') +
+      (MMS_CLOUD_CONFIG.microsoft ? `<button type="button" class="btn auth-wide auth-social" data-auth="microsoft">${MS_ICON}<span>Continue with Microsoft</span></button>` : '');
     body = `<h2>Sign in</h2>
-      <p class="auth-sub">Use your company email. We'll email you a sign-in link — no password needed.</p>
-      <form id="authForm" class="auth-form">
-        <label for="authEmail">Work email</label>
-        <input id="authEmail" type="email" autocomplete="email" placeholder="name@akijresource.com" required>
-        <button type="submit" class="btn primary auth-wide">Send sign-in link</button>
+      ${social ? social + `<div class="auth-or"><span>or use email and password</span></div>` : ''}
+      <form id="authPwForm" class="auth-form" novalidate>
+        ${emailField('authEmail')}
+        ${pwField('authPw', 'Password', 'current-password')}
+        <button type="submit" class="btn primary auth-wide">Sign in</button>
       </form>
-      ${MMS_CLOUD_CONFIG.microsoft ? `<div class="auth-or"><span>or</span></div><button type="button" class="btn auth-wide" data-auth="microsoft">Sign in with Microsoft</button>` : ''}
-      <div class="auth-msg" id="authMsg" ${msg ? '' : 'hidden'}>${esc(msg || '')}</div>`;
+      <div class="auth-links">
+        <button type="button" class="link-btn" data-auth="to-forgot">Forgot password?</button>
+        <button type="button" class="link-btn" data-auth="to-signup">First time? Create your password</button>
+      </div>
+      <button type="button" class="link-btn auth-small" data-auth="to-code">Email me a one-time code instead</button>
+      ${msgBox}`;
   }
   gate.innerHTML = `<div class="auth-card" role="dialog" aria-modal="true" aria-label="Sign in">${brand}${body}</div>`;
-  const email = $('#authEmail');
-  if (email) setTimeout(() => email.focus(), 30);
-  const code = $('#authCode');
-  if (code) setTimeout(() => code.focus(), 30);
+  const pw = gate.querySelector('#authPw'), em = gate.querySelector('#authEmail');
+  const first = (em && em.value && pw) ? pw : (em || pw || gate.querySelector('#authCode'));
+  if (first) first.focus();
 }
 function authMsg(text, tone) {
   const m = $('#authMsg');
@@ -25288,51 +25356,120 @@ function closeAuthGate() {
   if (gate) gate.remove();
   document.body.classList.remove('auth-locked');
 }
+function authBusy(form, on) { const b = form && form.querySelector('button[type="submit"]'); if (b) b.disabled = !!on; }
+/* Plain-language versions of the sign-in service's messages. */
+function authErr(err) {
+  const m = String((err && err.message) || err || '');
+  if (/invalid login credentials/i.test(m)) return 'Email or password is wrong. First time here? Use "Create your password". Forgot it? Use "Forgot password?".';
+  if (/email not confirmed/i.test(m)) return 'Please confirm your email first — open the link we sent you, then sign in.';
+  if (/already registered|already been registered/i.test(m)) return 'This email already has a password. Sign in, or use "Forgot password?".';
+  if (/rate limit|too many/i.test(m)) return 'Too many attempts. Please wait a few minutes and try again.';
+  if (/password.*(short|least|weak)/i.test(m)) return 'That password is too weak. Use at least ' + PW_MIN + ' characters.';
+  if (/provider is not enabled|unsupported provider/i.test(m)) return 'This sign-in option is not switched on yet. Ask the System Admin, or use email and password.';
+  return m || 'Something went wrong. Please try again.';
+}
+async function authRegistered(email) {
+  const reg = await cloud.sb.rpc('is_registered_email', { p_email: email });
+  if (reg.error) throw reg.error;
+  return !!reg.data;
+}
+const authHome = () => location.origin + location.pathname;
 function bindAuthGate() {
   if (bindAuthGate.done) return;
   bindAuthGate.done = true;
   document.addEventListener('submit', async e => {
-    if (e.target.id === 'authForm') {
-      e.preventDefault();
-      const email = ($('#authEmail').value || '').trim().toLowerCase();
-      if (!email) return;
-      const btn = e.target.querySelector('button');
-      btn.disabled = true;
-      authMsg('Checking…');
-      try {
-        const reg = await cloud.sb.rpc('is_registered_email', { p_email: email });
-        if (reg.error) throw reg.error;
-        if (!reg.data) { authMsg('This email is not registered. Ask the System Admin to add it in Users & Roles.', 'danger'); btn.disabled = false; return; }
-        const r = await cloud.sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } });
+    const form = e.target;
+    if (!form.closest || !form.closest('#authGate')) return;
+    e.preventDefault();
+    const val = id => ((form.querySelector('#' + id) || {}).value || '');
+    const email = val('authEmail').trim().toLowerCase();
+    if (email) cloud.lastEmail = email;
+    if (form.querySelector('#authEmail') && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { authMsg('Enter a valid email address.', 'danger'); return; }
+    authBusy(form, true);
+    try {
+      if (form.id === 'authPwForm') {
+        if (!val('authPw')) { authMsg('Enter your password.', 'danger'); return; }
+        authMsg('Signing in…');
+        const r = await cloud.sb.auth.signInWithPassword({ email, password: val('authPw') });
+        if (r.error) throw r.error;
+      } else if (form.id === 'authSignup') {
+        const pw = val('authPw');
+        if (pw.length < PW_MIN) { authMsg('Use at least ' + PW_MIN + ' characters.', 'danger'); return; }
+        if (pw !== val('authPw2')) { authMsg('The two passwords do not match.', 'danger'); return; }
+        authMsg('Checking…');
+        if (!await authRegistered(email)) { authMsg('This email is not on the marketing team list. Ask the System Admin to add it in Users & Roles.', 'danger'); return; }
+        const r = await cloud.sb.auth.signUp({ email, password: pw, options: { emailRedirectTo: authHome() } });
+        if (r.error) throw r.error;
+        if (r.data && r.data.user && Array.isArray(r.data.user.identities) && !r.data.user.identities.length) {
+          authMsg('This email already has an account. Sign in, or use "Forgot password?".', 'danger'); return;
+        }
+        if (!r.data || !r.data.session) authGate('checkmail', 'We sent a confirmation link to <strong>' + esc(email) + '</strong>. Open it to finish creating your account, then sign in with your new password.');
+      } else if (form.id === 'authForgot') {
+        authMsg('Sending…');
+        const r = await cloud.sb.auth.resetPasswordForEmail(email, { redirectTo: authHome() + '?reset=1' });
+        if (r.error) throw r.error;
+        authGate('checkmail', 'If <strong>' + esc(email) + '</strong> has an account, a link to set a new password is on its way. Open it on this device.');
+      } else if (form.id === 'authNewPw') {
+        const pw = val('authPw');
+        if (pw.length < PW_MIN) { authMsg('Use at least ' + PW_MIN + ' characters.', 'danger'); return; }
+        if (pw !== val('authPw2')) { authMsg('The two passwords do not match.', 'danger'); return; }
+        authMsg('Saving…');
+        const r = await cloud.sb.auth.updateUser({ password: pw });
+        if (r.error) throw r.error;
+        cloud.recovery = false;
+        history.replaceState(null, '', authHome() + location.hash);
+        toast('Password saved.');
+        const s = await cloud.sb.auth.getSession();
+        if (cloud.startSession) cloud.startSession(s.data && s.data.session);
+      } else if (form.id === 'authForm') {
+        authMsg('Checking…');
+        if (!await authRegistered(email)) { authMsg('This email is not on the marketing team list. Ask the System Admin to add it in Users & Roles.', 'danger'); return; }
+        const r = await cloud.sb.auth.signInWithOtp({ email, options: { emailRedirectTo: authHome() } });
         if (r.error) throw r.error;
         cloud.pendingEmail = email;
         authGate('sent', email);
-      } catch (err) {
-        authMsg('Could not send the link: ' + (err.message || err), 'danger');
-        btn.disabled = false;
+      } else if (form.id === 'authCodeForm') {
+        const token = val('authCode').trim();
+        if (!token) return;
+        authMsg('Signing in…');
+        const r = await cloud.sb.auth.verifyOtp({ email: cloud.pendingEmail, token, type: 'email' });
+        if (r.error) throw r.error;
       }
-    } else if (e.target.id === 'authCodeForm') {
-      e.preventDefault();
-      const token = ($('#authCode').value || '').trim();
-      if (!token) return;
-      authMsg('Signing in…');
-      const r = await cloud.sb.auth.verifyOtp({ email: cloud.pendingEmail, token, type: 'email' });
-      if (r.error) authMsg('That code did not work: ' + r.error.message, 'danger');
+    } catch (err) {
+      authMsg(authErr(err), 'danger');
+    } finally {
+      authBusy(form, false);
     }
   });
   document.addEventListener('click', async e => {
     const b = e.target.closest && e.target.closest('[data-auth]');
     if (!b) return;
     const a = b.dataset.auth;
-    if (a === 'back') authGate('form');
+    const typed = $('#authEmail');
+    if (typed && typed.value.trim()) cloud.lastEmail = typed.value.trim().toLowerCase();
+    if (a === 'to-signin') authGate('form');
+    else if (a === 'to-signup') authGate('signup');
+    else if (a === 'to-forgot') authGate('forgot');
+    else if (a === 'to-code') authGate('code');
     else if (a === 'retry') location.reload();
     else if (a === 'signout') cloudSignOut();
-    else if (a === 'microsoft') {
-      const r = await cloud.sb.auth.signInWithOAuth({ provider: 'azure', options: { scopes: 'email', redirectTo: location.origin + location.pathname } });
-      if (r.error) authMsg(r.error.message, 'danger');
+    else if (a === 'toggle-pw') {
+      const inp = document.getElementById(b.dataset.for);
+      if (!inp) return;
+      const show = inp.type === 'password';
+      inp.type = show ? 'text' : 'password';
+      b.textContent = show ? 'Hide' : 'Show';
+      b.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+    } else if (a === 'google' || a === 'microsoft') {
+      const opts = { redirectTo: authHome() };
+      if (a === 'microsoft') opts.scopes = 'email';
+      if (a === 'google') opts.queryParams = { prompt: 'select_account' };
+      const r = await cloud.sb.auth.signInWithOAuth({ provider: a === 'google' ? 'google' : 'azure', options: opts });
+      if (r.error) authMsg(authErr(r.error), 'danger');
     }
   });
 }
+
 async function cloudSignOut() {
   if (cloud.timer) { clearTimeout(cloud.timer); await cloudPush(); }
   try { await cloud.sb.auth.signOut(); } catch (e) { /* ignore */ }
@@ -25351,8 +25488,11 @@ async function cloudBoot() {
     return;
   }
   let started = false;
+  cloud.recovery = new URLSearchParams(location.search).has('reset');
   const start = async session => {
-    if (started || !session) return;
+    if (!session) return;
+    if (cloud.recovery) { authGate('newpass', (session.user && session.user.email) || ''); return; }
+    if (started) return;
     started = true;
     cloud.session = session;
     try {
@@ -25368,8 +25508,10 @@ async function cloudBoot() {
     init();
     document.addEventListener('visibilitychange', () => { if (!document.hidden) cloudRefresh(); });
   };
+  cloud.startSession = start;
   cloud.sb.auth.onAuthStateChange((event, session) => {
     if (event === 'SIGNED_OUT') { if (cloud.ready) location.reload(); return; }
+    if (event === 'PASSWORD_RECOVERY') cloud.recovery = true;
     if (session) start(session);
   });
   const { data } = await cloud.sb.auth.getSession();
@@ -25598,7 +25740,7 @@ function renderCloudUser() {
   if (!box) return;
   if (!cloudSignedIn()) { box.innerHTML = ''; box.hidden = true; return; }
   box.hidden = false;
-  box.innerHTML = `<span class="cu-name" title="${esc(cloud.me.email || '')}">${esc(cloud.me.name)}</span><span class="cu-role">${esc(ROLE_LABELS[myRole()] || myRole())}</span>
+  box.innerHTML = `<span class="cu-name" title="${esc((cloud.session && cloud.session.user && cloud.session.user.email) || cloud.me.email || '')}">${esc(cloud.me.name)}</span><span class="cu-role">${esc(ROLE_LABELS[myRole()] || myRole())}</span>
     <button type="button" class="icon-btn" data-action="cloud-signout" title="Sign out" aria-label="Sign out"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></button>`;
 }
 
@@ -25636,29 +25778,30 @@ function renderUsers() {
       <div class="table-wrap"><table class="data-table"><thead><tr><th>When</th><th>Who</th><th>Action</th><th>Table</th><th>Record</th></tr></thead><tbody>${rows || `<tr><td colspan="5">${emptyState('file', 'No changes yet', '')}</td></tr>`}</tbody></table></div>`;
   }
   const q = String(F('u_q') || '').toLowerCase(), fq = F('u_fn'), rq = F('u_role');
-  const list = cloud.roster.filter(e => (!fq || e.function_key === fq) && (!rq || (rq === 'noemail' ? !e.email : e.role === rq)) &&
-    (!q || [e.name, e.email, e.enroll, e.designation].join(' ').toLowerCase().includes(q)));
-  const withEmail = cloud.roster.filter(e => e.email && e.active).length;
+  const list = cloud.roster.filter(e => (!fq || e.function_key === fq) && (!rq || (rq === 'noemail' ? !e.email && !e.alt_email : e.role === rq)) &&
+    (!q || [e.name, e.email, e.alt_email, e.enroll, e.designation].join(' ').toLowerCase().includes(q)));
+  const withEmail = cloud.roster.filter(e => (e.email || e.alt_email) && e.active).length;
   const roleOpts = Object.keys(ROLE_LABELS).map(k => ({ value: k, label: ROLE_LABELS[k] }));
   const fnOpts = Object.keys(FN_KEYS).map(k => ({ value: k, label: FN_KEYS[k] }));
   const rows = list.map(e => `<tr${e.active ? '' : ' class="muted"'}>
       <td><div class="cell-title">${esc(e.name)}${e.enroll === cloud.me.enroll ? ' ' + badge('You', 'info') : ''}</div><div class="cell-sub">${esc(e.enroll)} · ${esc(e.designation || '')}</div></td>
-      <td><input class="input user-email" type="email" value="${esc(e.email || '')}" placeholder="add sign-in email" data-change="user-email" data-id="${esc(e.enroll)}" aria-label="Email for ${esc(e.name)}"></td>
+      <td><input class="input user-email" type="email" value="${esc(e.email || '')}" placeholder="name@akijresource.com" data-change="user-email" data-id="${esc(e.enroll)}" aria-label="Work email for ${esc(e.name)}"></td>
+      <td><input class="input user-email" type="email" value="${esc(e.alt_email || '')}" placeholder="optional, e.g. Gmail" data-change="user-alt-email" data-id="${esc(e.enroll)}" aria-label="Gmail or other email for ${esc(e.name)}"></td>
       <td>${inlineSelect('user-fn', e.enroll, fnOpts, e.function_key)}</td>
       <td>${inlineSelect('user-role', e.enroll, roleOpts, e.role)}</td>
       <td class="nowrap"><label class="check-field"><input type="checkbox" data-change="user-active" data-id="${esc(e.enroll)}" ${e.active ? 'checked' : ''}${e.enroll === cloud.me.enroll ? ' disabled' : ''}><span>Active</span></label></td>
     </tr>`).join('');
-  return `${pageHead('System', 'Users & Roles', 'Add each person\'s sign-in email and set their role. Changes save immediately and take effect at their next page load.', `<button type="button" class="btn primary" data-action="cloud-add-user">${icon('plus', 15)}<span>Person</span></button>`)}
+  return `${pageHead('System', 'Users & Roles', 'Add each person\'s work email and, if they want, a Gmail — they can sign in with either (Google button or password). Changes save immediately and take effect at their next page load.', `<button type="button" class="btn primary" data-action="cloud-add-user">${icon('plus', 15)}<span>Person</span></button>`)}
     ${tabs}
     <div class="kpi-grid">
       ${kpiCard('users', 'blue', 'People', cloud.roster.length, 'in the roster')}
-      ${kpiCard('check', withEmail === cloud.roster.length ? 'green' : 'amber', 'Can sign in', withEmail, 'have an email and are active')}
+      ${kpiCard('check', withEmail === cloud.roster.length ? 'green' : 'amber', 'Can sign in', withEmail, 'have an address and are active')}
       ${kpiCard('target', 'purple', 'Function Leads', cloud.roster.filter(e => e.role === 'lead').length, 'assigned')}
       ${kpiCard('shield', 'green', 'Oversight & admin', cloud.roster.filter(e => e.role === 'oversight' || e.role === 'admin').length, 'Strategic Planning')}
     </div>
     <div class="card mt-16">
       <div class="toolbar">${searchInput('u_q', 'Search name, email, ID…')}${filterSelect('u_fn', fnOpts, 'All functions')}${filterSelect('u_role', roleOpts.concat([{ value: 'noemail', label: 'No email yet' }]), 'All roles')}</div>
-      <div class="table-wrap flat"><table class="data-table"><thead><tr><th>Person</th><th>Sign-in email</th><th>Function</th><th>Role</th><th>Status</th></tr></thead><tbody>${rows || `<tr><td colspan="5">${emptyState('users', 'No one matches', '')}</td></tr>`}</tbody></table></div>
+      <div class="table-wrap flat"><table class="data-table"><thead><tr><th>Person</th><th>Work email</th><th>Gmail / other</th><th>Function</th><th>Role</th><th>Status</th></tr></thead><tbody>${rows || `<tr><td colspan="6">${emptyState('users', 'No one matches', '')}</td></tr>`}</tbody></table></div>
     </div>`;
 }
 async function cloudLoadAudit() {
@@ -25670,9 +25813,18 @@ async function cloudUpdateUser(enroll, patch) {
   const e = rosterBy('enroll', enroll);
   if (!e) return;
   if (enroll === cloud.me.enroll && (patch.role && patch.role !== 'admin')) { toast('You cannot remove your own admin role — ask another admin.', 'warning'); renderView(); return; }
+  for (const k of ['email', 'alt_email']) {
+    const v = patch[k];
+    if (v === undefined || v === null) continue;
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) { toast('That does not look like an email address.', 'warning'); renderView(); return; }
+    const other = k === 'email' ? e.alt_email : e.email;
+    if (other && other.toLowerCase() === v) { toast('The work email and the Gmail must be different.', 'warning'); renderView(); return; }
+    const clash = cloud.roster.find(x => x.enroll !== enroll && [x.email, x.alt_email].some(y => y && y.toLowerCase() === v));
+    if (clash) { toast('Not saved: ' + v + ' is already used by ' + clash.name + '.', 'danger'); renderView(); return; }
+  }
   const r = await cloud.sb.from('employees').update(patch).eq('enroll', enroll).select('*');
   if (r.error || !r.data || !r.data.length) {
-    toast('Not saved: ' + (r.error ? (/duplicate|unique/i.test(r.error.message) ? 'that email is already used by someone else.' : r.error.message) : 'no permission.'), 'danger');
+    toast('Not saved: ' + (r.error ? (/duplicate|unique|already used/i.test(r.error.message) ? 'that email is already used by someone else.' : r.error.message) : 'no permission.'), 'danger');
   } else {
     Object.assign(e, r.data[0]);
     toast(e.name + ' updated.');
@@ -25686,15 +25838,17 @@ function cloudAddUserForm() {
     fields: [
       { name: 'name', label: 'Full name', type: 'text', required: true },
       { name: 'enroll', label: 'Employee ID', type: 'text', required: true },
-      { name: 'email', label: 'Sign-in email', type: 'email' },
+      { name: 'email', label: 'Work email', type: 'email' },
+      { name: 'alt_email', label: 'Gmail / other (optional)', type: 'email' },
       { name: 'function_key', label: 'Function', type: 'select', required: true, options: Object.keys(FN_KEYS).map(k => ({ value: k, label: FN_KEYS[k] })) },
       { name: 'role', label: 'Role', type: 'select', required: true, options: Object.keys(ROLE_LABELS).map(k => ({ value: k, label: ROLE_LABELS[k] })) },
       { name: 'designation', label: 'Designation', type: 'text' }
     ],
-    values: { name: '', enroll: '', email: '', function_key: cloud.me.function_key, role: 'employee', designation: '' },
+    values: { name: '', enroll: '', email: '', alt_email: '', function_key: cloud.me.function_key, role: 'employee', designation: '' },
     submitLabel: 'Add person',
     onSubmit(v) {
-      v.email = v.email ? v.email.toLowerCase() : null;
+      v.email = v.email ? v.email.trim().toLowerCase() : null;
+      v.alt_email = v.alt_email ? v.alt_email.trim().toLowerCase() : null;
       cloud.sb.from('employees').insert(v).select('*').then(r => {
         if (r.error) { toast('Not added: ' + r.error.message, 'danger'); return; }
         cloud.roster.push(r.data[0]);
@@ -25758,7 +25912,9 @@ function cloudAccountCard() {
   return `<div class="card mb-16">
     <div class="card-head"><div><h3>Your account</h3><p class="card-sub">Your data is saved to the shared database; what you see and change follows your role.</p></div></div>
     <div class="kv-row"><span>Signed in as</span><b>${esc(cloud.me.name)}</b></div>
-    <div class="kv-row"><span>Email</span><b>${esc(cloud.me.email || '')}</b></div>
+    <div class="kv-row"><span>Work email</span><b>${esc(cloud.me.email || '—')}</b></div>
+    <div class="kv-row"><span>Gmail / other</span><b>${esc(cloud.me.alt_email || '—')}</b></div>
+    <div class="kv-row"><span>Signed in with</span><b>${esc((cloud.session && cloud.session.user && cloud.session.user.email) || '')}</b></div>
     <div class="kv-row"><span>Role</span><b>${esc(ROLE_LABELS[myRole()] || myRole())}</b></div>
     <div class="kv-row"><span>Function</span><b>${esc(FN_KEYS[cloud.me.function_key] || cloud.me.function_key)}</b></div>
     <div class="settings-actions mt-16">

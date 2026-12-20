@@ -23,7 +23,8 @@ create schema if not exists app;
 create table if not exists public.employees (
   enroll        text primary key,                 -- employee ID, e.g. 569816
   name          text not null unique,             -- must match the name in the app roster
-  email         text unique,                      -- sign-in address (lower-case)
+  email         text unique,                      -- work sign-in address (lower-case)
+  alt_email     text,                             -- second sign-in address, e.g. Gmail (lower-case)
   role          text not null default 'employee'
                 check (role in ('employee','lead','oversight','leadership','admin')),
   function_key  text not null
@@ -33,6 +34,10 @@ create table if not exists public.employees (
   active        boolean not null default true,
   updated_at    timestamptz not null default now()
 );
+
+-- Databases created before the second address existed get the column here.
+alter table public.employees add column if not exists alt_email text;
+create unique index if not exists employees_alt_email_key on public.employees (lower(alt_email));
 
 -- One row per employee: their calendar / JD tasks (the app's state.calendar).
 create table if not exists public.employee_state (
@@ -89,7 +94,8 @@ $$;
 create or replace function app.me() returns public.employees
 language sql stable security definer set search_path = public, app as $$
   select e.* from public.employees e
-  where e.active and e.email is not null and lower(e.email) = app.jwt_email()
+  where e.active and app.jwt_email() <> ''
+    and (lower(e.email) = app.jwt_email() or lower(e.alt_email) = app.jwt_email())
   limit 1
 $$;
 
@@ -122,12 +128,32 @@ $$;
 -- Used by the sign-in page to say "this email is not registered" before sending a link.
 create or replace function public.is_registered_email(p_email text) returns boolean
 language sql stable security definer set search_path = public as $$
-  select exists (select 1 from public.employees where active and lower(email) = lower(trim(p_email)))
+  select exists (select 1 from public.employees
+                 where active and lower(trim(p_email)) in (lower(email), lower(alt_email)))
 $$;
 
 -- The signed-in person's own record (role, function) for the app.
 create or replace function public.my_profile() returns public.employees
 language sql stable security definer set search_path = public, app as $$ select app.me() $$;
+
+-- An address may belong to only one person, in either column.
+create or replace function app.check_emails() returns trigger
+language plpgsql security definer set search_path = public, app as $$
+begin
+  new.email := nullif(lower(trim(new.email)), '');
+  new.alt_email := nullif(lower(trim(new.alt_email)), '');
+  if new.email is not null and new.email = new.alt_email then
+    raise exception 'The two sign-in addresses must be different';
+  end if;
+  if exists (select 1 from public.employees x where x.enroll <> new.enroll
+             and (x.email in (new.email, new.alt_email) or x.alt_email in (new.email, new.alt_email))) then
+    raise exception 'That email is already used by someone else';
+  end if;
+  return new;
+end $$;
+drop trigger if exists employees_emails on public.employees;
+create trigger employees_emails before insert or update on public.employees
+  for each row execute function app.check_emails();
 
 -- ---------------------------------------------------------------------
 -- Timestamps and audit
@@ -183,7 +209,7 @@ alter table public.audit_log      enable row level security;
 drop policy if exists employees_read  on public.employees;
 drop policy if exists employees_admin on public.employees;
 create policy employees_read  on public.employees for select to authenticated
-  using (app.me() is not null);
+  using (app.my_enroll() is not null);
 create policy employees_admin on public.employees for all to authenticated
   using (app.my_role() = 'admin') with check (app.my_role() = 'admin');
 
@@ -212,7 +238,7 @@ drop policy if exists docs_insert on public.docs;
 drop policy if exists docs_update on public.docs;
 drop policy if exists docs_delete on public.docs;
 create policy docs_read on public.docs for select to authenticated using (
-  app.me() is not null and (function_key is null or function_key = app.my_fn() or app.sees_all()));
+  app.my_enroll() is not null and (function_key is null or function_key = app.my_fn() or app.sees_all()));
 create policy docs_insert on public.docs for insert to authenticated with check (
   (function_key is null and (app.is_steward() or (key = 'martech' and app.my_role() = 'lead')))
   or (function_key is not null and function_key = app.my_fn() and app.my_role() <> 'leadership'));
@@ -234,7 +260,7 @@ drop policy if exists ops_insert on public.fn_ops;
 drop policy if exists ops_update on public.fn_ops;
 drop policy if exists ops_delete on public.fn_ops;
 create policy ops_read on public.fn_ops for select to authenticated using (
-  app.me() is not null and (fn = app.my_fn() or app.sees_all()));
+  app.my_enroll() is not null and (fn = app.my_fn() or app.sees_all()));
 create policy ops_insert on public.fn_ops for insert to authenticated with check (
   fn = app.my_fn() and created_by = app.my_enroll() and app.my_role() <> 'leadership');
 create policy ops_update on public.fn_ops for update to authenticated
