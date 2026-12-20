@@ -1277,6 +1277,20 @@ button.nav-title:hover { color: #fff; background: rgba(255,255,255,.04); }
 .pager-top.arming { opacity: 1; transform: translate(-50%, 0); }
 @media (min-width: 1025px) { .pager-top { left: calc(50% + 131px); } }
 html, body { overscroll-behavior-y: contain; }
+
+/* ---- v2.3.1: searchable dropdown in forms ---- */
+.combo { position: relative; }
+.combo .combo-input { width: 100%; padding-right: 34px; }
+.combo-toggle { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 7px; background: none; color: var(--text-3); cursor: pointer; }
+.combo-toggle .icon { transform: rotate(90deg); }
+.combo-toggle:hover { background: var(--surface-2); color: var(--text); }
+.combo-list { position: fixed; z-index: 130; overflow-y: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow-lg); padding: 4px; }
+.combo-group { padding: 7px 10px 3px; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--text-3); }
+.combo-opt { padding: 7px 10px; border-radius: 7px; font-size: 13px; color: var(--text); cursor: pointer; }
+.combo-opt.active { background: var(--primary-soft); }
+.combo-opt.selected { font-weight: 700; }
+.combo-opt mark { background: color-mix(in srgb, #facc15 45%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
+.combo-empty { padding: 10px; font-size: 12.5px; color: var(--text-3); }
 /* ---- v2.1: function workspaces ---- */
 .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 @media (max-width: 1024px) { .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -6448,6 +6462,143 @@ function closeModal() {
   modalState = null;
 }
 
+/* ---------------- Searchable dropdown ("combo") for form fields: type to filter, or open the full list ---------------- */
+const comboReg = {};   /* field id -> { opts, required } for the open form */
+function comboLabelFor(opts, val) {
+  const o = opts.find(x => String(x.value) === String(val));
+  return o && o.value !== '' ? o.label : '';
+}
+function comboMatch(opts, query) {
+  const list = opts.filter(o => o.value !== '');
+  const q = normName(query);
+  if (!q) return list;
+  const toks = q.split(' ');
+  return list.map((o, i) => {
+    const n = normName(o.label + ' ' + (o.value !== o.label ? o.value : ''));
+    const words = n.split(' ');
+    let score = 99;
+    if (n.startsWith(q)) score = 0;
+    else if (words.some(w => w.startsWith(q))) score = 1;
+    else if (toks.every(t => words.some(w => w.startsWith(t)))) score = 2;
+    else if (n.includes(q)) score = 3;
+    else if (toks.every(t => n.includes(t))) score = 4;
+    else if (q.length >= 3 && isSubsequence(q.replace(/ /g, ''), n.replace(/ /g, ''))) score = 5;
+    return { o, score, i };
+  }).filter(x => x.score < 99).sort((a, b) => a.score - b.score || a.i - b.i).map(x => x.o);
+}
+function renderComboControl(f, val, id) {
+  const opts = f.options || [];
+  const ph = (opts.find(o => o.value === '') || {}).label || 'Type to search…';
+  comboReg[id] = { opts, required: !!f.required };
+  return `<div class="combo" data-combo="${id}">
+      <input type="text" id="${id}_q" class="combo-input" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="${id}_list"
+        value="${esc(comboLabelFor(opts, val))}" placeholder="${esc(ph)}" autocomplete="off" spellcheck="false">
+      <input type="hidden" id="${id}" name="${esc(f.name)}" value="${esc(val)}">
+      <button type="button" class="combo-toggle" tabindex="-1" aria-label="Show all options">${icon('chevron', 14)}</button>
+    </div>`;
+}
+function initCombos(form) {
+  $$('.combo', form).forEach(box => {
+    const id = box.dataset.combo, reg = comboReg[id];
+    if (!reg) return;
+    const inp = box.querySelector('.combo-input'), hid = box.querySelector('input[type=hidden]'), tog = box.querySelector('.combo-toggle');
+    const list = document.createElement('div');
+    list.className = 'combo-list';
+    list.id = id + '_list';
+    list.setAttribute('role', 'listbox');
+    list.hidden = true;
+    $('#modalRoot').appendChild(list);
+    let items = [], idx = 0;
+    const place = () => {
+      const r = inp.getBoundingClientRect();
+      const below = window.innerHeight - r.bottom - 10, above = r.top - 10;
+      const h = Math.min(300, Math.max(below, above));
+      list.style.left = r.left + 'px';
+      list.style.width = Math.max(r.width, 260) + 'px';
+      list.style.maxHeight = h + 'px';
+      if (below >= Math.min(220, above) || below >= 220) { list.style.top = (r.bottom + 4) + 'px'; list.style.bottom = ''; }
+      else { list.style.top = ''; list.style.bottom = (window.innerHeight - r.top + 4) + 'px'; }
+    };
+    const hl = label => {
+      const q = inp.value.trim();
+      if (!q || inp.dataset.showAll) return esc(label);
+      const i = label.toLowerCase().indexOf(q.toLowerCase());
+      return i < 0 ? esc(label) : esc(label.slice(0, i)) + '<mark>' + esc(label.slice(i, i + q.length)) + '</mark>' + esc(label.slice(i + q.length));
+    };
+    const draw = query => {
+      items = comboMatch(reg.opts, query);
+      const cur = items.findIndex(o => String(o.value) === hid.value);
+      idx = cur >= 0 && !query ? cur : 0;
+      let html = '', group = null;
+      const grouped = !query && items.some(o => o.group);
+      items.forEach((o, i) => {
+        if (grouped && (o.group || '') !== group) { group = o.group || ''; if (group) html += `<div class="combo-group">${esc(group)}</div>`; }
+        html += `<div class="combo-opt${i === idx ? ' active' : ''}${String(o.value) === hid.value ? ' selected' : ''}" role="option" id="${id}_o${i}" data-i="${i}">${hl(o.label)}</div>`;
+      });
+      list.innerHTML = html || `<div class="combo-empty">No match for “${esc(query)}”</div>`;
+      list.hidden = false;
+      inp.setAttribute('aria-expanded', 'true');
+      place();
+      const a = list.querySelector('.combo-opt.active');
+      if (a) a.scrollIntoView({ block: 'nearest' });
+    };
+    const move = d => {
+      if (!items.length) return;
+      idx = (idx + d + items.length) % items.length;
+      $$('.combo-opt', list).forEach(el => el.classList.toggle('active', Number(el.dataset.i) === idx));
+      const a = list.querySelector('.combo-opt.active');
+      if (a) { a.scrollIntoView({ block: 'nearest' }); inp.setAttribute('aria-activedescendant', a.id); }
+    };
+    const close = () => { list.hidden = true; inp.setAttribute('aria-expanded', 'false'); delete inp.dataset.showAll; };
+    const choose = i => {
+      const o = items[i];
+      if (!o) return;
+      inp.value = o.label;
+      inp.classList.remove('invalid');
+      close();
+      if (hid.value !== String(o.value)) { hid.value = o.value; hid.dispatchEvent(new Event('change', { bubbles: true })); }
+    };
+    const settle = () => {
+      /* leaving the box: accept an exact match, otherwise go back to the last valid choice */
+      const t = inp.value.trim().toLowerCase();
+      if (!t) {
+        if (!reg.required && hid.value) { hid.value = ''; hid.dispatchEvent(new Event('change', { bubbles: true })); }
+        else inp.value = comboLabelFor(reg.opts, hid.value);
+      } else {
+        const exact = reg.opts.find(o => o.value !== '' && (o.label.toLowerCase() === t || String(o.value).toLowerCase() === t));
+        if (exact && String(exact.value) !== hid.value) { hid.value = exact.value; hid.dispatchEvent(new Event('change', { bubbles: true })); }
+        inp.value = comboLabelFor(reg.opts, hid.value);
+      }
+      close();
+    };
+    inp.addEventListener('focus', () => { inp.select(); inp.dataset.showAll = '1'; draw(''); });
+    inp.addEventListener('input', () => { delete inp.dataset.showAll; draw(inp.value); });
+    inp.addEventListener('keydown', e => {
+      if (e.key === 'ArrowDown') { e.preventDefault(); if (list.hidden) { inp.dataset.showAll = '1'; draw(''); } else move(1); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); move(-1); }
+      else if (e.key === 'Enter') { if (!list.hidden) { e.preventDefault(); choose(idx); } }
+      else if (e.key === 'Escape') { if (!list.hidden) { e.stopPropagation(); inp.value = comboLabelFor(reg.opts, hid.value); close(); } }
+      else if (e.key === 'Tab') { if (!list.hidden && inp.value.trim() && !inp.dataset.showAll && items.length) choose(idx); }
+    });
+    inp.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== inp) settle(); }, 120));
+    tog.addEventListener('mousedown', e => {
+      e.preventDefault();
+      if (!list.hidden) { close(); return; }
+      inp.focus();
+      inp.dataset.showAll = '1';
+      draw('');
+    });
+    list.addEventListener('mousedown', e => {
+      const opt = e.target.closest('.combo-opt');
+      e.preventDefault();
+      if (opt) choose(Number(opt.dataset.i));
+    });
+    const body = box.closest('.modal-body');
+    if (body) body.addEventListener('scroll', () => { if (!list.hidden) place(); }, { passive: true });
+    window.addEventListener('resize', () => { if (!list.hidden) place(); });
+  });
+}
+
 function renderField(f, allValues) {
   const id = 'f_' + f.name;
   const full = f.full ? ' span-2' : '';
@@ -6465,7 +6616,9 @@ function renderField(f, allValues) {
   }
   const req = f.required ? ' required' : '';
   let control = '';
-  if (f.type === 'textarea') {
+  if (f.type === 'combo') {
+    control = renderComboControl(f, val, id);
+  } else if (f.type === 'textarea') {
     control = `<textarea id="${id}" name="${esc(f.name)}" rows="${f.rows || 3}" placeholder="${esc(f.placeholder || '')}"${req}>${esc(val)}</textarea>`;
   } else if (f.type === 'select') {
     const optHtml = o => `<option value="${esc(o.value)}"${String(o.value) === String(val) ? ' selected' : ''}>${esc(o.label)}</option>`;
@@ -6487,7 +6640,7 @@ function renderField(f, allValues) {
     control = `<input id="${id}" name="${esc(f.name)}" type="${f.type || 'text'}" value="${esc(val)}" placeholder="${esc(f.placeholder || '')}"${req}` +
       (f.min != null ? ` min="${f.min}"` : '') + (f.max != null ? ` max="${f.max}"` : '') + (f.step != null ? ` step="${f.step}"` : '') + `>`;
   }
-  return `<div class="field${full}"><label for="${id}">${esc(f.label)}${f.required ? ' <span class="req">*</span>' : ''}</label>${control}` +
+  return `<div class="field${full}"><label for="${f.type === 'combo' ? id + '_q' : id}">${esc(f.label)}${f.required ? ' <span class="req">*</span>' : ''}</label>${control}` +
     (f.hint ? `<small class="hint">${esc(f.hint)}</small>` : '') + `</div>`;
 }
 
@@ -6519,6 +6672,7 @@ function openFormModal(cfg) {
   document.body.classList.add('modal-open');
   modalState = { fields, onSubmit: cfg.onSubmit };
   const form = $('#modalForm');
+  initCombos(form);
   form.addEventListener('submit', e => {
     e.preventDefault();
     const vals = {};
@@ -6543,8 +6697,9 @@ function openFormModal(cfg) {
     });
     if (firstInvalid) {
       $$('.invalid', form).forEach(x => x.classList.remove('invalid'));
-      firstInvalid.classList.add('invalid');
-      firstInvalid.focus();
+      const shown = firstInvalid.type === 'hidden' ? (firstInvalid.parentNode.querySelector('.combo-input') || firstInvalid) : firstInvalid;
+      shown.classList.add('invalid');
+      shown.focus();
       toast('Please fill the required fields.', 'warning');
       return;
     }
@@ -9037,9 +9192,9 @@ function calendarFields(prefill, mode) {
     { name: 'lastDays', label: 'Last N days (Monthly)', type: 'number', min: 1, max: 31, step: 1, placeholder: '5' },
     mode === 'task'
       ? { name: 'activity', label: 'Task', type: 'textarea', required: true, full: true, rows: 2, hint: 'A new task added here becomes available in the calendar\'s activity list.' }
-      : { name: 'activity', label: 'Task', type: 'select', required: true, full: true, options: taskOptions(prefill && prefill.activity), hint: 'Pick one of your existing tasks. To add a new task, use My Tasks → + Task.' },
-    { name: 'owner', label: 'Owner', type: 'select', options: ownerOptions(prefill && prefill.owner) },
-    { name: 'signoff', label: 'Sign-off', type: 'select', options: signoffOptions(prefill && prefill.signoff) }
+      : { name: 'activity', label: 'Task', type: 'combo', required: true, full: true, options: taskOptions(prefill && prefill.activity), hint: 'Type to search your tasks, or open the list. To add a new task, use My Tasks → + Task.' },
+    { name: 'owner', label: 'Owner', type: 'combo', options: ownerOptions(prefill && prefill.owner) },
+    { name: 'signoff', label: 'Sign-off', type: 'combo', options: signoffOptions(prefill && prefill.signoff) }
   ];
 }
 
@@ -10769,7 +10924,7 @@ function calendarForm(cal, prefill) {
     const mm = form.querySelector('#f_monthlyMode');
     if (mm) mm.addEventListener('change', () => syncCalendarTimelineForm(form));
     syncCalendarTimelineForm(form);
-    const act = form.querySelector('select#f_activity');
+    const act = form.querySelector('input#f_activity');
     if (act && !isEdit) act.addEventListener('change', () => {
       /* carry the picked task's type and hours into the new activity */
       const t = taskLibrary().find(x => x.name === act.value);
