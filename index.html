@@ -1258,6 +1258,21 @@ button.nav-title:hover { color: #fff; background: rgba(255,255,255,.04); }
 @media (max-width: 720px) { .emp-picker { width: 160px; } }
 @media (max-width: 420px) { .emp-picker { width: 128px; } }
 
+
+/* ---- v2.2: section pager (scroll past the end to open the next section) ---- */
+.pager { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 34px; padding-top: 22px; border-top: 1px dashed var(--border); }
+.pager-card { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); text-decoration: none; transition: border-color .14s ease, box-shadow .14s ease; }
+.pager-card:hover { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); text-decoration: none; }
+.pager-card.next { text-align: right; grid-column: 2; }
+.pager-dir { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--primary); }
+.pager-label { font-size: 15px; font-weight: 700; }
+.pager-group { font-size: 12px; color: var(--text-3); }
+.pager-hint { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; margin-top: 16px; font-size: 12.5px; color: var(--text-3); }
+.pager-meter { width: 120px; height: 4px; border-radius: 4px; background: var(--border); overflow: hidden; }
+.pager-meter span { display: block; height: 100%; width: 0; background: var(--primary); transition: width .12s linear; }
+.pager-hint.arming { color: var(--primary); }
+.link-btn { background: none; border: 0; padding: 0; color: var(--primary); font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline; }
+@media (max-width: 720px) { .pager { grid-template-columns: 1fr; } .pager-card.next { grid-column: 1; } }
 /* ---- v2.1: function workspaces ---- */
 .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 @media (max-width: 1024px) { .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -9848,6 +9863,113 @@ function initEmpPicker() {
   });
 }
 
+/* ---------------- Section pager: scroll past the end of a section to open the next one ---------------- */
+function navOrder() {
+  const out = [];
+  NAV.forEach(g => {
+    if (g.functions) {
+      Object.keys(FN_KEYS).forEach(k => {
+        out.push({ view: 'fn-' + k, label: FN_KEYS[k], group: g.section });
+        (FN_SECTIONS[k] || []).forEach(s => out.push({ view: s[0], label: s[1], group: FN_KEYS[k] }));
+      });
+    } else {
+      g.items.forEach(it => out.push({ view: it.view, label: it.label, group: g.section }));
+    }
+  });
+  return out;
+}
+function pagerNeighbours(view) {
+  const list = navOrder();
+  const i = list.findIndex(x => x.view === view);
+  if (i < 0) return { prev: null, next: null };
+  return { prev: list[i - 1] || null, next: list[i + 1] || null };
+}
+function scrollNextOn() { return !(state.settings && state.settings.scrollNext === false); }
+function renderPager(view) {
+  const n = pagerNeighbours(view);
+  if (!n.prev && !n.next) return '';
+  const card = (it, dir) => it
+    ? `<a class="pager-card ${dir}" href="#/${it.view}" data-pager="${dir}">
+        <span class="pager-dir">${dir === 'prev' ? '← Previous' : 'Next →'}</span>
+        <span class="pager-label">${esc(it.label)}</span>
+        <span class="pager-group">${esc(it.group)}</span>
+      </a>`
+    : '<span></span>';
+  return `<nav class="pager" aria-label="Section navigation">
+      ${card(n.prev, 'prev')}${card(n.next, 'next')}
+    </nav>
+    ${n.next ? `<div class="pager-hint">
+      <div class="pager-meter"><span id="pagerFill"></span></div>
+      <span id="pagerHintText">${scrollNextOn() ? 'Keep scrolling down to open <strong>' + esc(n.next.label) + '</strong>' : 'Scroll-to-next is off'}</span>
+      <button type="button" class="link-btn" data-action="toggle-scroll-next">${scrollNextOn() ? 'Turn off' : 'Turn on'}</button>
+    </div>` : ''}`;
+}
+
+const pagerScroll = { acc: 0, last: 0, cooldownUntil: 0, touchY: null, touchAtBottom: false };
+const PAGER_WHEEL_NEED = 700;   /* about 6–7 mouse-wheel notches past the end */
+const PAGER_TOUCH_NEED = 140;   /* px of extra upward swipe at the bottom on touch screens */
+function atPageBottom() {
+  const doc = document.documentElement;
+  return window.innerHeight + window.scrollY >= doc.scrollHeight - 4;
+}
+function pagerBlocked(target) {
+  if (!scrollNextOn()) return true;
+  if (document.body.classList.contains('modal-open')) return true;
+  if ($('#empList') && !$('#empList').hidden) return true;
+  if (target && target.closest && target.closest('.sidebar, .modal, .emp-list, textarea, select')) return true;
+  return Date.now() < pagerScroll.cooldownUntil;
+}
+function setPagerFill(ratio) {
+  const fill = $('#pagerFill');
+  if (fill) fill.style.width = Math.max(0, Math.min(1, ratio)) * 100 + '%';
+  const hint = document.querySelector('.pager-hint');
+  if (hint) hint.classList.toggle('arming', ratio > 0);
+}
+function resetPager() { pagerScroll.acc = 0; setPagerFill(0); }
+function goNextSection() {
+  const n = pagerNeighbours(ui.view).next;
+  if (!n) return;
+  pagerScroll.cooldownUntil = Date.now() + 1200;   /* swallow trackpad inertia that would skip a section */
+  resetPager();
+  location.hash = '#/' + n.view;
+}
+function onPagerWheel(e) {
+  if (e.deltaY <= 0) { if (pagerScroll.acc) resetPager(); return; }
+  if (pagerBlocked(e.target) || !atPageBottom()) { if (pagerScroll.acc) resetPager(); return; }
+  if (!pagerNeighbours(ui.view).next) return;
+  const now = Date.now();
+  if (now - pagerScroll.last > 800) pagerScroll.acc = 0;   /* a pause starts over */
+  pagerScroll.last = now;
+  const unit = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? window.innerHeight : 1;
+  pagerScroll.acc += Math.min(e.deltaY * unit, 350);   /* capped so a single flick never jumps a section */
+  setPagerFill(pagerScroll.acc / PAGER_WHEEL_NEED);
+  if (pagerScroll.acc >= PAGER_WHEEL_NEED) goNextSection();
+}
+function onPagerTouchStart(e) {
+  pagerScroll.touchY = e.touches && e.touches.length === 1 ? e.touches[0].clientY : null;
+  pagerScroll.touchAtBottom = atPageBottom() && !pagerBlocked(e.target);
+}
+function onPagerTouchMove(e) {
+  if (pagerScroll.touchY == null || !pagerScroll.touchAtBottom || !pagerNeighbours(ui.view).next) return;
+  const pulled = pagerScroll.touchY - e.touches[0].clientY;
+  setPagerFill(pulled / PAGER_TOUCH_NEED);
+}
+function onPagerTouchEnd(e) {
+  if (pagerScroll.touchY == null || !pagerScroll.touchAtBottom) { pagerScroll.touchY = null; return; }
+  const t = e.changedTouches && e.changedTouches[0];
+  const pulled = t ? pagerScroll.touchY - t.clientY : 0;
+  pagerScroll.touchY = null;
+  if (pulled >= PAGER_TOUCH_NEED && !pagerBlocked(e.target)) goNextSection();
+  else resetPager();
+}
+function initPager() {
+  window.addEventListener('wheel', onPagerWheel, { passive: true });
+  window.addEventListener('touchstart', onPagerTouchStart, { passive: true });
+  window.addEventListener('touchmove', onPagerTouchMove, { passive: true });
+  window.addEventListener('touchend', onPagerTouchEnd, { passive: true });
+  window.addEventListener('scroll', () => { if (pagerScroll.acc && !atPageBottom()) resetPager(); }, { passive: true });
+}
+
 const VIEWS = {
   tasks: { title: 'My Tasks', render: renderTasks },
   overall: { title: 'Functions Overview', render: renderOverall },
@@ -9981,7 +10103,8 @@ function updateChrome() {
 
 function renderView(opts) {
   const view = VIEWS[ui.view] ? ui.view : 'dashboard';
-  $('#view').innerHTML = VIEWS[view].render();
+  $('#view').innerHTML = VIEWS[view].render() + renderPager(view);
+  resetPager();
   updateChrome();
   if (view === 'settings') bindSettings();
   if (opts && opts.focusSelector) {
@@ -10675,6 +10798,11 @@ function handleAction(action, id, el) {
       return;
     }
     case 'switch-profile': selectProfile(el.dataset.name); return;
+    case 'toggle-scroll-next':
+      state.settings.scrollNext = !scrollNextOn();
+      save(); renderView();
+      toast(scrollNextOn() ? 'Scroll-to-next turned on.' : 'Scroll-to-next turned off — use the Next button instead.');
+      return;
 
     /* Function operations */
     case 'add-fnop': fnOpForm(el.dataset.fn, el.dataset.reg, null); return;
@@ -24708,6 +24836,7 @@ function init() {
   renderView();
   const _nav = $('#nav');
   if (_nav) _nav.addEventListener('scroll', updateNavShadows, { passive: true });
+  initPager();
   window.addEventListener('resize', updateNavShadows);
 
   document.addEventListener('click', e => {
