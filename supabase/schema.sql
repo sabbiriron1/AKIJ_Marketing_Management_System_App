@@ -309,6 +309,21 @@ drop trigger if exists signoff_events_audit on public.signoff_events;
 create trigger signoff_events_audit after insert or update or delete on public.signoff_events
   for each row execute function app.audit();
 
+-- Live notifications: send changes to these two tables to signed-in pages (Supabase
+-- Realtime). Row security still applies, so each person only receives their own rows.
+do $$
+declare t text;
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+    foreach t in array array['task_orders','signoff_events'] loop
+      if not exists (select 1 from pg_publication_tables
+                     where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t) then
+        execute format('alter publication supabase_realtime add table public.%I', t);
+      end if;
+    end loop;
+  end if;
+end $$;
+
 -- ---------------------------------------------------------------------
 -- Row-level security
 -- ---------------------------------------------------------------------

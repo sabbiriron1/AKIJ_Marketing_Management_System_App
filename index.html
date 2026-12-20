@@ -26042,8 +26042,32 @@ function ordersStart() {
   if (orders.started || !cloudSignedIn() || isGuest()) return;
   orders.started = true;
   ordersLoad(false);
-  setInterval(() => { if (!document.hidden) ordersLoad(true); }, 60000);
+  ordersLive();
+  /* backup check, in case the live connection drops */
+  setInterval(() => { if (!document.hidden) ordersLoad(true); }, 20000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) ordersLoad(true); });
+  window.addEventListener('focus', () => ordersLoad(true));
+  window.addEventListener('online', () => ordersLoad(true));
+}
+/* Live updates: the database pushes every change to your task orders and sign-off items
+   straight to the open page (Supabase Realtime; row security still decides what you get). */
+function ordersLive() {
+  if (!cloud.sb || typeof cloud.sb.channel !== 'function') return;
+  const me = cloud.me.enroll;
+  let t = null;
+  const kick = () => { clearTimeout(t); t = setTimeout(() => ordersLoad(true), 300); };
+  try {
+    const ch = cloud.sb.channel('notify-' + me);
+    [['task_orders', 'to_enroll'], ['task_orders', 'from_enroll'], ['signoff_events', 'signoff_enroll'], ['signoff_events', 'owner_enroll']]
+      .forEach(([table, col]) => ch.on('postgres_changes', { event: '*', schema: 'public', table, filter: col + '=eq.' + me }, kick));
+    /* a withdrawn order arrives as a delete, which cannot be filtered by person */
+    ch.on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'task_orders' }, kick);
+    ch.subscribe(status => {
+      orders.live = status === 'SUBSCRIBED';
+      if (status === 'SUBSCRIBED') ordersLoad(false);
+    });
+    orders.channel = ch;
+  } catch (e) { console.warn('Live updates unavailable; checking every 20 seconds instead.', e); }
 }
 function ordersWaiting() { return orders.list.filter(o => o.to_enroll === cloud.me.enroll && o.status === 'sent'); }
 function soForMe() { return orders.so.filter(x => x.signoff_enroll === cloud.me.enroll); }
