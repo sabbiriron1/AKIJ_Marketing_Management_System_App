@@ -1347,6 +1347,11 @@ html, body { overscroll-behavior-y: contain; }
     .link-btn { background: none; border: 0; padding: 0; color: var(--primary, #2563eb); cursor: pointer; font: inherit; font-size: 13px; justify-self: start; }
     .cloud-user { display: flex; align-items: center; gap: 8px; padding-left: 4px; }
     .cloud-user[hidden] { display: none; }
+    .orders-bell { position: relative; }
+    .orders-bell[hidden] { display: none; }
+    .orders-bell .bell-count { position: absolute; top: -3px; right: -3px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; background: var(--danger, #dc2626); color: #fff; font-size: 10.5px; font-weight: 700; line-height: 17px; text-align: center; }
+    .order-row .cell-sub { white-space: normal; }
+    .order-actions { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
     .cu-name { font-size: 13px; font-weight: 600; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .cu-role { font-size: 11.5px; padding: 2px 8px; border-radius: 999px; background: var(--surface-2, #eef2ff); color: var(--text-2); white-space: nowrap; }
     .access-banner { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; margin-bottom: 14px; border-radius: 10px;
@@ -1392,6 +1397,7 @@ html, body { overscroll-behavior-y: contain; }
             <input id="empSearch" type="text" role="combobox" aria-label="Search and select employee" aria-autocomplete="list" aria-expanded="false" aria-controls="empList" placeholder="Search employee…" autocomplete="off" spellcheck="false">
             <div class="emp-list" id="empList" role="listbox" hidden></div>
           </div>
+          <button type="button" class="icon-btn orders-bell" id="ordersBell" data-action="open-orders" title="Task orders" aria-label="Task orders" hidden></button>
           <div class="cloud-user" id="cloudUser" hidden></div>
           <button type="button" class="icon-btn" id="themeBtn" data-action="toggle-theme" title="Toggle light / dark" aria-label="Toggle light / dark"></button>
         </div>
@@ -6033,6 +6039,7 @@ const ICON_PATHS = {
   trophy: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M7 6H4a2 2 0 0 0 2 4h1M17 6h3a2 2 0 0 1-2 4h-1"/>',
   clipboard: '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2"/><path d="M9 12h6M9 16h4"/>',
   send: '<path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z"/>',
+  bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>',
   activity: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
   alert: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
   users: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
@@ -9227,6 +9234,18 @@ function taskOptions(current) {
   lib.forEach(t => opts.push({ value: t.name, label: (t.category === 'Innovative' ? '✦ ' : '') + t.name, group: t.category === 'Innovative' ? 'Innovative work' : 'Repetitive work' }));
   return ensureOpt(opts, current, 'Other');
 }
+const TASK_OBJECTIVES = ['Revenue', 'Market Share', 'Brand Equity'];
+const OBJECTIVE_TONE = { 'Revenue': 'success', 'Market Share': 'info', 'Brand Equity': 'purple' };
+function objectiveBadge(o) { return o ? badge(o, OBJECTIVE_TONE[o] || 'neutral') : ''; }
+/* Task objective, what will be done, and proof — asked when an activity is scheduled (not in My Tasks) */
+function activityDetailFields(mode) {
+  if (mode === 'task') return [];
+  return [
+    { name: 'objective', label: 'Task objective', type: 'select', required: true, options: [{ value: '', label: 'Choose the objective…' }].concat(TASK_OBJECTIVES.map(o => ({ value: o, label: o }))), hint: 'What this activity drives: Revenue, Market Share or Brand Equity.' },
+    { name: 'details', label: 'Activity related to the task', type: 'textarea', full: true, rows: 2, placeholder: 'What exactly will be done for this task?' },
+    { name: 'evidence', label: 'Evidence (if any)', type: 'text', full: true, placeholder: 'Link to a file, photo, report or post — or a short note' }
+  ];
+}
 function calendarFields(prefill, mode) {
   return [
     { name: 'timeline', label: 'Timeline', type: 'select', required: true, options: [{ value: 'single', label: 'Single date' }, { value: 'range', label: 'Date range (start → end)' }], hint: 'Single date or a continuous start-to-end range.' },
@@ -9243,6 +9262,7 @@ function calendarFields(prefill, mode) {
     mode === 'task'
       ? { name: 'activity', label: 'Task', type: 'textarea', required: true, full: true, rows: 2, hint: 'A new task added here becomes available in the calendar\'s activity list.' }
       : { name: 'activity', label: 'Task', type: 'combo', required: true, full: true, options: taskOptions(prefill && prefill.activity), hint: 'Type to search your tasks, or open the list. To add a new task, use My Tasks → + Task.' },
+    ...activityDetailFields(mode),
     { name: 'owner', label: 'Owner', type: 'combo', options: ownerOptions(prefill && prefill.owner) },
     { name: 'signoff', label: 'Sign-off', type: 'combo', options: signoffOptions(prefill && prefill.signoff) }
   ];
@@ -9336,7 +9356,7 @@ function openCalendarDay(ds) {
     const curStatus = calStatusOn(c, ds);
     const col = calColor(c);
     return `<tr>
-      <td><div class="day-act-wrap"><span class="day-act-color" style="background:${col.border}"></span><div><div class="cell-title">${c.category === 'Innovative' ? '✦ ' : ''}${esc(c.activity)}</div>${c.period ? `<div class="cell-sub">${esc(c.period)}</div>` : ''}</div></div></td>
+      <td><div class="day-act-wrap"><span class="day-act-color" style="background:${col.border}"></span><div><div class="cell-title">${c.category === 'Innovative' ? '✦ ' : ''}${esc(c.activity)} ${objectiveBadge(c.objective)}</div>${c.period ? `<div class="cell-sub">${esc(c.period)}</div>` : ''}${c.details ? `<div class="cell-sub">${esc(c.details)}</div>` : ''}${c.evidence ? `<div class="cell-sub">Evidence: ${esc(c.evidence)}</div>` : ''}${c.assignedBy ? `<div class="cell-sub">Assigned by ${esc(c.assignedBy)}</div>` : ''}</div></div></td>
       <td>${esc(frequencyTitle(c))}</td>
       <td class="nowrap">${c.hours != null ? esc(c.hours) + 'h' : '—'}</td>
       <td>${inlineSelect('calendar-occurrence-status', c.id, Object.keys(CAL_STATUS).map(k => ({ value: k, label: CAL_STATUS[k].label })), curStatus, '', 'data-date="' + esc(ds) + '"')}</td>
@@ -9477,7 +9497,8 @@ function renderCalendar() {
       <td class="nowrap">${badge(frequencyTitle(c), freq.tone)}</td>
       <td class="nowrap">${c.hours != null ? esc(c.hours) + 'h' : '—'}</td>
       <td class="nowrap">${badge(c.period || 'General', periodTone(c.period))}</td>
-      <td><div class="day-act-wrap"><span class="day-act-color" style="background:${col.border}"></span><div class="cell-title">${c.category === 'Innovative' ? '✦ ' : ''}${esc(c.activity)}</div></div></td>
+      <td><div class="day-act-wrap"><span class="day-act-color" style="background:${col.border}"></span><div><div class="cell-title">${c.category === 'Innovative' ? '✦ ' : ''}${esc(c.activity)}</div>${c.details ? `<div class="cell-sub">${esc(truncate(c.details, 90))}</div>` : ''}${c.assignedBy ? `<div class="cell-sub">Assigned by ${esc(c.assignedBy)}</div>` : ''}</div></div></td>
+      <td>${objectiveBadge(c.objective) || '<span class="muted">—</span>'}</td>
       <td>${esc(c.owner || '—')}</td>
       <td>${esc(c.signoff || '—')}</td>
       <td>${inlineSelect('calendar-status', c.id, Object.keys(CAL_STATUS).map(k => ({ value: k, label: CAL_STATUS[k].label })), c.status || 'not_started')}</td>
@@ -9489,7 +9510,7 @@ function renderCalendar() {
   }).join('');
 
   return `
-    ${pageHead('Planning', 'Launch & Annual Calendar', 'Weekly (top) → monthly → daily (bottom); in the last five working days of the month, monthly tasks come first · avoids Fri, Sat and public holidays · ✦ = Innovative task', addBtn('add-calendar', 'Activity'))}
+    ${pageHead('Planning', 'Launch & Annual Calendar', 'Weekly (top) → monthly → daily (bottom); in the last five working days of the month, monthly tasks come first · avoids Fri, Sat and public holidays · ✦ = Innovative task', (canAssignTasks() ? `<button type="button" class="btn" data-action="assign-task">${icon('send', 15)}<span>Assign task</span></button> ` : '') + addBtn('add-calendar', 'Activity'))}
     ${calendarCard}
     <div class="card mt-16">
       <div class="card-head">
@@ -9507,8 +9528,8 @@ function renderCalendar() {
     <div class="callout mt-16">${icon('calendar', 18)}<div><strong>Continuous:</strong> coverage monitoring, sentiment analysis and corrective actions run alongside the launch and annual cycles.</div></div>
     <div class="table-wrap mt-16">
       <table class="data-table calendar-table">
-        <thead><tr><th>Date</th><th>Frequency</th><th>Hours</th><th>Period</th><th>Activity</th><th>Owner</th><th>Sign-off</th><th>Default status</th><th class="right">Actions</th></tr></thead>
-        <tbody>${rows || `<tr><td colspan="8">${emptyState('calendar', 'No calendar activities', 'Add launch or annual cycle activities.')}</td></tr>`}</tbody>
+        <thead><tr><th>Date</th><th>Frequency</th><th>Hours</th><th>Period</th><th>Activity</th><th>Objective</th><th>Owner</th><th>Sign-off</th><th>Default status</th><th class="right">Actions</th></tr></thead>
+        <tbody>${rows || `<tr><td colspan="10">${emptyState('calendar', 'No calendar activities', 'Add launch or annual cycle activities.')}</td></tr>`}</tbody>
       </table>
     </div>
     <p class="muted small mt-12">${esc(periods.join(' · '))}</p>
@@ -10916,23 +10937,8 @@ function winlossForm(wl) {
   });
 }
 
-function calendarForm(cal, prefill) {
-  const isEdit = !!cal;
-  const mode = (prefill && prefill.mode) || 'activity';   /* 'task' = My Tasks (free text), 'activity' = calendar (pick a task) */
-  const base = cal
-    ? Object.assign({ timeline: 'single', frequency: 'once', endDate: '', weekdays: [], monthlyMode: 'day', lastDays: '' }, cal)
-    : { timeline: 'single', date: (prefill && prefill.date) || todayISO(), endDate: '', frequency: 'once', weekdays: [], monthlyMode: 'day', lastDays: '', period: '', activity: '', owner: currentProfileName() || '', signoff: personName(state.profile && state.profile.supervisor), status: 'not_started', category: 'Repetitive', hours: 1 };
-  const wdArr = Array.isArray(base.weekdays) ? base.weekdays.map(Number) : [];
-  const wdObj = {};
-  ['0', '1', '2', '3', '4', '5', '6'].forEach(d => { wdObj[d] = wdArr.indexOf(Number(d)) !== -1; });
-  const formValues = Object.assign({}, base, { weekdays: wdObj });
-  openFormModal({
-    title: mode === 'task' ? (isEdit ? 'Edit task' : 'Add new task') : (isEdit ? 'Edit calendar activity' : 'Add calendar activity'),
-    subtitle: 'Choose single date or a start → end range, set a frequency (with weekdays or month-end pattern if needed) — it appears on the month calendar accordingly. Leave the date blank for an undated cycle activity.',
-    fields: calendarFields(base, mode),
-    values: formValues,
-    submitLabel: isEdit ? 'Save changes' : mode === 'task' ? 'Add task' : 'Add activity',
-    onSubmit(v) {
+/* Shared by the calendar form and the task-order form */
+function normalizeCalValues(v) {
       if (v.timeline === 'range') {
         if (!v.date || !v.endDate) { toast('Please choose both start date and end date for a date range.', 'warning'); return false; }
         if (v.endDate < v.date) { toast('End date must be on or after the start date.', 'warning'); return false; }
@@ -10962,16 +10968,9 @@ function calendarForm(cal, prefill) {
         v.monthlyMode = 'day';
         v.lastDays = '';
       }
-      if (isEdit) { Object.assign(cal, v); toast('Activity updated.'); }
-      else { state.calendar.push(Object.assign({ id: uid('cal') }, v)); toast('Activity added.'); }
-      if (v.date) {
-        const d = parseLocalDate(v.date);
-        if (d) ui.calMonth = { year: d.getFullYear(), month: d.getMonth() };
-      }
-      save(); renderView();
-    }
-  });
-  const form = document.getElementById('modalForm');
+  return true;
+}
+function wireCalendarForm(form, isEdit, findTask) {
   if (form) {
     const tl = form.querySelector('#f_timeline');
     if (tl) tl.addEventListener('change', () => syncCalendarTimelineForm(form));
@@ -10983,13 +10982,43 @@ function calendarForm(cal, prefill) {
     const act = form.querySelector('input#f_activity');
     if (act && !isEdit) act.addEventListener('change', () => {
       /* carry the picked task's type and hours into the new activity */
-      const t = taskLibrary().find(x => x.name === act.value);
+      const t = findTask(act.value);
       if (!t) return;
       const cat = form.querySelector('#f_category'), hrs = form.querySelector('#f_hours');
       if (cat) cat.value = t.category === 'Innovative' ? 'Innovative' : 'Repetitive';
       if (hrs && t.hours != null && t.hours !== '') hrs.value = t.hours;
     });
   }
+}
+
+function calendarForm(cal, prefill) {
+  const isEdit = !!cal;
+  const mode = (prefill && prefill.mode) || 'activity';   /* 'task' = My Tasks (free text), 'activity' = calendar (pick a task) */
+  const base = cal
+    ? Object.assign({ timeline: 'single', frequency: 'once', endDate: '', weekdays: [], monthlyMode: 'day', lastDays: '' }, cal)
+    : { timeline: 'single', date: (prefill && prefill.date) || todayISO(), endDate: '', frequency: 'once', weekdays: [], monthlyMode: 'day', lastDays: '', period: '', activity: '', objective: '', details: '', evidence: '', owner: currentProfileName() || '', signoff: personName(state.profile && state.profile.supervisor), status: 'not_started', category: 'Repetitive', hours: 1 };
+  const wdArr = Array.isArray(base.weekdays) ? base.weekdays.map(Number) : [];
+  const wdObj = {};
+  ['0', '1', '2', '3', '4', '5', '6'].forEach(d => { wdObj[d] = wdArr.indexOf(Number(d)) !== -1; });
+  const formValues = Object.assign({}, base, { weekdays: wdObj });
+  openFormModal({
+    title: mode === 'task' ? (isEdit ? 'Edit task' : 'Add new task') : (isEdit ? 'Edit calendar activity' : 'Add calendar activity'),
+    subtitle: 'Choose single date or a start → end range, set a frequency (with weekdays or month-end pattern if needed) — it appears on the month calendar accordingly. Leave the date blank for an undated cycle activity.',
+    fields: calendarFields(base, mode),
+    values: formValues,
+    submitLabel: isEdit ? 'Save changes' : mode === 'task' ? 'Add task' : 'Add activity',
+    onSubmit(v) {
+      if (normalizeCalValues(v) === false) return false;
+      if (isEdit) { Object.assign(cal, v); toast('Activity updated.'); }
+      else { state.calendar.push(Object.assign({ id: uid('cal') }, v)); toast('Activity added.'); }
+      if (v.date) {
+        const d = parseLocalDate(v.date);
+        if (d) ui.calMonth = { year: d.getFullYear(), month: d.getMonth() };
+      }
+      save(); renderView();
+    }
+  });
+  wireCalendarForm(document.getElementById('modalForm'), isEdit, name => taskLibrary().find(x => x.name === name));
 }
 
 /* -------------------------------------------------------------------------
@@ -11002,6 +11031,11 @@ function handleAction(action, id, el) {
 
   switch (action) {
     case 'close-modal': closeModal(); return;
+    case 'assign-task': assignTaskStart(); return;
+    case 'open-orders': openOrdersModal(); return;
+    case 'orders-tab': orders.tab = el.dataset.tab; renderOrdersModal(); return;
+    case 'receive-order': receiveOrder(id); return;
+    case 'withdraw-order': withdrawOrder(id); return;
     case 'toggle-sidebar': $('#app').classList.toggle('sidebar-open'); return;
     case 'goto': goto(el.dataset.view); return;
     case 'switch-tab':
@@ -25512,6 +25546,7 @@ async function cloudBoot() {
     closeAuthGate();
     cloud.ready = true;
     init();
+    ordersStart();
     document.addEventListener('visibilitychange', () => { if (!document.hidden) cloudRefresh(); });
   };
   cloud.startSession = start;
@@ -25749,6 +25784,230 @@ function renderCloudUser() {
   box.hidden = false;
   box.innerHTML = `<span class="cu-name" title="${esc((cloud.session && cloud.session.user && cloud.session.user.email) || cloud.me.email || '')}">${esc(cloud.me.name)}</span><span class="cu-role">${esc(ROLE_LABELS[myRole()] || myRole())}</span>
     <button type="button" class="icon-btn" data-action="cloud-signout" title="Sign out" aria-label="Sign out"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></button>`;
+}
+
+/* ---- Task orders: supervisors (and Strategic Planning) send tasks; the recipient receives them ---- */
+const orders = { list: [], loaded: false, tab: 'in', started: false };
+function normName(s) { return String(s || '').split(' (')[0].toLowerCase().replace(/[^a-z]/g, ''); }
+function nameOfEnroll(en) { const e = rosterBy('enroll', en); return e ? e.name : en; }
+function isStrategic() { return cloudSignedIn() && !isGuest() && cloud.me.function_key === 'sp'; }
+/* people whose recorded supervisor is the signed-in person (the database checks the same rule) */
+function mySubordinates() {
+  if (!cloudSignedIn() || isGuest()) return [];
+  const me = normName(cloud.me.name);
+  return cloud.roster.filter(e => e.active !== false && e.enroll !== cloud.me.enroll && normName(e.supervisor) && normName(e.supervisor) === me);
+}
+function canAssignTasks() { return isStrategic() || mySubordinates().length > 0; }
+
+function assignTaskStart() {
+  if (!canAssignTasks()) { toast('Only supervisors and the Strategic Planning team can assign tasks.', 'warning'); return; }
+  const active = cloud.roster.filter(e => e.active !== false && e.enroll !== cloud.me.enroll).sort((a, b) => a.name.localeCompare(b.name));
+  let fields;
+  if (isStrategic()) {
+    fields = [
+      { name: 'fns', label: 'Whole function(s)', type: 'checks', full: true, options: Object.keys(FN_KEYS).map(k => ({ name: k, label: FN_KEYS[k] + ' (' + active.filter(e => e.function_key === k).length + ')' })), hint: 'Everyone in a ticked function gets the task.' },
+      { name: 'people', label: 'And / or individual employees', type: 'checks', full: true, options: active.map(e => ({ name: e.enroll, label: e.name + ' · ' + (FN_KEYS[e.function_key] || e.function_key) })) }
+    ];
+  } else {
+    fields = [{ name: 'to', label: 'Assign to', type: 'select', required: true, full: true,
+      options: [{ value: '', label: 'Choose one of your team…' }].concat(mySubordinates().sort((a, b) => a.name.localeCompare(b.name)).map(e => ({ value: e.enroll, label: e.name + (e.designation ? ' — ' + e.designation : '') }))),
+      hint: 'You can assign tasks to the people who report to you.' }];
+  }
+  openFormModal({
+    title: 'Assign a task',
+    subtitle: isStrategic() ? 'Strategic Planning can send a task to any employee or whole function at once.' : 'Pick the person, then a task from their task list.',
+    fields, values: {}, size: isStrategic() ? 'lg' : '',
+    submitLabel: 'Next: choose the task',
+    onSubmit(v) {
+      let ids = [];
+      if (isStrategic()) {
+        const fns = Object.keys(v.fns || {}).filter(k => v.fns[k]);
+        ids = active.filter(e => fns.indexOf(e.function_key) !== -1 || (v.people && v.people[e.enroll])).map(e => e.enroll);
+      } else if (v.to) ids = [v.to];
+      if (!ids.length) { toast('Choose at least one person or function.', 'warning'); return false; }
+      setTimeout(() => assignTaskForm(ids), 0);
+    }
+  });
+}
+
+async function assignTaskForm(ids) {
+  const people = ids.map(id => rosterBy('enroll', id)).filter(Boolean);
+  if (!people.length) return;
+  const cals = {};
+  try {
+    const r = await cloud.sb.from('employee_state').select('enroll,data').in('enroll', ids);
+    (r.data || []).forEach(x => { cals[x.enroll] = (x.data && x.data.calendar) || []; });
+  } catch (e) { /* their saved calendars may be hidden from you: the JD task list is used instead */ }
+  const count = {}, meta = {};
+  people.forEach(p => {
+    const seen = {};
+    (cals[p.enroll] || []).concat((EMPLOYEE_DATA[p.name] && EMPLOYEE_DATA[p.name].calendar) || []).forEach(c => {
+      const n = String((c && c.activity) || '').trim();
+      if (!n || seen[n.toLowerCase()]) return;
+      seen[n.toLowerCase()] = true;
+      count[n] = (count[n] || 0) + 1;
+      if (!meta[n]) meta[n] = { name: n, category: c.category || 'Repetitive', hours: c.hours };
+    });
+  });
+  const many = people.length > 1;
+  const names = Object.keys(count).sort((a, b) => (count[b] - count[a]) || a.localeCompare(b));
+  const opts = [{ value: '', label: names.length ? 'Select a task…' : 'No tasks in their task list yet' }];
+  names.forEach(n => opts.push({
+    value: n,
+    label: (meta[n].category === 'Innovative' ? '✦ ' : '') + n + (many && count[n] < people.length ? ' (' + count[n] + ' of ' + people.length + ')' : ''),
+    group: many ? (count[n] === people.length ? 'In everyone\'s task list' : 'In some of their task lists') : (meta[n].category === 'Innovative' ? 'Innovative work' : 'Repetitive work')
+  }));
+  const base = { timeline: 'single', date: todayISO(), endDate: '', frequency: 'once', weekdays: [], monthlyMode: 'day', lastDays: '', period: '', activity: '', objective: '', details: '', evidence: '', signoff: cloud.me.name, category: 'Repetitive', hours: 1 };
+  const fields = calendarFields(base, 'activity')
+    .filter(f => f.name !== 'owner' && f.name !== 'status')
+    .map(f => f.name === 'activity' ? Object.assign({}, f, { options: opts, hint: many ? 'Tasks from the selected people\'s task lists.' : 'From ' + people[0].name + '\'s task list.' }) : f);
+  const wd = {}; ['0', '1', '2', '3', '4', '5', '6'].forEach(d => { wd[d] = false; });
+  const who = many ? people.length + ' people' : people[0].name;
+  openFormModal({
+    title: 'Task order for ' + who,
+    subtitle: (many ? truncate(people.map(p => p.name).join(', '), 220) + ' — ' : '') + 'They are notified and receive it into their own calendar.',
+    fields, values: Object.assign({}, base, { weekdays: wd }),
+    submitLabel: 'Send to ' + who,
+    onSubmit(v) {
+      if (normalizeCalValues(v) === false) return false;
+      sendOrders(people, v);
+    }
+  });
+  wireCalendarForm(document.getElementById('modalForm'), false, n => meta[n]);
+}
+
+async function sendOrders(people, v) {
+  const batch = people.length > 1 ? uid('batch') : null;
+  const rows = people.map(p => ({ batch_id: batch, from_enroll: cloud.me.enroll, to_enroll: p.enroll, task: v.activity, objective: v.objective || null, activity: Object.assign({}, v, { owner: p.name, status: 'not_started' }) }));
+  const r = await cloud.sb.from('task_orders').insert(rows).select('id');
+  if (r.error) { toast('Could not send the task: ' + (r.error.message || r.error), 'danger'); return; }
+  toast('Task sent to ' + (people.length > 1 ? people.length + ' people' : people[0].name) + '.', 'success');
+  ordersLoad(false);
+}
+
+async function ordersLoad(notify) {
+  if (!cloudSignedIn() || isGuest()) return;
+  const me = cloud.me.enroll;
+  let r;
+  try { r = await cloud.sb.from('task_orders').select('*').or('to_enroll.eq.' + me + ',from_enroll.eq.' + me).order('created_at', { ascending: false }).limit(300); }
+  catch (e) { return; }
+  if (!r || r.error) return;
+  const before = {};
+  orders.list.forEach(o => { before[o.id] = true; });
+  orders.list = r.data || [];
+  const fresh = orders.list.filter(o => o.to_enroll === me && o.status === 'sent' && !before[o.id]);
+  if (notify && orders.loaded && fresh.length) toast((fresh.length > 1 ? fresh.length + ' new task orders' : 'New task from ' + nameOfEnroll(fresh[0].from_enroll) + ': ' + fresh[0].task) + ' — open Task orders to receive.', 'info');
+  orders.loaded = true;
+  renderOrdersBell();
+  if ($('#ordersModal')) renderOrdersModal();
+}
+function ordersStart() {
+  if (orders.started || !cloudSignedIn() || isGuest()) return;
+  orders.started = true;
+  ordersLoad(false);
+  setInterval(() => { if (!document.hidden) ordersLoad(true); }, 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) ordersLoad(true); });
+}
+function ordersWaiting() { return orders.list.filter(o => o.to_enroll === cloud.me.enroll && o.status === 'sent'); }
+function renderOrdersBell() {
+  const b = $('#ordersBell');
+  if (!b) return;
+  if (!cloudSignedIn() || isGuest()) { b.hidden = true; return; }
+  const n = ordersWaiting().length;
+  b.hidden = false;
+  b.title = n ? n + ' task order(s) waiting for you' : 'Task orders';
+  b.setAttribute('aria-label', b.title);
+  b.innerHTML = icon('bell', 17) + (n ? `<span class="bell-count">${n > 99 ? '99+' : n}</span>` : '');
+}
+
+function openOrdersModal() {
+  orders.tab = ordersWaiting().length || !orders.list.some(o => o.from_enroll === cloud.me.enroll) ? 'in' : orders.tab;
+  $('#modalRoot').innerHTML = `<div class="modal-overlay" data-modal-overlay><div class="modal lg" role="dialog" aria-modal="true" id="ordersModal"></div></div>`;
+  document.body.classList.add('modal-open');
+  renderOrdersModal();
+  ordersLoad(false);
+}
+function orderWhen(a) {
+  if (!a || !a.date) return 'Undated';
+  return fmtDate(a.date) + (a.timeline === 'range' && a.endDate ? ' → ' + fmtDate(a.endDate) : '') + ' · ' + frequencyTitle(a);
+}
+function renderOrdersModal() {
+  const box = $('#ordersModal');
+  if (!box) return;
+  const me = cloud.me.enroll;
+  const incoming = orders.list.filter(o => o.to_enroll === me);
+  const sent = orders.list.filter(o => o.from_enroll === me);
+  const tab = orders.tab === 'out' ? 'out' : 'in';
+  const list = tab === 'in' ? incoming : sent;
+  const rows = list.map(o => {
+    const a = o.activity || {};
+    const other = tab === 'in' ? 'From ' + nameOfEnroll(o.from_enroll) : 'To ' + nameOfEnroll(o.to_enroll);
+    const st = o.status === 'received' ? badge('Received', 'success') : badge(tab === 'in' ? 'Waiting for you' : 'Not received yet', 'warning');
+    const act = o.status === 'sent'
+      ? (tab === 'in' ? `<button type="button" class="btn primary sm" data-action="receive-order" data-id="${esc(o.id)}">${icon('check', 14)}<span>Receive</span></button>`
+                      : `<button type="button" class="btn sm" data-action="withdraw-order" data-id="${esc(o.id)}">Withdraw</button>`)
+      : (tab === 'in' ? '<span class="muted small">In your calendar</span>' : '');
+    return `<tr class="order-row">
+      <td><div class="cell-title">${a.category === 'Innovative' ? '✦ ' : ''}${esc(o.task)} ${objectiveBadge(o.objective)}</div>
+        ${a.details ? `<div class="cell-sub">${esc(a.details)}</div>` : ''}${a.evidence ? `<div class="cell-sub">Evidence: ${esc(a.evidence)}</div>` : ''}
+        <div class="cell-sub">${esc(other)} · sent ${esc(fmtDate(String(o.created_at || '').slice(0, 10)))}</div></td>
+      <td class="nowrap">${esc(orderWhen(a))}${a.hours ? `<div class="cell-sub">${esc(a.hours)}h</div>` : ''}</td>
+      <td>${st}</td>
+      <td class="right"><div class="order-actions">${act}</div></td>
+    </tr>`;
+  }).join('');
+  const waiting = incoming.filter(o => o.status === 'sent').length;
+  box.innerHTML = `
+    <div class="modal-head">
+      <div><h2>Task orders</h2><p>${waiting ? waiting + ' waiting for you to receive' : 'Nothing waiting for you'}${canAssignTasks() ? ' · send new ones with Assign task' : ''}</p></div>
+      <button type="button" class="icon-btn" data-action="close-modal" aria-label="Close">${icon('close', 18)}</button>
+    </div>
+    <div class="modal-body">
+      <div class="tabs">
+        <button type="button" class="tab${tab === 'in' ? ' active' : ''}" data-action="orders-tab" data-tab="in">For me (${incoming.length})</button>
+        <button type="button" class="tab${tab === 'out' ? ' active' : ''}" data-action="orders-tab" data-tab="out">Sent by me (${sent.length})</button>
+      </div>
+      ${list.length
+        ? `<div class="table-wrap flat mt-12"><table class="data-table"><thead><tr><th>Task</th><th>When</th><th>Status</th><th class="right"></th></tr></thead><tbody>${rows}</tbody></table></div>`
+        : emptyState('send', tab === 'in' ? 'No task orders for you' : 'You have not sent any task orders', tab === 'in' ? 'When your supervisor or Strategic Planning sends you a task, it appears here.' : 'Use Assign task on the calendar.')}
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn" data-action="close-modal">Close</button>
+      ${canAssignTasks() ? `<button type="button" class="btn primary" data-action="assign-task">${icon('send', 15)}<span>Assign task</span></button>` : ''}
+    </div>`;
+}
+
+async function receiveOrder(id) {
+  const o = orders.list.find(x => x.id === id);
+  if (!o || o.status !== 'sent') return;
+  /* it goes into your own calendar, even if you are looking at someone else's */
+  if (cloud.viewing !== cloud.me.name) {
+    if (cloud.timer) { clearTimeout(cloud.timer); cloud.timer = null; await cloudPush(); }
+    await cloudOpenCalendar(cloud.me.name);
+  }
+  if (!(state.calendar || []).some(c => c.orderId === o.id)) {
+    state.calendar.push(Object.assign({}, o.activity || {}, {
+      id: uid('cal'), activity: o.task, objective: o.objective || '', owner: cloud.me.name, status: 'not_started',
+      orderId: o.id, assignedBy: nameOfEnroll(o.from_enroll)
+    }));
+  }
+  if (cloud.timer) { clearTimeout(cloud.timer); cloud.timer = null; }
+  await cloudPush();
+  if (cloud.status === 'error') { toast('Could not save it to your calendar yet — please try Receive again.', 'danger'); return; }
+  const r = await cloud.sb.rpc('receive_task_order', { p_id: o.id });
+  if (r.error) { toast('Added to your calendar, but could not mark it received: ' + (r.error.message || r.error), 'warning'); }
+  else toast('Received — "' + o.task + '" is now in your calendar.', 'success');
+  const d = o.activity && o.activity.date ? parseLocalDate(o.activity.date) : null;
+  if (d) ui.calMonth = { year: d.getFullYear(), month: d.getMonth() };
+  await ordersLoad(false);
+  renderView();
+}
+
+async function withdrawOrder(id) {
+  const r = await cloud.sb.from('task_orders').delete().eq('id', id).select('id');
+  if (r.error || !r.data || !r.data.length) toast('Could not withdraw it — it may already have been received.', 'warning');
+  else toast('Task order withdrawn.', 'success');
+  await ordersLoad(false);
 }
 
 /* ---- read-only notice at the top of a page ---- */

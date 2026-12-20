@@ -83,6 +83,19 @@ R = read · W = create / edit · S = sign off / approve · — = hidden
 
 Decision D3: should Strategic Oversight also be able to **edit or flag** other functions' entries, or only read and comment? The recommendation is **read + comment/flag**, so every entry keeps one accountable owner.
 
+### Task orders (built)
+
+Every calendar activity now records a **Task objective** (Revenue, Market Share or Brand Equity), **Activity related to the task** (details) and **Evidence (if any)** (a link or note).
+
+- **Who can send a task order** (Calendar → **Assign task**):
+  - A **supervisor**, to the people who report to them. "Reports to" is the *Supervisor* field on the team list (Users & Roles), matched by name. The supervisor picks the person, then a task from that person's own task list.
+  - **Strategic Planning** (function `sp`), to anyone: tick whole functions and/or individual employees, and one order goes to each person.
+  - Nobody else. Leadership and guest accounts cannot send.
+- **The recipient** sees a red count on the bell in the top bar (checked every minute and whenever the tab is reopened). In **Task orders → For me** they press **Receive**, which puts the activity, with its objective, details and evidence, into their own calendar.
+- **The sender** sees their orders under **Sent by me** and can **Withdraw** one until it is received.
+- The database enforces all of this (`public.task_orders`, `public.receive_task_order()`), and every send, receive and withdrawal goes into the audit log.
+- Notifications are inside the web app only; no email is sent.
+
 ---
 
 ## 5. What changes in the app

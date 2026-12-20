@@ -72,6 +72,24 @@ create table if not exists public.fn_ops (
 );
 create index if not exists fn_ops_fn_idx on public.fn_ops(fn);
 
+-- Task orders: a supervisor (or Strategic Planning) sends a task to a person.
+-- One row per recipient; a send to several people shares a batch_id.
+-- The recipient receives it, which puts the activity on their own calendar.
+create table if not exists public.task_orders (
+  id           text primary key default gen_random_uuid()::text,
+  batch_id     text,
+  from_enroll  text not null references public.employees(enroll),
+  to_enroll    text not null references public.employees(enroll) on delete cascade,
+  task         text not null,
+  objective    text check (objective in ('Revenue','Market Share','Brand Equity')),
+  activity     jsonb not null default '{}'::jsonb,   -- the calendar activity (dates, frequency, details, evidence…)
+  status       text not null default 'sent' check (status in ('sent','received')),
+  created_at   timestamptz not null default now(),
+  received_at  timestamptz
+);
+create index if not exists task_orders_to_idx   on public.task_orders(to_enroll, status);
+create index if not exists task_orders_from_idx on public.task_orders(from_enroll);
+
 -- Who changed what, when. Written only by triggers; nobody can edit it.
 create table if not exists public.audit_log (
   id          bigint generated always as identity primary key,
@@ -157,6 +175,34 @@ language sql stable security definer set search_path = public, app as $$
   select function_key from public.employees where enroll = p_enroll
 $$;
 
+-- A person's name without the "(title)" part, letters only, lower-case:
+-- 'Apu Roy (Cluster Head of Creative)' and 'APU ROY' both give 'apuroy'.
+create or replace function app.norm_name(p text) returns text
+language sql immutable as $$
+  select lower(regexp_replace(split_part(coalesce(p, ''), ' (', 1), '[^A-Za-z]', '', 'g'))
+$$;
+
+-- The signed-in person is the recorded supervisor of p_enroll.
+create or replace function app.is_supervisor_of(p_enroll text) returns boolean
+language sql stable security definer set search_path = public, app as $$
+  select coalesce(app.my_enroll() not like 'guest:%' and exists (
+    select 1 from public.employees t
+    where t.enroll = p_enroll and t.active
+      and app.norm_name(t.supervisor) <> ''
+      and app.norm_name(t.supervisor) = app.norm_name((app.me()).name)), false)
+$$;
+
+-- May the signed-in person send a task order to p_enroll?
+-- Strategic Planning: anyone active. Everyone else: only their own subordinates.
+create or replace function app.can_assign_to(p_enroll text) returns boolean
+language sql stable security definer set search_path = public, app as $$
+  select coalesce(
+    app.my_enroll() is not null and app.my_enroll() not like 'guest:%'
+    and p_enroll <> app.my_enroll()
+    and exists (select 1 from public.employees t where t.enroll = p_enroll and t.active)
+    and (app.my_fn() = 'sp' or app.is_supervisor_of(p_enroll)), false)
+$$;
+
 -- Used by the sign-in page to say "this email is not registered" before sending a link.
 create or replace function public.is_registered_email(p_email text) returns boolean
 language sql stable security definer set search_path = public as $$
@@ -230,6 +276,9 @@ begin
     execute format('create trigger %I_audit after insert or update or delete on public.%I for each row execute function app.audit()', t, t);
   end loop;
 end $$;
+drop trigger if exists task_orders_audit on public.task_orders;
+create trigger task_orders_audit after insert or update or delete on public.task_orders
+  for each row execute function app.audit();
 
 -- ---------------------------------------------------------------------
 -- Row-level security
@@ -309,6 +358,30 @@ create policy ops_delete on public.fn_ops for delete to authenticated using (
 drop policy if exists audit_read on public.audit_log;
 create policy audit_read on public.audit_log for select to authenticated using (app.is_steward());
 
+-- task_orders:
+--   read     — the sender, the recipient, and oversight / leadership / admin
+--   send     — to your own subordinates; Strategic Planning to anyone
+--   receive  — only the recipient, through public.receive_task_order()
+--   withdraw — the sender while still unreceived; the admin any time
+alter table public.task_orders enable row level security;
+drop policy if exists to_read     on public.task_orders;
+drop policy if exists to_insert   on public.task_orders;
+drop policy if exists to_withdraw on public.task_orders;
+create policy to_read on public.task_orders for select to authenticated using (
+  from_enroll = app.my_enroll() or to_enroll = app.my_enroll() or app.sees_all());
+create policy to_insert on public.task_orders for insert to authenticated with check (
+  from_enroll = app.my_enroll() and status = 'sent' and received_at is null and app.can_assign_to(to_enroll));
+create policy to_withdraw on public.task_orders for delete to authenticated using (
+  (from_enroll = app.my_enroll() and status = 'sent') or app.my_role() = 'admin');
+
+-- The recipient marks an order received (no other change is possible).
+create or replace function public.receive_task_order(p_id text) returns public.task_orders
+language sql volatile security definer set search_path = public, app as $$
+  update public.task_orders set status = 'received', received_at = now()
+  where id = p_id and to_enroll = app.my_enroll() and status = 'sent'
+  returning *
+$$;
+
 -- ---------------------------------------------------------------------
 -- Grants (Supabase roles). Anonymous visitors get nothing except the
 -- "is this email registered?" check on the sign-in page.
@@ -317,6 +390,10 @@ grant usage on schema app to authenticated;
 grant execute on all functions in schema app to authenticated;
 grant select, insert, update, delete on public.employees, public.employee_state, public.docs, public.fn_ops to authenticated;
 grant select on public.audit_log to authenticated;
+grant select, insert, delete on public.task_orders to authenticated;
+revoke all on public.task_orders from anon;
+revoke execute on function public.receive_task_order(text) from public, anon;
+grant execute on function public.receive_task_order(text) to authenticated;
 revoke all on public.employees, public.employee_state, public.docs, public.fn_ops, public.audit_log from anon;
 grant execute on function public.is_registered_email(text) to anon, authenticated;
 grant execute on function public.my_profile() to authenticated;
