@@ -113,6 +113,16 @@ Every calendar activity now records a **Task objective** (Revenue, Market Share 
 
 ---
 
+### People Scorecard (built)
+
+**Control Tower → People Scorecard** scores each person on the manpower-audit rubric (section 23): effectiveness /50 + efficiency /50, composite = 70% effectiveness + 30% efficiency, same bands (Exemplary 80+, Strong 65, Adequate 50, Developing 35, Weak).
+
+- **Effectiveness /50:** objective linkage 25 (done hours tagged Revenue / Brand Equity / Market Share; untagged counts half) + verified outcome 15 (done items approved by the sign-off person) + innovation 10 (innovative share of done hours, full at 30%).
+- **Efficiency /50:** completion 15 (done ÷ due) + on time 15 (marked done on or before its date) + right first time 10 (approved without revision) + responsiveness 5 (orders received within 2 days, revisions resubmitted within 3) + evidence 5.
+- **Starting point:** each person's audit score (average of R1–R3) is kept in `perf_baseline`. The live score takes over as done work is logged: shown = w × live + (1 − w) × audit, with w = done items ÷ 10 in the month (max 1). People with neither are shown as *Not scored*.
+- **Who sees it:** the person; their Function Lead (own function); oversight, admin and listed leadership (all). Unlisted company addresses see none. `perf_stats(from, to)` returns sign-off and task-order counts under the same rule. The audit scores are confidential and are loaded into the database only — never into the page or the repository.
+- The day an activity is marked done is recorded (`doneOn`) for the on-time measure; work marked done before this release counts as unmeasured.
+
 ## 5. What changes in the app
 
 1. **Sign-in screen** before the app loads; sign-out in the top bar; the session expires after inactivity.

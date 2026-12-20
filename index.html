@@ -7086,6 +7086,25 @@ function mmsSbuOpts(current, emptyLabel) {
 }
 
 /* ---------------- Control Tower (dashboard) ---------------- */
+function perfDashCard() {
+  const scope = perfScope();
+  if (!scope) return '';
+  const key = cloud.me.enroll + '|' + perfMonth();
+  if (perf.key !== key) setTimeout(() => perfLoad(false), 0);
+  const all = perf.key === key ? perf.rows.filter(x => !x.shown.none) : [];
+  const avg = f => all.length ? (all.reduce((a, x) => a + f(x), 0) / all.length).toFixed(1) : '—';
+  const counts = PERF_BANDS.map(b => [b, all.filter(x => perfBand(x.shown.composite).label === b.label).length]);
+  const max = Math.max(1, ...counts.map(c => c[1]));
+  const tone = { success: 'green', info: 'blue', warning: 'amber', danger: 'red' };
+  return `<div class="card mt-16">
+      <div class="card-head">
+        <div><h3>People — effectiveness &amp; efficiency</h3><p class="card-sub">${scope.all ? 'Everyone' : scope.lead ? 'Your function' : 'Your own score'} · this month · effectiveness ${avg(x => x.shown.eff)} / 50 · efficiency ${avg(x => x.shown.effi)} / 50 · composite ${avg(x => x.shown.composite)} / 100</p></div>
+        <button type="button" class="btn sm" data-action="goto" data-view="people">Open scorecard</button>
+      </div>
+      ${all.length ? counts.map(c => mmsBar(c[0].label, c[1], max, tone[c[0].tone] || 'blue')).join('') : `<p class="muted small">${perf.loading || perf.key !== key ? 'Loading scores…' : esc(perf.error || 'No people to show.')}</p>`}
+    </div>`;
+}
+
 function renderDashboard() {
   const m = metrics();
   const mk = marketingMetrics();
@@ -7165,6 +7184,8 @@ function renderDashboard() {
 
     <div class="callout mt-16">${icon('shield', 18)}<div><strong>Guardrails:</strong> no currency (use %, ratios, counts, tiers, timeframes) · aligned, not certified (ISO 9001 clause families) · role-title owners only, no personal data · targets are variables re-set each cycle · decision rights respected (CBDO / CFO / Legal / Internal Audit).</div></div>
 
+    ${perfDashCard()}
+
     <div class="grid-2 mt-16">
       <div class="card">
         <div class="card-head">
@@ -7221,6 +7242,283 @@ function renderDashboard() {
       </div>
     </div>
   `;
+}
+
+/* ---------------- People Scorecard: effectiveness & efficiency ----------------
+   Same rubric as the manpower audit (section 23): effectiveness /50 + efficiency /50,
+   composite = 70% effectiveness + 30% efficiency, same bands. The live score comes from
+   what people log here; until there is enough of it, the audit score carries the weight. */
+const PERF_OBJECTIVES = ['Revenue', 'Market Share', 'Brand Equity'];
+const PERF_BANDS = [
+  { min: 80, label: 'Exemplary', tone: 'success' }, { min: 65, label: 'Strong', tone: 'success' },
+  { min: 50, label: 'Adequate', tone: 'info' }, { min: 35, label: 'Developing', tone: 'warning' }, { min: 0, label: 'Weak', tone: 'danger' }];
+const PERF_PARTS = {
+  eff: [
+    { key: 'link', label: 'Objective linkage', max: 25, how: 'Hours on done work tagged Revenue, Brand Equity or Market Share ÷ all done hours (untagged work counts half)' },
+    { key: 'verified', label: 'Verified outcome', max: 15, how: 'Done items approved by the sign-off person ÷ done items' },
+    { key: 'innov', label: 'Innovation', max: 10, how: 'Innovative hours ÷ done hours — full marks at 30% or more' }],
+  effi: [
+    { key: 'completion', label: 'Completion', max: 15, how: 'Done ÷ due in the period' },
+    { key: 'ontime', label: 'On time', max: 15, how: 'Marked done on or before its date ÷ done (where the date it was done is known)' },
+    { key: 'rft', label: 'Right first time', max: 10, how: 'Approved without a revision ÷ first submissions decided' },
+    { key: 'resp', label: 'Responsiveness', max: 5, how: 'Task orders received within 2 days and revisions resubmitted within 3 days' },
+    { key: 'evid', label: 'Evidence attached', max: 5, how: 'Done items with evidence ÷ done items' }]
+};
+const PERF_FULL_CONFIDENCE = 10;   /* done items before the live score carries full weight */
+const perf = { key: '', loading: false, error: '', rows: [], from: '', to: '' };
+
+function perfBand(score) { return PERF_BANDS.find(b => score >= b.min) || PERF_BANDS[PERF_BANDS.length - 1]; }
+function perfComposite(eff, effi) { return Math.round((eff * 2 * 0.7 + effi * 2 * 0.3) * 10) / 10; }
+function perfMonth() { return F('people.month') || todayISO().slice(0, 7); }
+function perfPeriod(month) {
+  const y = +month.slice(0, 4), m = +month.slice(5, 7);
+  const from = month + '-01', to = month + '-' + pad2(new Date(y, m, 0).getDate());
+  const today = todayISO();
+  return { from, to, cutoff: to < today ? to : today };
+}
+/* who the viewer may see — the database enforces the same rule */
+function perfScope() {
+  if (!cloudSignedIn()) return null;
+  const me = cloud.me, r = me.role;
+  const act = cloud.roster.filter(e => e.active !== false);
+  if (r === 'oversight' || r === 'admin' || (r === 'leadership' && !isGuest())) return { all: true, people: act };
+  if (isGuest()) return null;
+  if (r === 'lead') return { all: false, lead: true, people: act.filter(e => e.function_key === me.function_key) };
+  return { all: false, people: act.filter(e => e.enroll === me.enroll) };
+}
+function perfDays(from, to) {
+  const out = [], d = parseLocalDate(from), end = parseLocalDate(to);
+  if (!d || !end) return out;
+  for (; d <= end; d.setDate(d.getDate() + 1)) out.push(todayISOOf(d));
+  return out;
+}
+/* each due occurrence of an activity in the period, up to today */
+function perfUnits(cal, from, cutoff) {
+  const units = [];
+  if (cutoff < from) return units;
+  const days = perfDays(from, cutoff);
+  (cal || []).forEach(c => {
+    if (!c || !c.date) return;
+    const hours = Math.max(0.5, parseFloat(c.hours) || 1);
+    if ((c.frequency || 'once') === 'once' && c.timeline === 'range' && c.endDate) {
+      if (c.endDate >= from && c.endDate <= cutoff) units.push({ c, ds: c.endDate, hours, done: calStatusOn(c, c.endDate) === 'done' || (c.status || '') === 'done' });
+      return;
+    }
+    days.forEach(ds => { if (ds >= c.date && calOccursOn(c, ds)) units.push({ c, ds, hours, done: calStatusOn(c, ds) === 'done' }); });
+  });
+  return units;
+}
+function perfDoneOn(c, ds) { const m = c.doneOn || {}; return m[ds] || m._ || ''; }
+function perfLive(cal, st, period) {
+  st = st || {};
+  const units = perfUnits(cal, period.from, period.cutoff);
+  const done = units.filter(u => u.done);
+  const sumH = list => list.reduce((a, u) => a + u.hours, 0);
+  const doneH = sumH(done);
+  const linked = done.reduce((a, u) => a + u.hours * (PERF_OBJECTIVES.indexOf(u.c.objective) !== -1 ? 1 : 0.5), 0);
+  const innovH = sumH(done.filter(u => u.c.category === 'Innovative'));
+  const timed = done.filter(u => perfDoneOn(u.c, u.ds));
+  const onTime = timed.filter(u => perfDoneOn(u.c, u.ds) <= u.ds).length;
+  const respBase = (st.orders || 0) + (st.revisions || 0);
+  const r = {   /* each a 0–1 ratio; 0.5 where nothing can be measured yet */
+    link: doneH ? linked / doneH : 0,
+    verified: done.length ? Math.min(1, (st.approved || 0) / done.length) : 0,
+    innov: doneH ? Math.min(1, innovH / doneH / 0.3) : 0,
+    completion: units.length ? done.length / units.length : 0.5,
+    ontime: timed.length ? onTime / timed.length : 0.5,
+    rft: st.first_decided ? st.first_ok / st.first_decided : 0.5,
+    resp: respBase ? ((st.orders_fast || 0) + (st.revisions_fast || 0)) / respBase : 0.5,
+    evid: done.length ? done.filter(u => String(u.c.evidence || '').trim()).length / done.length : 0.5
+  };
+  const pts = {};
+  PERF_PARTS.eff.concat(PERF_PARTS.effi).forEach(p => { pts[p.key] = Math.round(r[p.key] * p.max * 10) / 10; });
+  const eff = PERF_PARTS.eff.reduce((a, p) => a + pts[p.key], 0);
+  const effi = PERF_PARTS.effi.reduce((a, p) => a + pts[p.key], 0);
+  const overdue = units.filter(u => !u.done && u.ds < todayISO());
+  return { eff, effi, composite: perfComposite(eff, effi), pts, ratio: r, units, done, overdue, doneH, innovH, timed: timed.length, onTime };
+}
+function perfBlend(live, base) {
+  const conf = Math.min(1, live.done.length / PERF_FULL_CONFIDENCE);
+  if (!base && !live.done.length) return { eff: 0, effi: 0, composite: 0, conf: 0, none: true };
+  if (!base) return { eff: live.eff, effi: live.effi, composite: live.composite, conf, liveOnly: true };
+  const b = { eff: +base.eff, effi: +base.effi, composite: +base.composite };
+  const mix = (x, y) => Math.round((conf * x + (1 - conf) * y) * 10) / 10;
+  return { eff: mix(live.eff, b.eff), effi: mix(live.effi, b.effi), composite: mix(live.composite, b.composite), conf, liveOnly: false };
+}
+async function perfLoad(force) {
+  const scope = perfScope();
+  const month = perfMonth();
+  const key = (cloud.me ? cloud.me.enroll : '') + '|' + month;
+  if (!scope || perf.loading || (!force && perf.key === key)) return;
+  perf.loading = true; perf.error = '';
+  try {
+    const p = perfPeriod(month);
+    const ids = scope.people.map(e => e.enroll);
+    const [bs, ss, cs] = await Promise.all([
+      cloud.sb.from('perf_baseline').select('enroll,eff,effi,composite,raters,source'),
+      cloud.sb.rpc('perf_stats', { p_from: p.from, p_to: p.to }),
+      ids.length ? cloud.sb.from('employee_state').select('enroll,data').in('enroll', ids) : Promise.resolve({ data: [] })]);
+    const err = bs.error || ss.error || cs.error;
+    if (err) throw err;
+    const base = {}, stats = {}, cal = {};
+    (bs.data || []).forEach(x => { base[x.enroll] = x; });
+    (ss.data || []).forEach(x => { stats[x.enroll] = x; });
+    (cs.data || []).forEach(x => { cal[x.enroll] = (x.data && x.data.calendar) || []; });
+    perf.rows = scope.people.map(e => {
+      const own = cloud.me && e.enroll === cloud.me.enroll && cloud.viewing === cloud.me.name ? state.calendar : null;
+      const logged = !!(own || cal[e.enroll]);
+      const live = perfLive(own || cal[e.enroll] || [], stats[e.enroll], p);
+      const b = base[e.enroll] || null;
+      const shown = perfBlend(live, b);
+      return { e, live, base: b, shown, logged, stats: stats[e.enroll] || {} };
+    }).sort((a, b) => (a.shown.none - b.shown.none) || (b.shown.composite - a.shown.composite));
+    perf.from = p.from; perf.to = p.to; perf.key = key;
+  } catch (e) {
+    perf.error = (e && e.message) || String(e);
+    perf.key = key;
+  } finally {
+    perf.loading = false;
+  }
+  if (ui.view === 'people' || ui.view === 'dashboard') renderView();
+}
+function perfFlags(x) {
+  const f = [];
+  if (!x.logged || !x.live.units.length) f.push(badge('No activity logged', 'neutral'));
+  else if (!x.live.done.length) f.push(badge('Nothing done yet', 'warning'));
+  if (x.live.overdue.length) f.push(badge(x.live.overdue.length + ' overdue', 'danger'));
+  if (x.stats.revisions) f.push(badge(x.stats.revisions + ' revision' + (x.stats.revisions === 1 ? '' : 's'), 'warning'));
+  return f.join(' ');
+}
+function perfDelta(x) {
+  if (!x.base) return '<span class="muted small">no audit score</span>';
+  const d = Math.round((x.shown.composite - x.base.composite) * 10) / 10;
+  const t = d > 0 ? 'positive' : d < 0 ? 'negative' : 'muted';
+  return `<span class="${t === 'muted' ? 'muted' : ''}" style="${t === 'positive' ? 'color:var(--success, #15803d)' : t === 'negative' ? 'color:var(--danger, #b91c1c)' : ''}">${d > 0 ? '▲ ' : d < 0 ? '▼ ' : ''}${Math.abs(d).toFixed(1)}</span>`;
+}
+function perfMonthOptions() {
+  const out = [], d = new Date();
+  d.setDate(1);
+  for (let i = 0; i < 12; i++) {
+    const v = d.getFullYear() + '-' + pad2(d.getMonth() + 1);
+    out.push({ value: v, label: d.toLocaleString('en-GB', { month: 'long', year: 'numeric' }) });
+    d.setMonth(d.getMonth() - 1);
+  }
+  return out;
+}
+function renderPeople() {
+  const scope = perfScope();
+  const head = pageHead('Marketing Control Tower', 'People Scorecard', 'Effectiveness & efficiency per person — the manpower-audit rubric, scored live from activities, sign-offs and task orders', '');
+  if (!scope) return head + emptyState('users', 'Sign in to see the scorecard', 'Scores are shown to the person, their Function Lead, and Strategic oversight / leadership.');
+  const month = perfMonth();
+  const key = cloud.me.enroll + '|' + month;
+  if (perf.key !== key) { setTimeout(() => perfLoad(false), 0); return head + `<p class="muted">Loading scores…</p>`; }
+  if (perf.error) return head + `<div class="callout">${icon('alert', 18)}<div><strong>Scores could not be loaded.</strong> ${esc(perf.error)}</div></div>`;
+  const fq = F('people.fn'), bq = F('people.band'), q = F('people.q').toLowerCase();
+  const rows = perf.rows.filter(x => (!fq || x.e.function_key === fq) && (!bq || (!x.shown.none && perfBand(x.shown.composite).label === bq)) &&
+    (!q || (x.e.name + ' ' + (x.e.designation || '')).toLowerCase().includes(q)));
+  const avg = (list, f) => list.length ? Math.round(list.reduce((a, x) => a + f(x), 0) / list.length * 10) / 10 : 0;
+  const all = perf.rows.filter(x => !x.shown.none);
+  const bandCount = l => all.filter(x => perfBand(x.shown.composite).label === l).length;
+  const logged = all.filter(x => x.live.done.length).length;
+  const kpis = [
+    kpiCard('target', 'blue', 'Avg effectiveness', avg(all, x => x.shown.eff).toFixed(1) + ' / 50', 'Audit average ' + avg(all.filter(x => x.base), x => +x.base.eff).toFixed(1)),
+    kpiCard('activity', 'purple', 'Avg efficiency', avg(all, x => x.shown.effi).toFixed(1) + ' / 50', 'Audit average ' + avg(all.filter(x => x.base), x => +x.base.effi).toFixed(1)),
+    kpiCard('chart', 'green', 'Avg composite', avg(all, x => x.shown.composite).toFixed(1) + ' / 100', '70% effectiveness + 30% efficiency'),
+    kpiCard('users', 'amber', 'Scored on live work', logged + ' / ' + perf.rows.length, (perf.rows.length - all.length) + ' not scored yet (no audit score, no done work)'),
+    kpiCard('sparkle', 'green', 'Strong or better', bandCount('Exemplary') + bandCount('Strong'), bandCount('Adequate') + ' adequate · ' + (bandCount('Developing') + bandCount('Weak')) + ' developing / weak')
+  ].join('');
+  const fnKeys = Object.keys(FN_KEYS).filter(k => all.some(x => x.e.function_key === k));
+  const fnCards = scope.all ? `<div class="stat-grid mt-16">${fnKeys.map(k => {
+    const l = all.filter(x => x.e.function_key === k);
+    const c = avg(l, x => x.shown.composite), b = perfBand(c);
+    return statCard(FN_KEYS[k], c.toFixed(1), l.length + ' people · ' + b.label, b.tone === 'danger' ? 'danger' : b.tone === 'warning' ? 'warning' : 'success');
+  }).join('')}</div>` : '';
+  const dropped = all.filter(x => x.base && x.live.done.length && perfBand(x.shown.composite).min < perfBand(+x.base.composite).min);
+  const silent = perf.rows.filter(x => !x.live.done.length);
+  const attention = (dropped.length || silent.length) && scope.people.length > 1 ? `<div class="callout mt-16">${icon('flag', 18)}<div><strong>Needs attention:</strong>
+      ${dropped.length ? dropped.length + ' dropped a band since the audit (' + dropped.slice(0, 6).map(x => esc(x.e.name)).join(', ') + (dropped.length > 6 ? '…' : '') + ')' : ''}
+      ${dropped.length && silent.length ? ' · ' : ''}${silent.length ? silent.length + ' with no done work logged this month' : ''}</div></div>` : '';
+  const trs = rows.map((x, i) => {
+    if (x.shown.none) return `<tr>
+      <td class="num">—</td>
+      <td><div class="cell-title">${esc(x.e.name)}</div><div class="cell-sub">${esc(x.e.designation || '')} · ${esc(FN_KEYS[x.e.function_key] || x.e.function_key)}</div></td>
+      <td class="num">—</td><td class="num">—</td><td class="num">—</td><td>${badge('Not scored', 'neutral')}</td><td class="num">—</td><td class="num"><span class="muted small">no audit score</span></td>
+      <td class="nowrap">0%<div class="cell-sub">${x.live.done.length} done / ${x.live.units.length} due</div></td><td>${perfFlags(x)}</td><td></td></tr>`;
+    const b = perfBand(x.shown.composite);
+    return `<tr>
+      <td class="num">${all.indexOf(x) + 1}</td>
+      <td><div class="cell-title">${esc(x.e.name)}</div><div class="cell-sub">${esc(x.e.designation || '')} · ${esc(FN_KEYS[x.e.function_key] || x.e.function_key)}</div></td>
+      <td class="num"><b>${x.shown.eff.toFixed(1)}</b></td>
+      <td class="num"><b>${x.shown.effi.toFixed(1)}</b></td>
+      <td class="num"><b>${x.shown.composite.toFixed(1)}</b></td>
+      <td>${badge(b.label, b.tone)}</td>
+      <td class="num">${x.base ? (+x.base.composite).toFixed(1) : '—'}</td>
+      <td class="num">${perfDelta(x)}</td>
+      <td class="nowrap"><span title="Weight of the live score">${Math.round(x.shown.conf * 100)}%</span><div class="cell-sub">${x.live.done.length} done / ${x.live.units.length} due</div></td>
+      <td>${perfFlags(x)}</td>
+      <td class="right"><button type="button" class="btn sm" data-action="perf-person" data-id="${esc(x.e.enroll)}">Details</button></td>
+    </tr>`;
+  }).join('');
+  const fnOpts = fnKeys.map(k => ({ value: k, label: FN_KEYS[k] }));
+  return `${head}
+    <div class="kpi-grid">${kpis}</div>
+    ${fnCards}
+    ${attention}
+    <div class="toolbar mt-16">
+      ${searchInput('people.q', 'Search people…')}
+      ${filterSelect('people.month', perfMonthOptions(), 'This month')}
+      ${scope.all ? filterSelect('people.fn', fnOpts, 'All functions') : ''}
+      ${filterSelect('people.band', PERF_BANDS.map(b => ({ value: b.label, label: b.label })), 'All bands')}
+      <div class="toolbar-spacer"></div>
+      <button type="button" class="btn sm" data-action="perf-reload">${icon('activity', 14)}<span>Refresh</span></button>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th class="num">#</th><th>Employee</th><th class="num">Effectiveness /50</th><th class="num">Efficiency /50</th><th class="num">Composite /100</th><th>Band</th><th class="num">Audit</th><th class="num">Change</th><th>Live weight</th><th>Flags</th><th></th></tr></thead>
+        <tbody>${trs || `<tr><td colspan="11">${emptyState('users', 'No people match', 'Adjust the filters.')}</td></tr>`}</tbody>
+      </table>
+    </div>
+    <div class="callout mt-16">${icon('clipboard', 18)}<div><strong>How the score works.</strong> Effectiveness /50 = objective linkage 25 + verified outcome 15 + innovation 10. Efficiency /50 = completion 15 + on time 15 + right first time 10 + responsiveness 5 + evidence 5. Composite = 70% effectiveness + 30% efficiency; bands as in the manpower audit (Exemplary 80+, Strong 65, Adequate 50, Developing 35). Each person starts from their audit score (average of the three raters); the live score takes over as done work is logged — full weight at ${PERF_FULL_CONFIDENCE} done items in the month. Parts that cannot be measured yet count at half.</div></div>`;
+}
+function perfPersonModal(enroll) {
+  const x = perf.rows.find(r => r.e.enroll === enroll);
+  if (!x) return;
+  const b = perfBand(x.shown.composite);
+  const partRows = (list, dim) => list.map(p => `<tr><td>${esc(dim)}</td><td><div class="cell-title">${esc(p.label)}</div><div class="cell-sub">${esc(p.how)}</div></td>
+      <td class="num">${Math.round(x.live.ratio[p.key] * 100)}%</td><td class="num"><b>${x.live.pts[p.key].toFixed(1)}</b> / ${p.max}</td></tr>`).join('');
+  const raters = x.base && x.base.raters ? Object.keys(x.base.raters).map(k => k + ' ' + x.base.raters[k].comp).join(' · ') : '';
+  const recent = x.live.overdue.slice(0, 8).map(u => `<li>${badge('Overdue', 'danger')} ${esc(u.c.activity || '')} <span class="muted small">${esc(fmtDate(u.ds))}</span></li>`)
+    .concat(x.live.done.slice(-8).reverse().map(u => `<li>${badge('Done', 'success')} ${esc(u.c.activity || '')} <span class="muted small">${esc(fmtDate(u.ds))} · ${esc(u.c.objective || 'no objective')} · ${esc(u.c.category || '')}</span></li>`)).join('');
+  $('#modalRoot').innerHTML = `<div class="modal-overlay" data-modal-overlay><div class="modal lg" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <div><h2>${esc(x.e.name)}</h2><p>${esc(x.e.designation || '')} · ${esc(FN_KEYS[x.e.function_key] || '')} · ${esc(fmtDate(perf.from))} – ${esc(fmtDate(perf.to))}</p></div>
+      <button type="button" class="icon-btn" data-action="close-modal" aria-label="Close">${icon('close', 18)}</button>
+    </div>
+    <div class="modal-body">
+      <div class="stat-grid">
+        ${statCard('Effectiveness', x.shown.eff.toFixed(1) + ' / 50', 'live ' + x.live.eff.toFixed(1) + (x.base ? ' · audit ' + (+x.base.eff).toFixed(1) : ''))}
+        ${statCard('Efficiency', x.shown.effi.toFixed(1) + ' / 50', 'live ' + x.live.effi.toFixed(1) + (x.base ? ' · audit ' + (+x.base.effi).toFixed(1) : ''))}
+        ${statCard('Composite', x.shown.composite.toFixed(1) + ' / 100', b.label, b.tone === 'danger' ? 'danger' : b.tone === 'warning' ? 'warning' : 'success')}
+        ${statCard('Live weight', Math.round(x.shown.conf * 100) + '%', x.live.done.length + ' done of ' + x.live.units.length + ' due')}
+      </div>
+      ${x.base ? `<p class="muted small mt-12">Audit score ${(+x.base.composite).toFixed(1)} (${esc(perfBand(+x.base.composite).label)})${raters ? ' — ' + esc(raters) : ''}. Shown score = ${Math.round(x.shown.conf * 100)}% live + ${100 - Math.round(x.shown.conf * 100)}% audit.</p>` : `<p class="muted small mt-12">No audit score on file — the live score is shown as it is.</p>`}
+      <div class="table-wrap flat mt-12"><table class="data-table">
+        <thead><tr><th>Dimension</th><th>Part — how it is measured</th><th class="num">Ratio</th><th class="num">Points</th></tr></thead>
+        <tbody>${partRows(PERF_PARTS.eff, 'Effectiveness')}${partRows(PERF_PARTS.effi, 'Efficiency')}</tbody>
+      </table></div>
+      <p class="muted small mt-12">This month: ${x.live.done.length} done, ${x.live.overdue.length} overdue, ${x.live.doneH} done hours (${x.live.innovH} innovative) · sign-off: ${x.stats.approved || 0} approved, ${x.stats.revisions || 0} revisions · task orders: ${x.stats.orders || 0} received${x.stats.orders ? ' (' + (x.stats.orders_fast || 0) + ' within 2 days)' : ''}.</p>
+      ${recent ? `<h3 class="mt-16">Activities behind the score</h3><ul style="list-style:none;padding:0;margin:8px 0;display:grid;gap:6px">${recent}</ul>` : ''}
+    </div>
+    <div class="modal-foot"><button type="button" class="btn" data-action="close-modal">Close</button></div>
+  </div></div>`;
+  document.body.classList.add('modal-open');
+}
+/* remember the day an occurrence was marked done, for the on-time measure */
+function perfStampDone(c, ds, value) {
+  const isSingle = (c.frequency || 'once') === 'once' && c.timeline !== 'range';
+  const k = isSingle || !ds || ((c.frequency || 'once') === 'once' && c.timeline === 'range') ? '_' : ds;
+  if (value === 'done') { if (!c.doneOn) c.doneOn = {}; if (!c.doneOn[k]) c.doneOn[k] = todayISO(); }
+  else if (c.doneOn) delete c.doneOn[k];
 }
 
 /* ---------------- Process Architecture ---------------- */
@@ -9449,6 +9747,7 @@ function calColor(c) {
 
 /* set one day's status (or the whole activity's, for a one-off) */
 function calSetStatus(c, ds, value) {
+  perfStampDone(c, ds, value);
   const isSingle = (c.frequency || 'once') === 'once' && c.timeline !== 'range';
   if (isSingle || !ds) { c.status = value; return; }
   if (!c.statusOverrides) c.statusOverrides = {};
@@ -10416,6 +10715,7 @@ const VIEWS = {
   martech: { title: 'MarTech Stack', render: renderMartech },
   techbyfunction: { title: 'Technology by Function', render: renderTechByFunction },
   dashboard: { title: 'Control Tower', render: renderDashboard },
+  people: { title: 'People Scorecard', render: renderPeople },
   framework: { title: 'System Overview', render: renderFramework },
   processes: { title: 'Process Architecture', render: renderProcesses },
   gateway: { title: 'Brand Custodian Gateway', render: renderGateway },
@@ -10442,6 +10742,7 @@ Object.keys(FN_KEYS).forEach(k => { VIEWS['fn-' + k] = { title: FN_KEYS[k], rend
 const NAV = [
   { section: 'Home', items: [
     { view: 'dashboard', label: 'Control Tower', icon: 'dashboard' },
+    { view: 'people', label: 'People Scorecard', icon: 'users' },
     { view: 'myfn', label: 'My Function', icon: 'target' },
     { view: 'tasks', label: 'My Tasks', icon: 'check' },
     { view: 'calendar', label: 'Calendar', icon: 'calendar' },
@@ -11144,8 +11445,8 @@ function calendarForm(cal, prefill) {
     submitLabel: isEdit ? 'Save changes' : mode === 'task' ? 'Add task' : 'Add activity',
     onSubmit(v) {
       if (normalizeCalValues(v) === false) return false;
-      if (isEdit) { const prevSt = cal.status || 'not_started'; Object.assign(cal, v); toast('Activity updated.'); signoffOnStatus(cal, prevSt, cal.status, null); }
-      else { state.calendar.push(Object.assign({ id: uid('cal') }, v)); toast('Activity added.'); }
+      if (isEdit) { const prevSt = cal.status || 'not_started'; Object.assign(cal, v); if ((v.status || 'not_started') !== prevSt) perfStampDone(cal, null, v.status); toast('Activity updated.'); signoffOnStatus(cal, prevSt, cal.status, null); }
+      else { const nc = Object.assign({ id: uid('cal') }, v); if (v.status === 'done') perfStampDone(nc, null, 'done'); state.calendar.push(nc); toast('Activity added.'); }
       if (v.date) {
         const d = parseLocalDate(v.date);
         if (d) ui.calMonth = { year: d.getFullYear(), month: d.getMonth() };
@@ -11174,6 +11475,8 @@ function handleAction(action, id, el) {
     case 'desktop-notify': desktopToggle(); return;
     case 'so-seen-all': signoffMarkSeen(soUnseen().map(x => x.id)); return;
     case 'so-resubmit': signoffResubmit(id); return;
+    case 'perf-person': perfPersonModal(id); return;
+    case 'perf-reload': perf.key = ''; perfLoad(true); renderView(); return;
     case 'open-activity': openActivityFromNotice(el.dataset.cal, el.dataset.date); return;
     case 'open-order-activity': {
       const c = (state.calendar || []).find(a => a.orderId === id);

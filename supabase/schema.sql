@@ -539,3 +539,70 @@ do $$ begin
     grant execute on all functions in schema app to supabase_auth_admin;
   end if;
 end $$;
+-- ---------------------------------------------------------------------
+-- People scorecard: effectiveness & efficiency.
+-- perf_baseline holds each person's score from the manpower audit (average of the
+-- three raters). The live score is worked out in the app from activities, sign-offs
+-- and task orders; perf_stats() gives the sign-off and task-order counts.
+-- Who may see a person's scores: the person, oversight / admin, leadership on the
+-- team list (not unlisted company addresses), and a Function Lead for their function.
+-- ---------------------------------------------------------------------
+create table if not exists public.perf_baseline (
+  enroll      text primary key references public.employees(enroll) on delete cascade,
+  eff         numeric(5,2) not null check (eff between 0 and 50),     -- effectiveness /50
+  effi        numeric(5,2) not null check (effi between 0 and 50),    -- efficiency /50
+  composite   numeric(5,2) not null check (composite between 0 and 100),
+  raters      jsonb,                                                  -- each rater's reading
+  source      text,
+  updated_at  timestamptz not null default now()
+);
+alter table public.perf_baseline enable row level security;
+
+create or replace function app.can_see_perf(p_enroll text) returns boolean
+language sql stable security definer set search_path = public, app as $$
+  select coalesce(
+    p_enroll = app.my_enroll()
+    or app.my_role() in ('oversight','admin')
+    or (app.my_role() = 'leadership' and app.my_enroll() not like 'guest:%')
+    or (app.my_role() = 'lead' and app.fn_of(p_enroll) = app.my_fn()), false)
+$$;
+
+drop policy if exists pb_read  on public.perf_baseline;
+drop policy if exists pb_write on public.perf_baseline;
+create policy pb_read  on public.perf_baseline for select to authenticated using (app.can_see_perf(enroll));
+create policy pb_write on public.perf_baseline for all to authenticated
+  using (app.my_role() = 'admin') with check (app.my_role() = 'admin');
+
+-- Sign-off and task-order counts for a period, per person the caller may see.
+create or replace function public.perf_stats(p_from date, p_to date)
+returns table (enroll text, approved integer, first_decided integer, first_ok integer,
+               revisions integer, revisions_fast integer, orders integer, orders_fast integer)
+language sql stable security definer set search_path = public, app as $$
+  with ppl as (select e.enroll from public.employees e where e.active and app.can_see_perf(e.enroll)),
+  so as (
+    select s.* from public.signoff_events s join ppl on ppl.enroll = s.owner_enroll
+    where s.kind = 'done' and coalesce(s.occ_date, s.created_at::date) between p_from and p_to),
+  od as (
+    select t.* from public.task_orders t join ppl on ppl.enroll = t.to_enroll
+    where t.created_at::date between p_from and p_to)
+  select ppl.enroll,
+    (select count(*) from so where so.owner_enroll = ppl.enroll and so.decision = 'approved')::int,
+    (select count(*) from so where so.owner_enroll = ppl.enroll and so.prev_id is null and so.decision <> 'pending')::int,
+    (select count(*) from so where so.owner_enroll = ppl.enroll and so.prev_id is null and so.decision = 'approved')::int,
+    (select count(*) from so where so.owner_enroll = ppl.enroll and so.decision = 'revision')::int,
+    (select count(*) from so where so.owner_enroll = ppl.enroll and so.decision = 'revision'
+       and exists (select 1 from public.signoff_events r where r.prev_id = so.id
+                   and r.created_at <= so.decided_at + interval '3 days'))::int,
+    (select count(*) from od where od.to_enroll = ppl.enroll)::int,
+    (select count(*) from od where od.to_enroll = ppl.enroll and od.received_at is not null
+       and od.received_at <= od.created_at + interval '2 days')::int
+  from ppl
+$$;
+
+grant select on public.perf_baseline to authenticated;
+grant insert, update, delete on public.perf_baseline to authenticated;
+revoke all on public.perf_baseline from anon;
+revoke execute on function public.perf_stats(date, date) from public, anon;
+grant execute on function public.perf_stats(date, date) to authenticated;
+revoke execute on function app.can_see_perf(text) from public, anon;
+grant execute on function app.can_see_perf(text) to authenticated;
