@@ -7258,7 +7258,7 @@ const PERF_PARTS = {
     { key: 'verified', label: 'Verified outcome', max: 15, how: 'Done items approved by the sign-off person ÷ done items' },
     { key: 'innov', label: 'Innovation', max: 10, how: 'Innovative hours ÷ done hours — full marks at 30% or more' }],
   effi: [
-    { key: 'completion', label: 'Completion', max: 15, how: 'Done ÷ due in the period' },
+    { key: 'completion', label: 'Completion', max: 15, how: 'Done ÷ due in the period — a daily routine counts once a week; routines count only once ticked at least once' },
     { key: 'ontime', label: 'On time', max: 15, how: 'Marked done on or before its date ÷ done (where the date it was done is known)' },
     { key: 'rft', label: 'Right first time', max: 10, how: 'Approved without a revision ÷ first submissions decided' },
     { key: 'resp', label: 'Responsiveness', max: 5, how: 'Task orders received within 2 days and revisions resubmitted within 3 days' },
@@ -7293,32 +7293,58 @@ function perfDays(from, to) {
   return out;
 }
 /* each due occurrence of an activity in the period, up to today */
-function perfUnits(cal, from, cutoff) {
+function perfNameKey(n) { return String(n || '').split(' (')[0].toLowerCase().replace(/[^a-z]/g, ''); }
+/* the person's own work: activities with no owner set, or owned by them */
+function perfIsOwn(c, person) { return !c.owner || !person || perfNameKey(c.owner) === perfNameKey(person); }
+/* a daily or weekly routine (usually loaded from the JD) counts only once it has been ticked done at least once */
+function perfRoutineUsed(c) {
+  if ((c.status || '') === 'done') return true;
+  if (c.doneOn && Object.keys(c.doneOn).length) return true;
+  const o = c.statusOverrides || {};
+  return Object.keys(o).some(k => o[k] === 'done');
+}
+function perfWeekStart(ds) { const d = parseLocalDate(ds); d.setDate(d.getDate() - d.getDay()); return todayISOOf(d); }
+/* each due item of the person's activities in the period, up to today.
+   One-off and monthly items count per occurrence; a weekly routine per occurrence once it is in use;
+   a daily routine once per week (done if ticked on any day of that week) once it is in use. */
+function perfUnits(cal, from, cutoff, person) {
   const units = [];
   if (cutoff < from) return units;
   const days = perfDays(from, cutoff);
   (cal || []).forEach(c => {
-    if (!c || !c.date) return;
+    if (!c || !c.date || !perfIsOwn(c, person)) return;
     const hours = Math.max(0.5, parseFloat(c.hours) || 1);
-    if ((c.frequency || 'once') === 'once' && c.timeline === 'range' && c.endDate) {
+    const freq = c.frequency || 'once';
+    if (freq === 'once' && c.timeline === 'range' && c.endDate) {
       if (c.endDate >= from && c.endDate <= cutoff) units.push({ c, ds: c.endDate, hours, done: calStatusOn(c, c.endDate) === 'done' || (c.status || '') === 'done' });
       return;
     }
-    days.forEach(ds => { if (ds >= c.date && calOccursOn(c, ds)) units.push({ c, ds, hours, done: calStatusOn(c, ds) === 'done' }); });
+    if ((freq === 'daily' || freq === 'weekly') && !perfRoutineUsed(c)) return;
+    const occ = days.filter(ds => ds >= c.date && calOccursOn(c, ds));
+    if (freq === 'daily') {
+      const weeks = {};
+      occ.forEach(ds => { const w = perfWeekStart(ds); (weeks[w] = weeks[w] || []).push(ds); });
+      Object.keys(weeks).forEach(w => {
+        const list = weeks[w], doneDays = list.filter(ds => calStatusOn(c, ds) === 'done');
+        units.push({ c, ds: list[list.length - 1], dsDone: doneDays[0], hours: hours * Math.max(1, doneDays.length), done: doneDays.length > 0, week: true });
+      });
+      return;
+    }
+    occ.forEach(ds => units.push({ c, ds, hours, done: calStatusOn(c, ds) === 'done' }));
   });
   return units;
 }
 function perfDoneOn(c, ds) { const m = c.doneOn || {}; return m[ds] || m._ || ''; }
-function perfLive(cal, st, period) {
+function perfLive(cal, st, period, person) {
   st = st || {};
-  const units = perfUnits(cal, period.from, period.cutoff);
+  const units = perfUnits(cal, period.from, period.cutoff, person);
   const done = units.filter(u => u.done);
   const sumH = list => list.reduce((a, u) => a + u.hours, 0);
   const doneH = sumH(done);
   const linked = done.reduce((a, u) => a + u.hours * (PERF_OBJECTIVES.indexOf(u.c.objective) !== -1 ? 1 : 0.5), 0);
   const innovH = sumH(done.filter(u => u.c.category === 'Innovative'));
-  const timed = done.filter(u => perfDoneOn(u.c, u.ds));
-  const onTime = timed.filter(u => perfDoneOn(u.c, u.ds) <= u.ds).length;
+  const timed = done.filter(u => perfDoneOn(u.c, u.dsDone || u.ds));
+  const onTime = timed.filter(u => perfDoneOn(u.c, u.dsDone || u.ds) <= u.ds).length;
   const respBase = (st.orders || 0) + (st.revisions || 0);
   const r = {   /* each a 0–1 ratio; 0.5 where nothing can be measured yet */
     link: doneH ? linked / doneH : 0,
@@ -7367,7 +7393,7 @@ async function perfLoad(force) {
     perf.rows = scope.people.map(e => {
       const own = cloud.me && e.enroll === cloud.me.enroll && cloud.viewing === cloud.me.name ? state.calendar : null;
       const logged = !!(own || cal[e.enroll]);
-      const live = perfLive(own || cal[e.enroll] || [], stats[e.enroll], p);
+      const live = perfLive(own || cal[e.enroll] || [], stats[e.enroll], p, e.name);
       const b = base[e.enroll] || null;
       const shown = perfBlend(live, b);
       return { e, live, base: b, shown, logged, stats: stats[e.enroll] || {} };
@@ -7478,7 +7504,7 @@ function renderPeople() {
         <tbody>${trs || `<tr><td colspan="11">${emptyState('users', 'No people match', 'Adjust the filters.')}</td></tr>`}</tbody>
       </table>
     </div>
-    <div class="callout mt-16">${icon('clipboard', 18)}<div><strong>How the score works.</strong> Effectiveness /50 = objective linkage 25 + verified outcome 15 + innovation 10. Efficiency /50 = completion 15 + on time 15 + right first time 10 + responsiveness 5 + evidence 5. Composite = 70% effectiveness + 30% efficiency; bands as in the manpower audit (Exemplary 80+, Strong 65, Adequate 50, Developing 35). Each person starts from their audit score (average of the three raters); the live score takes over as done work is logged — full weight at ${PERF_FULL_CONFIDENCE} done items in the month. Parts that cannot be measured yet count at half.</div></div>`;
+    <div class="callout mt-16">${icon('clipboard', 18)}<div><strong>How the score works.</strong> Effectiveness /50 = objective linkage 25 + verified outcome 15 + innovation 10. Efficiency /50 = completion 15 + on time 15 + right first time 10 + responsiveness 5 + evidence 5. Composite = 70% effectiveness + 30% efficiency; bands as in the manpower audit (Exemplary 80+, Strong 65, Adequate 50, Developing 35). Each person starts from their audit score (average of the three raters); the live score takes over as done work is logged — full weight at ${PERF_FULL_CONFIDENCE} done items in the month. Parts that cannot be measured yet count at half. Only a person's own activities count (no owner, or owned by them). A daily or weekly routine from the JD counts only once it has been ticked done at least once, and a daily routine is judged once a week — done if ticked on any day that week.</div></div>`;
 }
 function perfPersonModal(enroll) {
   const x = perf.rows.find(r => r.e.enroll === enroll);
