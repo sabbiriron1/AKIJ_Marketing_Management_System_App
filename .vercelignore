@@ -1,0 +1,5 @@
+# Publish only the app. Everything else in this repository stays off the live site.
+/*
+!index.html
+!privacy.html
+!mlr.js

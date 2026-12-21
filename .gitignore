@@ -5,3 +5,12 @@ All Secrets.txt
 *Secret*.txt
 .env
 .env.*
+
+# Private or old files: kept on this computer, never committed or published
+All jds/
+All Marketing/
+AKIJ_Marketing_Management_System_App.html
+index_backup_original.html
+*.pdf
+*.docx
+SKILL*.md
