@@ -11127,7 +11127,7 @@ function archEngineSvg() {
     nodes += `<g class="arch-out ${o.tone}${ARCH.pick === k ? ' on' : ''}" data-action="arch-pick" data-key="${k}" role="button" tabindex="0" aria-label="${esc(o.label)}">
       <rect x="770" y="${y - 34}" width="220" height="68" rx="16"/>
       <text x="880" y="${y - 4}" text-anchor="middle" class="t1">${esc(o.label)}</text>
-      <text x="880" y="${y + 17}" text-anchor="middle" class="t2">Tap to explain</text></g>`;
+      <text x="880" y="${y + 17}" text-anchor="middle" class="t2">${ARCH.pick === k ? 'Explained below ↓' : 'Tap to explain'}</text></g>`;
   });
   return `<svg class="arch-engine" viewBox="0 0 1180 ${H}" role="img" aria-label="Nine marketing functions feed the Marketing Management System, which drives Marketing Led Revenue, Market Share and Brand Equity, reported to the MD">
     ${paths}${dots}${nodes}
@@ -11160,8 +11160,31 @@ function archHeadline(k) {
   }
   return '';
 }
-function archOverviewTab() {
+function archDetailCard() {
   const o = ARCH_OBJ[ARCH.pick] || ARCH_OBJ.revenue;
+  return `<div class="card arch-detail mt-16 ${o.tone}" id="arch-detail">
+      <div class="arch-detail-head"><span class="kpi-icon ${o.tone}">${icon(o.icon, 20)}</span><h2>${esc(o.label)}</h2></div>
+      <div class="arch-detail-grid">
+        <div><h4>What it means</h4><p>${esc(o.what)}</p></div>
+        <div><h4>How daily work links to it</h4><p>${esc(o.how)}</p></div>
+        <div><h4>How it is measured</h4><p>${esc(o.measure)}</p>${archHeadline(ARCH.pick)}</div>
+      </div>
+      <div class="mt-16"><button type="button" class="btn sm" data-action="switch-tab" data-view="architecture" data-tab="figures">${icon('chart', 15)}<span>See the figures</span></button></div>
+    </div>`;
+}
+/* pick an objective without redrawing the page, and bring its explanation into view */
+function archPick(k) {
+  if (!ARCH_OBJ[k]) return;
+  ARCH.pick = k;
+  const det = document.getElementById('arch-detail');
+  if (!det) { renderView(); return; }
+  document.querySelectorAll('.arch-out, .arch-obj').forEach(g => g.classList.toggle('on', g.dataset.key === k));
+  document.querySelectorAll('.arch-out .t2').forEach(t => { t.textContent = t.parentNode.dataset.key === k ? 'Explained below ↓' : 'Tap to explain'; });
+  det.outerHTML = archDetailCard();
+  const fresh = document.getElementById('arch-detail');
+  if (fresh) fresh.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+function archOverviewTab() {
   const live = archLiveCounts();
   const card = k => {
     const x = ARCH_OBJ[k], n = live && live[x.tag];
@@ -11175,15 +11198,7 @@ function archOverviewTab() {
     <div class="callout">${icon('target', 18)}<div><strong>Why this system exists.</strong> Marketing work is only worth doing if it builds revenue, market share or brand equity. In this system every activity, task order and sign-off is tagged to one of these three objectives, so the department can show exactly which work moved which result.</div></div>
     <div class="card arch-stage-card mt-16">${archEngineSvg()}</div>
     <div class="arch-obj-grid mt-16">${['revenue', 'share', 'equity'].map(card).join('')}</div>
-    <div class="card arch-detail mt-16 ${o.tone}">
-      <div class="arch-detail-head"><span class="kpi-icon ${o.tone}">${icon(o.icon, 20)}</span><h2>${esc(o.label)}</h2></div>
-      <div class="arch-detail-grid">
-        <div><h4>What it means</h4><p>${esc(o.what)}</p></div>
-        <div><h4>How daily work links to it</h4><p>${esc(o.how)}</p></div>
-        <div><h4>How it is measured</h4><p>${esc(o.measure)}</p>${archHeadline(ARCH.pick)}</div>
-      </div>
-      <div class="mt-16"><button type="button" class="btn sm" data-action="switch-tab" data-view="architecture" data-tab="figures">${icon('chart', 15)}<span>See the figures</span></button></div>
-    </div>
+    ${archDetailCard()}
     ${live ? `<p class="muted small mt-16">Live from everyone's calendars: ${live.Revenue.all + live['Market Share'].all + live['Brand Equity'].all} activities tagged to an objective${live.untagged ? ', ' + live.untagged + ' not tagged yet' : ''}. Untagged work counts only half in the scorecard's objective linkage.</p>` : ''}`;
 }
 
@@ -11414,6 +11429,7 @@ document.addEventListener('keydown', e => {
   if (ui.view !== 'architecture' || document.body.classList.contains('modal-open')) return;
   const t = e.target;
   if (t && (t.isContentEditable || /^(input|textarea|select)$/i.test(t.tagName) && t.type !== 'range')) return;
+  if ((e.key === 'Enter' || e.key === ' ') && t && t.dataset && t.dataset.action === 'arch-pick' && t.tagName.toLowerCase() === 'g') { e.preventDefault(); archPick(t.dataset.key); return; }
   if (e.key === 'Escape' && document.body.classList.contains('arch-present')) { archPresent(false); return; }
   if (!document.body.classList.contains('arch-present') || (t && t.type === 'range')) return;
   if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
@@ -12465,7 +12481,7 @@ function handleAction(action, id, el) {
     case 'withdraw-order': withdrawOrder(id); return;
     case 'toggle-sidebar': $('#app').classList.toggle('sidebar-open'); return;
     case 'goto': goto(el.dataset.view); return;
-    case 'arch-pick': ARCH.pick = el.dataset.key; renderView(); return;
+    case 'arch-pick': archPick(el.dataset.key); return;
     case 'arch-step': archStop(); archGo(+el.dataset.step); return;
     case 'arch-prev': archStop(); archGo(ARCH.step - 1); return;
     case 'arch-next': archStop(); archGo(ARCH.step + 1); return;
