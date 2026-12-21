@@ -140,6 +140,22 @@ button { font-family: inherit; }
   flex-shrink: 0;
 }
 .brand-name { color: #fff; font-weight: 700; font-size: 15px; letter-spacing: -0.01em; }
+/* AR MMS 1.0 wordmark: gold script "AR", silver serif "MMS", gold "1.0" in a framed badge */
+.brand.armms { position: relative; justify-content: center; gap: 9px; min-height: 78px; padding: 14px 14px 12px; text-decoration: none; overflow: hidden;
+  background: radial-gradient(ellipse 60% 85% at 50% 50%, rgba(56, 132, 230, .32), transparent 70%), linear-gradient(180deg, #0c2245, #0a1c36); }
+.armms-bg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.armms > span { position: relative; line-height: 1; }
+.armms-ar, .armms-ver { background: linear-gradient(180deg, #fff3c4 0%, #f0cf6e 38%, #b8862b 62%, #f6dc8a 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, .55)); }
+.armms-ar { font-family: "Great Vibes", "Segoe Script", "Brush Script MT", cursive; font-size: 38px; font-weight: 400; padding: 4px 2px 0 0; margin-right: -2px; }
+.armms-mms { font-family: "Cinzel", "Trajan Pro", "Times New Roman", Georgia, serif; font-weight: 700; font-size: 30px; letter-spacing: .02em;
+  background: linear-gradient(180deg, #ffffff 0%, #e6eaf0 42%, #8f99a8 56%, #f4f6f9 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 1.5px 1.5px rgba(0, 0, 0, .6)); }
+.armms-ver { font-family: "Cinzel", "Trajan Pro", "Times New Roman", Georgia, serif; font-weight: 700; font-size: 25px; padding: 5px 6px 4px;
+  border-top: 1px solid rgba(232, 194, 90, .75); border-bottom: 1px solid rgba(232, 194, 90, .75); }
+.armms-tip { position: absolute; left: 50%; width: 6px; height: 6px; background: #e8c25a; transform: translateX(-50%) rotate(45deg); }
+.armms-tip.top { top: -3.5px; } .armms-tip.bot { bottom: -3.5px; }
+.armms:hover .armms-mms { filter: drop-shadow(0 0 6px rgba(147, 197, 253, .45)); }
 .brand-sub { color: var(--sidebar-muted); font-size: 11.5px; letter-spacing: .02em; }
 
 .nav {
@@ -1412,17 +1428,25 @@ html, body { overscroll-behavior-y: contain; }
     @media (max-width: 1100px) { .cu-name { display: none; } }
     @media (max-width: 720px) { .cu-role { display: none; } }
 </style>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Great+Vibes&display=swap&text=ARMS1.0">
 </head>
 <body>
   <div id="app">
     <aside class="sidebar" id="sidebar">
-      <div class="brand">
-        <div class="brand-mark">A</div>
-        <div class="brand-text">
-          <div class="brand-name">AKIJ Resource</div>
-          <div class="brand-sub">Marketing Management System</div>
-        </div>
-      </div>
+      <a class="brand armms" href="#/dashboard" aria-label="AR MMS 1.0 — AKIJ Resource Marketing Management System" title="AKIJ Resource · Marketing Management System">
+        <svg class="armms-bg" viewBox="0 0 262 78" preserveAspectRatio="none" aria-hidden="true">
+          <circle cx="131" cy="39" r="30" fill="none" stroke="rgba(96,165,250,.28)" stroke-width="1"/>
+          <circle cx="131" cy="39" r="22" fill="none" stroke="rgba(96,165,250,.18)" stroke-width="1"/>
+          <path d="M0 58 H22 L32 48 H58 M0 66 H30 L38 58 H48" fill="none" stroke="rgba(96,165,250,.22)" stroke-width="1"/>
+          <path d="M262 14 H238 L228 24 H206 M262 22 H232 L226 28" fill="none" stroke="rgba(96,165,250,.22)" stroke-width="1"/>
+          <circle cx="58" cy="48" r="1.8" fill="#60a5fa"/><circle cx="48" cy="58" r="1.4" fill="#60a5fa"/>
+          <circle cx="206" cy="24" r="1.8" fill="#60a5fa"/><circle cx="226" cy="28" r="1.4" fill="#60a5fa"/>
+        </svg>
+        <span class="armms-ar">AR</span>
+        <span class="armms-mms">MMS</span>
+        <span class="armms-ver"><i class="armms-tip top"></i>1.0<i class="armms-tip bot"></i></span>
+      </a>
 
       <nav id="nav" class="nav" aria-label="Main navigation"></nav>
       <div class="sidebar-foot">
