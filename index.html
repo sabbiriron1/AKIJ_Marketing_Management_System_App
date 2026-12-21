@@ -1394,6 +1394,7 @@ html, body { overscroll-behavior-y: contain; }
     .th-sort:hover, .th-sort.on { color: var(--primary, #2563eb); }
     .fnx-date { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-2); }
     .fnx-date .input { width: auto; }
+    .page-combo { min-width: 240px; flex: 1 1 240px; max-width: 340px; }
     .fnx-emp { min-width: 210px; }
     .ev-cell { max-width: 320px; word-break: break-word; }
     .ev-link { word-break: break-all; }
@@ -6618,6 +6619,28 @@ function renderComboControl(f, val, id) {
       <button type="button" class="combo-toggle" tabindex="-1" aria-label="Show all options">${icon('chevron', 14)}</button>
     </div>`;
 }
+/* the same searchable dropdown as a page filter (value kept in ui.filters[key]) */
+function pageCombo(key, options, allLabel) {
+  const id = 'pc_' + key.replace(/[^a-z0-9]/gi, '_');
+  return renderComboControl({ name: key, options: [{ value: '', label: allLabel }].concat(options) }, F(key), id)
+    .replace('<input type="hidden"', '<input type="hidden" data-filter="' + esc(key) + '"')
+    .replace('<div class="combo"', '<div class="combo page-combo" title="' + esc(allLabel) + '"')
+    .replace('class="combo-input"', 'class="input combo-input"');
+}
+function initPageCombos() {
+  $$('.combo-list[id^="pc_"]').forEach(l => l.parentNode && l.parentNode.removeChild(l));
+  if ($('#view .page-combo')) initCombos($('#view'));
+}
+/* the page scrolled: keep an open list under its box (or close it once the box is off screen) */
+document.addEventListener('scroll', () => $$('.combo-list[id^="pc_"]').forEach(l => {
+  if (l.hidden) return;
+  const inp = document.getElementById(l.id.replace(/_list$/, '_q'));
+  if (!inp) { l.hidden = true; return; }
+  const r = inp.getBoundingClientRect();
+  if (r.bottom < 0 || r.top > window.innerHeight) { l.hidden = true; return; }
+  l.style.left = r.left + 'px'; l.style.top = (r.bottom + 4) + 'px'; l.style.bottom = '';
+  l.style.maxHeight = Math.max(160, Math.min(300, window.innerHeight - r.bottom - 10)) + 'px';
+}), true);
 /* Searchable pick-several dropdown: type to filter, or open the full list with the arrow.
    Chosen items show as tags; the real values live in hidden checkboxes (name__option). */
 const multiReg = {};
@@ -10812,8 +10835,10 @@ function renderSubmittedDocs() {
       <td class="ev-cell">${linkify(x.c.evidence)}</td>
     </tr>`;
   }).join('');
-  const ppl = teamData.people.slice().sort((a, b) => a.name.localeCompare(b.name));
-  const fns = Array.from(new Set(ppl.map(e => e.function_key))).filter(Boolean);
+  /* Function first; the employee list follows it — team leader first, then by seniority */
+  const fns = Object.keys(FN_KEYS).filter(f => teamData.people.some(e => e.function_key === f));
+  const ppl = [].concat.apply([], fns.filter(f => !ff || f === ff).map(f => fnTeamSort(teamData.people.filter(e => e.function_key === f), f)
+    .map(e => ({ value: e.enroll, label: e.name, group: ff ? '' : FN_KEYS[f] }))));
   return `
     <div class="callout">${icon('folder', 18)}<div><strong>Documents attached to tasks</strong> — every evidence link or note employees added to their activities, with the task and dates. You see ${perfScope() && perfScope().all ? 'everyone' : (myRole() === 'lead' ? 'your function' : 'your own')} (the database applies the same rule). Links open in a new tab.</div></div>
     <div class="stat-grid">
@@ -10824,8 +10849,8 @@ function renderSubmittedDocs() {
     </div>
     <div class="toolbar mt-16">
       ${searchInput('subdocs.q', 'Search tasks, people, documents…')}
-      ${ppl.length > 1 ? filterSelect('subdocs.emp', ppl.map(e => ({ value: e.enroll, label: e.name })), 'All employees') : ''}
-      ${fns.length > 1 ? filterSelect('subdocs.fn', fns.map(f => ({ value: f, label: FN_KEYS[f] || f })), 'All functions') : ''}
+      ${fns.length > 1 ? pageCombo('subdocs.fn', fns.map(f => ({ value: f, label: FN_KEYS[f] || f })), 'All functions — type to search') : ''}
+      ${teamData.people.length > 1 ? pageCombo('subdocs.emp', ppl, ff ? 'All in ' + FN_KEYS[ff] + ' — type a name' : 'All employees — type a name') : ''}
       ${filterSelect('subdocs.cat', [{ value: 'Innovative', label: 'Innovative' }, { value: 'Repetitive', label: 'Repetitive' }], 'All task categories')}
     </div>
     <div class="table-wrap">
@@ -11207,6 +11232,7 @@ function renderView(opts) {
   $('#view').innerHTML = renderPagerTop(view) + body + renderPager(view);
   resetPager();
   updateChrome();
+  initPageCombos();
   if (view === 'settings') bindSettings();
   if (opts && opts.focusSelector) {
     const el = $(opts.focusSelector);
@@ -27724,6 +27750,15 @@ function init() {
   document.addEventListener('change', e => {
     const el = e.target;
     if (!el) return;
+    if (el.matches && el.matches('input[type=hidden][data-filter]')) {
+      ui.filters[el.dataset.filter] = el.value;
+      if (el.dataset.filter === 'subdocs.fn' && F('subdocs.emp')) {   /* keep the employee only if they are in the chosen function */
+        const e = rosterBy('enroll', F('subdocs.emp'));
+        if (el.value && (!e || e.function_key !== el.value)) ui.filters['subdocs.emp'] = '';
+      }
+      renderView();
+      return;
+    }
     if (el.matches && el.matches('select[data-filter]')) {
       ui.filters[el.dataset.filter] = el.value;
       renderView();
