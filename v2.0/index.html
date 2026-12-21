@@ -11051,7 +11051,7 @@ const ARCH_JOURNEY = {
     ['The people', 'Sees how people and functions are scored on effectiveness and efficiency.'],
     ['The decisions', 'Asks where effort should move: which SBUs, brands and teams need support.']] }
 };
-const ARCH = { data: null, loading: false, error: '', at: 0, pick: 'revenue', step: 0, timer: null, role: 'employee', sub: 'revenue', month: 'all', calc: {} };
+const ARCH = { data: null, loading: false, error: '', at: 0, pick: 'revenue', step: 0, timer: null, role: 'employee', sub: 'revenue', month: '', calc: {} };
 
 async function archLoad(force) {
   if (!cloudSignedIn() || ARCH.loading || (!force && ARCH.at && Date.now() - ARCH.at < 300000)) return;
@@ -11068,6 +11068,8 @@ async function archLoad(force) {
   }
   if (ui.view === 'architecture') renderView();
 }
+function archRevMonth(ms) { const cur = todayISO().slice(0, 7); return ms.indexOf(ARCH.month) !== -1 ? ARCH.month : ms.indexOf(cur) !== -1 ? cur : (ms[0] || ''); }
+function archRevTotal(R, m) { const i = (R.months || []).indexOf(m); return (R.rows || []).reduce((a, r) => a + (r.targets && i !== -1 ? r.targets[i] : 0), 0); }
 function archFmt(n) { return n == null ? '—' : (Math.round(n * 100) / 100).toLocaleString('en-US', { maximumFractionDigits: 2 }); }
 function archMonthLabel(m) { const d = new Date(m + '-01T00:00:00'); return isNaN(d) ? m : d.toLocaleString('en-US', { month: 'short', year: 'numeric' }); }
 
@@ -11144,9 +11146,8 @@ function archHeadline(k) {
   const d = ARCH.data;
   if (!d) return '';
   if (k === 'revenue' && d.revenue) {
-    const ms = d.revenue.months || [];
-    const tot = (d.revenue.rows || []).reduce((a, r) => a + (r.targets ? r.targets.reduce((x, y) => x + y, 0) : 0), 0);
-    return `<div class="arch-big success">BDT ${archFmt(tot)} Cr</div><div class="muted small">Revenue target, ${esc(archMonthLabel(ms[0]))} – ${esc(archMonthLabel(ms[ms.length - 1]))}, across ${(d.revenue.rows || []).length} SBU groups</div>`;
+    const m = archRevMonth(d.revenue.months || []);
+    return `<div class="arch-big success">BDT ${archFmt(archRevTotal(d.revenue, m))} Cr</div><div class="muted small">Monthly revenue target for ${esc(archMonthLabel(m))}, across ${(d.revenue.rows || []).length} SBU groups</div>`;
   }
   if (k === 'share' && d.share) {
     const best = d.share.slice().sort((a, b) => b.series[b.series.length - 1][1] - a.series[a.series.length - 1][1])[0];
@@ -11296,12 +11297,12 @@ function archFiguresTab() {
 }
 function archRevenue(d) {
   const R = d.revenue || { months: [], rows: [] }, ms = R.months || [];
-  const m = ARCH.month === 'all' || ms.indexOf(ARCH.month) === -1 ? 'all' : ARCH.month;
-  const val = r => !r.targets ? null : m === 'all' ? r.targets.reduce((a, b) => a + b, 0) : r.targets[ms.indexOf(m)];
+  const m = archRevMonth(ms);
+  const val = r => !r.targets ? null : r.targets[ms.indexOf(m)];
   const rows = R.rows.slice().sort((a, b) => (val(b) || 0) - (val(a) || 0));
   const max = Math.max.apply(null, rows.map(r => val(r) || 0).concat([1]));
   const tot = rows.reduce((a, r) => a + (val(r) || 0), 0);
-  const chips = [['all', 'All ' + ms.length + ' months']].concat(ms.map(x => [x, archMonthLabel(x)]))
+  const chips = ms.map(x => [x, archMonthLabel(x)])
     .map(c => `<button type="button" class="arch-chip${c[0] === m ? ' active' : ''}" data-action="arch-month" data-key="${esc(c[0])}">${esc(c[1])}</button>`).join('');
   const bars = rows.map((r, i) => {
     const v = val(r);
@@ -11310,9 +11311,9 @@ function archRevenue(d) {
       <div class="arch-bar-v">${v == null ? '<span class="muted">No target set</span>' : 'BDT ' + archFmt(v) + ' Cr'}</div></div>`;
   }).join('');
   return `
-    <div class="callout success-soft">${icon('chart', 18)}<div><strong>Revenue targets by SBU.</strong> One target per SBU, taken from the supervisor on the Brand team who owns it. Cement, Ispat and Ready Mix share one supervisor and one combined target. Source: ${esc(d.sources && d.sources.revenue || '')}.</div></div>
+    <div class="callout success-soft">${icon('chart', 18)}<div><strong>Monthly revenue targets by SBU.</strong> Pick a month. One target per SBU, taken from the supervisor on the Brand team who owns it. Cement, Ispat and Ready Mix share one supervisor and one combined target. Source: ${esc(d.sources && d.sources.revenue || '')}.</div></div>
     <div class="stat-grid mt-16">
-      ${statCard(m === 'all' ? 'Total target' : 'Target ' + archMonthLabel(m), 'BDT ' + archFmt(tot) + ' Cr', m === 'all' ? archMonthLabel(ms[0]) + ' – ' + archMonthLabel(ms[ms.length - 1]) : 'All SBUs', 'success')}
+      ${statCard('Monthly target · ' + archMonthLabel(m), 'BDT ' + archFmt(tot) + ' Cr', 'All SBUs, ' + archMonthLabel(m), 'success')}
       ${statCard('SBU groups', String(rows.length), rows.filter(r => !r.targets).length + ' without a target yet')}
       ${statCard('Largest', rows[0] ? rows[0].sbu.split(' (')[0] : '—', rows[0] && tot ? Math.round((val(rows[0]) || 0) / tot * 100) + '% of the total' : '')}
     </div>
