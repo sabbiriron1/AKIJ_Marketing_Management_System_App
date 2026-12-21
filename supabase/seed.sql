@@ -6,7 +6,7 @@ insert into public.employees (enroll, name, email, role, function_key, designati
   ('564738', 'AYM Mushfiqur Rahman', null, 'employee', 'brand', 'Senior Officer (Brand Custodian)', 'Subrata Kumar Singha (Head of Marketing, Building Materials)'),
   ('569974', 'Abhijit Das', null, 'employee', 'brand', 'Deputy Manager — Marketing', 'Abu Zafor Iqbal Ahamed'),
   ('570368', 'Ahmed Ahnaf', null, 'oversight', 'sp', 'Manager — Market Analyst (Marketing P&L Analytics)', 'Mohammad Towfique Hasan (CBDO)'),
-  ('573169', 'Anol Donald Rodrick', null, 'employee', 'motion', 'Assistant Manager — Motion & Cinematography', 'AAFL Marketing Lead / CBDO'),
+  ('573169', 'Anol Donald Rodrick', null, 'employee', 'motion', 'Assistant Manager — Motion & Cinematography', 'Mohammad Towfique Hasan (CBDO)'),
   ('571637', 'Apu Roy', null, 'employee', 'creative', 'Senior Manager — Cluster Head of Creative Management', 'Mohammad Towfique Hasan (CBDO)'),
   ('568864', 'Arman Islam Jibon', null, 'employee', 'creative', 'Senior Officer — Creative Management', 'Apu Roy (Cluster Head of Creative)'),
   ('570215', 'Ashhab Chowdhury Prottoy', null, 'employee', 'brand', 'Management Trainee Officer (Brand Custodian)', 'Shoeb Hassan (CBO, nextjobz)'),
@@ -61,7 +61,8 @@ insert into public.employees (enroll, name, email, role, function_key, designati
   ('572015', 'Tawhid Hasan Tamal', null, 'employee', 'crm', 'Senior Officer — CRM', 'Md. Shahriar Alam (Senior Manager, CRM)'),
   ('559879', 'Utpal Roy', null, 'employee', 'ooh', 'Assistant Manager — OOH & Activation', 'Mohammad Towfique Hasan (CBDO)'),
   ('572731', 'Zinedin Zeedan Chowdhury', null, 'employee', 'bd', 'Assistant Manager — Partnership, Networking & BD', 'Md. Ashrafur Rahman (Manager, PNBD)'),
-  ('572393', 'Zobaeer Mahmood', null, 'oversight', 'sp', 'Senior Officer — Strategic Planning & Analysis', 'Md. Sabbir Ahmed (Manager, Strategic Planning)')
+  ('572393', 'Zobaeer Mahmood', null, 'oversight', 'sp', 'Senior Officer — Strategic Planning & Analysis', 'Md. Sabbir Ahmed (Manager, Strategic Planning)'),
+  ('565288', 'Mohammad Towfique Hasan', 'cbdo.ar@akijresource.com', 'leadership', 'cbdo', 'Chief Business Development Officer (CBDO)', null)
 on conflict (enroll) do update set name = excluded.name, function_key = excluded.function_key,
   designation = excluded.designation, supervisor = excluded.supervisor;
 -- Make sure the System Admin keeps admin rights and email on re-runs.

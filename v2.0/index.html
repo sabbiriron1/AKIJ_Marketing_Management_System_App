@@ -1494,6 +1494,7 @@ html, body { overscroll-behavior-y: contain; }
     .th-sort:hover, .th-sort.on { color: var(--primary, #2563eb); }
     .fnx-date { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-2); }
     .fnx-date .input { width: auto; }
+    tr.dept-row td { background: color-mix(in srgb, var(--primary, #2563eb) 6%, transparent); }
     .page-combo { min-width: 240px; flex: 1 1 240px; max-width: 340px; }
     .fnx-emp { min-width: 210px; }
     .ev-cell { max-width: 320px; word-break: break-word; }
@@ -7266,7 +7267,7 @@ function perfDashCard() {
   if (!scope) return '';
   const key = cloud.me.enroll + '|' + perfMonth();
   if (perf.key !== key) setTimeout(() => perfLoad(false), 0);
-  const all = perf.key === key ? perf.rows.filter(x => !x.shown.none) : [];
+  const all = perf.key === key ? perf.rows.filter(x => !x.shown.none && !x.dept) : [];
   const avg = f => all.length ? (all.reduce((a, x) => a + f(x), 0) / all.length).toFixed(1) : '—';
   const counts = PERF_BANDS.map(b => [b, all.filter(x => perfBand(x.shown.composite).label === b.label).length]);
   const max = Math.max(1, ...counts.map(c => c[1]));
@@ -7593,6 +7594,7 @@ async function perfLoad(force) {
       const shown = perfShown(live);
       return { e, live, base: b, shown, logged, stats: stats[e.enroll] || {} };
     }).sort((a, b) => (a.shown.none - b.shown.none) || (b.shown.composite - a.shown.composite));
+    perfDeptApply(perf.rows);
     perf.from = p.from; perf.to = p.to; perf.key = key;
   } catch (e) {
     perf.error = (e && e.message) || String(e);
@@ -7600,7 +7602,20 @@ async function perfLoad(force) {
   } finally {
     perf.loading = false;
   }
-  if (ui.view === 'people' || ui.view === 'dashboard') renderView();
+  if (ui.view === 'people' || ui.view === 'dashboard' || ui.view === 'cbdo' || (ui.view === 'myfn' && cloud.me && isCbdoEntry(cloud.me))) renderView();
+}
+/* The CBDO's score is the Marketing department's consolidated KPI: the average of everyone
+   scored this month (the CBDO's own activities do not change it). Listed first. */
+function perfDeptApply(rows) {
+  const heads = rows.filter(x => isCbdoEntry(x.e));
+  if (!heads.length) return;
+  const team = rows.filter(x => !isCbdoEntry(x.e)), scored = team.filter(x => !x.shown.none);
+  const avg = f => scored.length ? Math.round(scored.reduce((a, x) => a + f(x), 0) / scored.length * 10) / 10 : 0;
+  heads.forEach(x => {
+    x.dept = { people: team.length, scored: scored.length, eff: avg(y => y.shown.eff), effi: avg(y => y.shown.effi), composite: avg(y => y.shown.composite) };
+    x.shown = scored.length ? { eff: x.dept.eff, effi: x.dept.effi, composite: x.dept.composite } : { eff: 0, effi: 0, composite: 0, none: true };
+  });
+  rows.sort((a, b) => (!!b.dept - !!a.dept) || (a.shown.none - b.shown.none) || (b.shown.composite - a.shown.composite));
 }
 function perfAsgText(x) {
   const n = x.live.asg.length + x.live.asgOpen;
@@ -7648,8 +7663,9 @@ function renderPeople() {
   const rows = perf.rows.filter(x => (!fq || x.e.function_key === fq) && (!bq || (!x.shown.none && perfBand(x.shown.composite).label === bq)) &&
     (!q || (x.e.name + ' ' + (x.e.designation || '')).toLowerCase().includes(q)));
   const avg = (list, f) => list.length ? Math.round(list.reduce((a, x) => a + f(x), 0) / list.length * 10) / 10 : 0;
-  const all = perf.rows.filter(x => !x.shown.none);
-  const withBase = perf.rows.filter(x => x.base);
+  const team = perf.rows.filter(x => !x.dept);
+  const all = team.filter(x => !x.shown.none);
+  const withBase = team.filter(x => x.base);
   const avgTxt = (f, max) => all.length ? avg(all, f).toFixed(1) + ' / ' + max : '—';
   const bandCount = l => all.filter(x => perfBand(x.shown.composite).label === l).length;
   const logged = all.filter(x => x.live.done.length).length;
@@ -7657,7 +7673,7 @@ function renderPeople() {
     kpiCard('target', 'blue', 'Avg effectiveness', avgTxt(x => x.shown.eff, 50), 'Audit average ' + avg(withBase, x => +x.base.eff).toFixed(1) + ' (reference)'),
     kpiCard('activity', 'purple', 'Avg efficiency', avgTxt(x => x.shown.effi, 50), 'Audit average ' + avg(withBase, x => +x.base.effi).toFixed(1) + ' (reference)'),
     kpiCard('chart', 'green', 'Avg composite', avgTxt(x => x.shown.composite, 100), 'Audit average ' + avg(withBase, x => +x.base.composite).toFixed(1) + ' (reference)'),
-    kpiCard('users', 'amber', 'Scored this month', all.length + ' / ' + perf.rows.length, (perf.rows.length - all.length) + ' not scored yet — no done work logged'),
+    kpiCard('users', 'amber', 'Scored this month', all.length + ' / ' + team.length, (team.length - all.length) + ' not scored yet — no done work logged'),
     kpiCard('sparkle', 'green', 'Strong or better', bandCount('Exemplary') + bandCount('Strong'), bandCount('Adequate') + ' adequate · ' + (bandCount('Developing') + bandCount('Weak')) + ' developing / weak')
   ].join('');
   const fnKeys = Object.keys(FN_KEYS).filter(k => all.some(x => x.e.function_key === k));
@@ -7667,11 +7683,21 @@ function renderPeople() {
     return statCard(FN_KEYS[k], c.toFixed(1), l.length + ' people · ' + b.label, b.tone === 'danger' ? 'danger' : b.tone === 'warning' ? 'warning' : 'success');
   }).join('')}</div>` : '';
   const dropped = all.filter(x => x.base && x.live.done.length && perfBand(x.shown.composite).min < perfBand(+x.base.composite).min);
-  const silent = perf.rows.filter(x => !x.live.done.length);
+  const silent = team.filter(x => !x.live.done.length);
   const attention = (dropped.length || silent.length) && scope.people.length > 1 ? `<div class="callout mt-16">${icon('flag', 18)}<div><strong>Needs attention:</strong>
       ${dropped.length ? dropped.length + ' dropped a band since the audit (' + dropped.slice(0, 6).map(x => esc(x.e.name)).join(', ') + (dropped.length > 6 ? '…' : '') + ')' : ''}
-      ${dropped.length && silent.length ? ' · ' : ''}${silent.length ? silent.length + ' with no done work logged this month (' + perf.rows.filter(x => !x.live.start).length + ' not signed up yet)' : ''}</div></div>` : '';
+      ${dropped.length && silent.length ? ' · ' : ''}${silent.length ? silent.length + ' with no done work logged this month (' + team.filter(x => !x.live.start).length + ' not signed up yet)' : ''}</div></div>` : '';
   const trs = rows.map((x, i) => {
+    if (x.dept) {
+      const bd = perfBand(x.shown.composite), v = n => x.shown.none ? '—' : '<b>' + n.toFixed(1) + '</b>';
+      return `<tr class="dept-row">
+      <td class="num">${icon('shield', 14)}</td>
+      <td><div class="cell-title">${esc(x.e.name)} ${badge('Department KPI', 'purple')}</div><div class="cell-sub">${esc(x.e.designation || 'CBDO')} · consolidated from ${x.dept.scored} of ${x.dept.people} people</div></td>
+      <td class="num">${v(x.shown.eff)}</td><td class="num">${v(x.shown.effi)}</td><td class="num">${v(x.shown.composite)}</td>
+      <td>${x.shown.none ? badge('Not scored yet', 'neutral') : badge(bd.label, bd.tone)}</td><td class="num">—</td><td class="num">—</td>
+      <td>Whole Marketing department<div class="cell-sub">average of everyone scored</div></td><td></td>
+      <td class="right"><button type="button" class="btn sm" data-action="perf-person" data-id="${esc(x.e.enroll)}">Details</button></td></tr>`;
+    }
     if (x.shown.none) return `<tr>
       <td class="num">—</td>
       <td><div class="cell-title">${esc(x.e.name)}</div><div class="cell-sub">${esc(x.e.designation || '')} · ${esc(FN_KEYS[x.e.function_key] || x.e.function_key)}</div></td>
@@ -7716,6 +7742,7 @@ function renderPeople() {
 function perfPersonModal(enroll) {
   const x = perf.rows.find(r => r.e.enroll === enroll);
   if (!x) return;
+  if (x.dept) { cbdoKpiModal(x); return; }
   const b = perfBand(x.shown.composite);
   const partRows = (list, dim) => list.map(p => `<tr><td>${esc(dim)}</td><td><div class="cell-title">${esc(p.label)}</div><div class="cell-sub">${esc(p.how)}</div></td>
       <td class="num">${x.live.use[p.key] ? Math.round(x.live.ratio[p.key] * 100) + '%' : '<span class="muted">n/a</span>'}</td><td class="num">${x.live.use[p.key] ? '<b>' + x.live.pts[p.key].toFixed(1) + '</b> / ' + p.max : '<span class="muted">left out</span>'}</td></tr>`).join('');
@@ -7746,6 +7773,90 @@ function perfPersonModal(enroll) {
   </div></div>`;
   document.body.classList.add('modal-open');
 }
+/* the CBDO's scorecard: the department's consolidated KPI, by function, and the direct reports */
+function cbdoFnBreakdown() {
+  const team = perf.rows.filter(r => !r.dept);
+  return Object.keys(FN_KEYS).map(k => {
+    const l = team.filter(r => r.e.function_key === k), sc = l.filter(r => !r.shown.none);
+    const avg = f => sc.length ? Math.round(sc.reduce((a, r) => a + f(r), 0) / sc.length * 10) / 10 : null;
+    return { k, people: l.length, scored: sc.length, eff: avg(r => r.shown.eff), effi: avg(r => r.shown.effi), composite: avg(r => r.shown.composite) };
+  }).filter(f => f.people);
+}
+function cbdoReportsRows(boss) {
+  return perf.rows.filter(r => !r.dept && reportsTo(r.e, boss))
+    .sort((a, b) => (Object.keys(FN_KEYS).indexOf(a.e.function_key) - Object.keys(FN_KEYS).indexOf(b.e.function_key)) || (desigRank(a.e.designation) - desigRank(b.e.designation)) || a.e.name.localeCompare(b.e.name));
+}
+function cbdoKpiModal(x) {
+  const b = perfBand(x.shown.composite);
+  const fnRows = cbdoFnBreakdown().map(f => `<tr><td>${esc(FN_KEYS[f.k])}</td><td class="num">${f.scored} / ${f.people}</td>
+      <td class="num">${f.eff == null ? '—' : f.eff.toFixed(1)}</td><td class="num">${f.effi == null ? '—' : f.effi.toFixed(1)}</td>
+      <td class="num">${f.composite == null ? '—' : '<b>' + f.composite.toFixed(1) + '</b>'}</td><td>${f.composite == null ? badge('Not scored yet', 'neutral') : badge(perfBand(f.composite).label, perfBand(f.composite).tone)}</td></tr>`).join('');
+  const reps = cbdoReportsRows(x.e);
+  $('#modalRoot').innerHTML = `<div class="modal-overlay" data-modal-overlay><div class="modal lg" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <div><h2>${esc(x.e.name)}</h2><p>${esc(x.e.designation || 'CBDO')} · Marketing department KPI · ${esc(fmtDate(perf.from))} – ${esc(fmtDate(perf.to))}</p></div>
+      <button type="button" class="icon-btn" data-action="close-modal" aria-label="Close">${icon('close', 18)}</button>
+    </div>
+    <div class="modal-body">
+      <div class="stat-grid">
+        ${statCard('Effectiveness', x.shown.none ? '—' : x.shown.eff.toFixed(1) + ' / 50', 'department average')}
+        ${statCard('Efficiency', x.shown.none ? '—' : x.shown.effi.toFixed(1) + ' / 50', 'department average')}
+        ${statCard('Composite', x.shown.none ? '—' : x.shown.composite.toFixed(1) + ' / 100', x.shown.none ? 'Not scored yet' : b.label, x.shown.none ? '' : b.tone === 'danger' ? 'danger' : b.tone === 'warning' ? 'warning' : 'success')}
+        ${statCard('People scored', x.dept.scored + ' / ' + x.dept.people, reps.length + ' report directly to the CBDO')}
+      </div>
+      <p class="muted small mt-12">The CBDO's KPI is the consolidated KPI of the Marketing department: the average score of everyone with done work this month, under the People Scorecard rules. The CBDO's own activities do not change it.</p>
+      <div class="table-wrap flat mt-12"><table class="data-table">
+        <thead><tr><th>Function</th><th class="num">Scored</th><th class="num">Effectiveness /50</th><th class="num">Efficiency /50</th><th class="num">Composite /100</th><th>Band</th></tr></thead>
+        <tbody>${fnRows || `<tr><td colspan="6" class="muted">No one to show.</td></tr>`}</tbody>
+      </table></div>
+    </div>
+    <div class="modal-foot"><button type="button" class="btn" data-action="close-modal">Close</button><button type="button" class="btn primary" data-action="goto" data-view="cbdo">Open the Office of the CBDO</button></div>
+  </div></div>`;
+  document.body.classList.add('modal-open');
+}
+/* ---- Office of the CBDO: the department KPI, the direct reports and all their tasks and activities ---- */
+function renderCbdoOffice() {
+  const boss = cbdoEntry();
+  const sub = 'Everything the people who report to the CBDO do, and the consolidated KPI of the Marketing department — the CBDO\'s own KPI.';
+  if (!boss) return pageHead('Marketing department', 'Office of the CBDO', sub, '') + emptyState('users', 'No CBDO profile yet', 'Add the CBDO in Users & Roles with the function “Office of the CBDO”.');
+  const month = perfMonth(), key = cloud.me.enroll + '|' + month;
+  if (perf.key !== key) setTimeout(() => perfLoad(false), 0);
+  const ready = perf.key === key && !perf.error;
+  const x = ready ? perf.rows.find(r => r.e.enroll === boss.enroll) : null;
+  const head = pageHead('Marketing department', 'Office of the CBDO', esc(boss.name) + ' · ' + esc(boss.designation || 'Chief Business Development Officer') + ' — ' + sub, `<button type="button" class="btn" data-action="goto" data-view="people">${icon('users', 15)}<span>People Scorecard</span></button>`);
+  let kpi;
+  if (!ready || !x) kpi = `<p class="muted">${perf.error ? 'Scores could not be loaded: ' + esc(perf.error) : 'Loading the department KPI…'}</p>`;
+  else {
+    const b = perfBand(x.shown.composite), reps = cbdoReportsRows(boss);
+    const fnCards = cbdoFnBreakdown().filter(f => f.composite != null).map(f => {
+      const fb = perfBand(f.composite);
+      return statCard(FN_KEYS[f.k], f.composite.toFixed(1), f.scored + ' of ' + f.people + ' scored · ' + fb.label, fb.tone === 'danger' ? 'danger' : fb.tone === 'warning' ? 'warning' : 'success');
+    }).join('');
+    const repRows = reps.map(r => {
+      const rb = perfBand(r.shown.composite);
+      return `<tr><td><div class="cell-title">${esc(r.e.name)}</div><div class="cell-sub">${esc(r.e.designation || '')}</div></td><td>${esc(FN_KEYS[r.e.function_key] || '')}</td>
+        <td class="num">${r.shown.none ? '—' : '<b>' + r.shown.composite.toFixed(1) + '</b>'}</td><td>${r.shown.none ? badge(r.live.start ? 'Not scored yet' : 'Not signed up yet', 'neutral') : badge(rb.label, rb.tone)}</td>
+        <td class="nowrap">${r.live.done.length} / ${r.live.units.length}</td><td>${perfFlags(r)}</td>
+        <td class="right"><button type="button" class="btn sm" data-action="perf-person" data-id="${esc(r.e.enroll)}">Details</button></td></tr>`;
+    }).join('');
+    kpi = `<div class="kpi-grid">
+        ${kpiCard('target', 'blue', 'Effectiveness', x.shown.none ? '—' : x.shown.eff.toFixed(1) + ' / 50', 'Marketing department average')}
+        ${kpiCard('activity', 'purple', 'Efficiency', x.shown.none ? '—' : x.shown.effi.toFixed(1) + ' / 50', 'Marketing department average')}
+        ${kpiCard('chart', 'green', 'Department KPI', x.shown.none ? '—' : x.shown.composite.toFixed(1) + ' / 100', x.shown.none ? 'Not scored yet — no done work logged' : b.label + ' · the CBDO\'s KPI')}
+        ${kpiCard('users', 'amber', 'People scored', x.dept.scored + ' / ' + x.dept.people, reps.length + ' report directly to the CBDO')}
+      </div>
+      ${fnCards ? `<div class="stat-grid mt-16">${fnCards}</div>` : ''}
+      <div class="card mt-16">
+        <div class="card-head"><div><h3>Direct reports</h3><p class="card-sub">${reps.length} people whose supervisor is the CBDO — the CBDO signs off their work and can send them task orders</p></div></div>
+        <div class="table-wrap flat"><table class="data-table">
+          <thead><tr><th>Employee</th><th>Function</th><th class="num">Composite /100</th><th>Band</th><th>Done / due</th><th>Flags</th><th></th></tr></thead>
+          <tbody>${repRows || `<tr><td colspan="7">${emptyState('users', 'No direct reports yet', 'Set the CBDO as supervisor in Users & Roles.')}</td></tr>`}</tbody>
+        </table></div>
+      </div>`;
+  }
+  return `${head}${kpi}${renderFnInsights(CBDO_KEY)}`;
+}
+
 /* remember the day an occurrence was marked done, for the on-time measure */
 function perfStampDone(c, ds, value) {
   const isSingle = (c.frequency || 'once') === 'once' && c.timeline !== 'range';
@@ -10521,6 +10632,16 @@ const FN_KEYS = {
   bd: 'Networking, Partnership & BD'
 };
 const FN_ICONS = { sp: 'chart', brand: 'building', creative: 'sparkle', motion: 'activity', digital: 'send', ooh: 'flag', pr: 'users', crm: 'check', bd: 'target' };
+/* The CBDO heads the whole Marketing department, above the nine functions. The key is kept off the
+   function lists (not enumerable) so no function tab, filter or nav entry appears for it, while
+   every label lookup (FN_KEYS[key]) still reads "Office of the CBDO". */
+const CBDO_KEY = 'cbdo';
+Object.defineProperty(FN_KEYS, CBDO_KEY, { value: 'Office of the CBDO', enumerable: false });
+FN_ICONS[CBDO_KEY] = 'shield';
+function isCbdoEntry(e) { return !!e && e.function_key === CBDO_KEY; }
+function cbdoEntry() { return ((typeof cloud !== 'undefined' && cloud.roster) || []).find(e => isCbdoEntry(e) && e.active !== false) || null; }
+/* e's recorded supervisor is boss (names compared without the "(title)" part) */
+function reportsTo(e, boss) { const k = boss ? perfNameKey(boss.name) : ''; return !!k && perfNameKey(e.supervisor) === k; }
 
 /* Sections each function owns elsewhere in the app (shown under the function in the sidebar). */
 const FN_SECTIONS = {
@@ -10775,7 +10896,7 @@ async function teamDataLoad(month, force) {
   } finally {
     teamData.key = teamDataKey(month); teamData.at = Date.now(); teamData.loading = false;
   }
-  if (ui.view === 'evidence' || ui.view === 'myfn' || /^fn-/.test(ui.view)) renderView();
+  if (ui.view === 'evidence' || ui.view === 'myfn' || ui.view === 'cbdo' || /^fn-/.test(ui.view)) renderView();
 }
 /* the calendar on screen is the freshest copy of the person being viewed */
 function teamCalOf(enroll) { return enroll && enroll === leaveViewedEnroll() ? (state.calendar || []) : (teamData.cal[enroll] || []); }
@@ -10805,6 +10926,22 @@ function teamOccurrences(cal, e, from, cutoff, lv) {
   });
   return out;
 }
+/* the people a dashboard covers: a function's team; for the Office of the CBDO, the direct reports,
+   the whole department or one function (chosen in the toolbar) */
+function fnxMembers(key, k) {
+  const act = cloud.roster.filter(e => e.active !== false);
+  if (key !== CBDO_KEY) return fnTeamSort(act.filter(e => e.function_key === key), key);
+  const boss = cbdoEntry(), who = F(k('who')) || 'direct', order = Object.keys(FN_KEYS);
+  let list = act.filter(e => !isCbdoEntry(e));
+  if (who === 'direct') list = list.filter(e => reportsTo(e, boss));
+  else if (who !== 'all') list = list.filter(e => e.function_key === who);
+  return list.sort((a, b) => (order.indexOf(a.function_key) - order.indexOf(b.function_key)) || (desigRank(a.designation) - desigRank(b.designation)) || a.name.localeCompare(b.name));
+}
+function fnxWhoOptions() {
+  const act = cloud.roster.filter(e => e.active !== false && !isCbdoEntry(e)), boss = cbdoEntry();
+  return [{ value: 'direct', label: 'Direct reports (' + act.filter(e => reportsTo(e, boss)).length + ')' }, { value: 'all', label: 'Whole department (' + act.length + ')' }]
+    .concat(Object.keys(FN_KEYS).map(f => ({ value: f, label: FN_KEYS[f] + ' (' + act.filter(e => e.function_key === f).length + ')' })));
+}
 function fnxSelect(fk, options, cur, label) {
   return `<select class="input filter-select" data-filter="${esc(fk)}" aria-label="${esc(label)}">` +
     options.map(o => `<option value="${esc(o.value)}"${String(o.value) === String(cur) ? ' selected' : ''}>${esc(o.label)}</option>`).join('') + `</select>`;
@@ -10815,12 +10952,17 @@ function renderFnInsights(key) {
   const month = F(k('month')) || todayISO().slice(0, 7);
   const p = perfPeriod(month);
   if (!teamDataFresh(month)) setTimeout(() => teamDataLoad(month), 0);
-  const head = `<div class="card-head"><div><h3>Team performance &amp; daily activities</h3><p class="card-sub">Effectiveness and efficiency of this function from what its people log — seen only by Strategic Planning &amp; Analysis, management and this function's team leader</p></div></div>`;
+  const isDept = key === CBDO_KEY;
+  const head = isDept
+    ? `<div class="card-head"><div><h3>Tasks &amp; daily activities</h3><p class="card-sub">Every task and activity of the CBDO's direct reports — or the whole department, or one function — with each person's score</p></div></div>`
+    : `<div class="card-head"><div><h3>Team performance &amp; daily activities</h3><p class="card-sub">Effectiveness and efficiency of this function from what its people log — seen only by Strategic Planning &amp; Analysis, management and this function's team leader</p></div></div>`;
   if (teamData.key !== teamDataKey(month)) return `<div class="card mt-16">${head}<p class="muted small">Loading the team's activities…</p></div>`;
   if (teamData.error) return `<div class="card mt-16">${head}<p class="muted small">Could not load: ${esc(teamData.error)}</p></div>`;
-  const members = fnTeamSort(cloud.roster.filter(e => e.active !== false && e.function_key === key), key);
-  const leader = fnTeamLeader(members, key);
-  const emp = F(k('emp')), cat = F(k('cat')), stF = F(k('st'));
+  const members = fnxMembers(key, k);
+  const leader = isDept ? '' : fnTeamLeader(members, key);
+  let emp = F(k('emp'));
+  if (emp && !members.some(e => e.enroll === emp)) emp = '';
+  const cat = F(k('cat')), stF = F(k('st'));
   let from = F(k('from')) || p.from, to = F(k('to')) || p.cutoff;
   if (from < p.from || from > p.to) from = p.from;
   if (to > p.cutoff || to < p.from) to = p.cutoff;
@@ -10851,7 +10993,7 @@ function renderFnInsights(key) {
   const people = rows.map(x => {
     const L = x.live;
     const s = L.scored ? `<b>${esc(L.composite)}</b><div class="cell-sub">${esc(L.eff)} eff · ${esc(L.effi)} effi</div>` : `<span class="muted small">${L.start ? 'Not scored yet' : 'Not signed up yet'}</span>`;
-    return `<tr><td class="fnx-emp"><div class="cell-title">${esc(x.e.name)}${x.e.name === leader ? ' ' + badge('Team leader', 'success') : ''}</div><div class="cell-sub">${esc(x.e.designation || '')}</div></td>
+    return `<tr><td class="fnx-emp"><div class="cell-title">${esc(x.e.name)}${x.e.name === leader ? ' ' + badge('Team leader', 'success') : ''}</div><div class="cell-sub">${esc(x.e.designation || '')}${isDept ? ' · ' + esc(FN_KEYS[x.e.function_key] || '') : ''}</div></td>
       <td>${s}</td><td class="nowrap">${L.done.length} / ${L.units.length}</td>
       <td class="nowrap">${L.overdue.length ? badge(L.overdue.length + ' overdue', 'danger') : '<span class="muted">—</span>'}</td>
       <td class="nowrap">${Math.round(L.doneH * 10) / 10}h${L.innovH ? `<div class="cell-sub">${Math.round(L.innovH * 10) / 10}h innovative</div>` : ''}</td>
@@ -10889,6 +11031,7 @@ function renderFnInsights(key) {
   return `<div class="card mt-16">${head}
     <div class="toolbar">
       ${fnxSelect(k('month'), perfMonthOptions(), month, 'Month')}
+      ${isDept ? fnxSelect(k('who'), fnxWhoOptions(), F(k('who')) || 'direct', 'Whose activities') : ''}
       ${fnxSelect(k('emp'), empOpts, emp, 'Employee')}
       ${fnxSelect(k('cat'), [{ value: '', label: 'All task categories' }, { value: 'Innovative', label: 'Innovative' }, { value: 'Repetitive', label: 'Repetitive' }], cat, 'Task category')}
       ${fnxSelect(k('st'), [{ value: '', label: 'Any status' }, { value: 'done', label: 'Done' }, { value: 'open', label: 'Not done' }, { value: 'overdue', label: 'Overdue' }], stF, 'Status')}
@@ -10969,6 +11112,7 @@ function renderSubmittedDocs() {
 }
 
 function renderMyFunction() {
+  if (cloudSignedIn() && cloud.me && isCbdoEntry(cloud.me)) return renderCbdoOffice();
   const key = myFnKey();
   if (key) return renderFnWorkspace(key);
   return `${pageHead('Function workspace', 'My Function', 'Pick your name in the employee search at the top to open your function\'s workspace.', '')}
@@ -11222,7 +11366,8 @@ const VIEWS = {
   reference: { title: 'Reference & Glossary', render: renderReference },
   settings: { title: 'Settings', render: renderSettings },
   users: { title: 'Users & Roles', render: renderUsers },
-  myfn: { title: 'My Function', render: renderMyFunction }
+  myfn: { title: 'My Function', render: renderMyFunction },
+  cbdo: { title: 'Office of the CBDO', render: renderCbdoOffice }
 };
 Object.keys(FN_KEYS).forEach(k => { VIEWS['fn-' + k] = { title: FN_KEYS[k], render: () => renderFnWorkspace(k) }; });
 
@@ -11230,6 +11375,7 @@ const NAV = [
   { section: 'Home', items: [
     { view: 'dashboard', label: 'Control Tower', icon: 'dashboard' },
     { view: 'people', label: 'People Scorecard', icon: 'users' },
+    { view: 'cbdo', label: 'Office of the CBDO', icon: 'shield' },
     { view: 'myfn', label: 'My Function', icon: 'target' },
     { view: 'tasks', label: 'My Tasks', icon: 'check' },
     { view: 'calendar', label: 'Calendar', icon: 'calendar' },
@@ -15198,7 +15344,7 @@ const EMPLOYEE_DATA = {
       "department": "Marketing",
       "section": "Motion & Cinematography",
       "sbu": "AKIJ Agro Feed Ltd. (AAFL)",
-      "supervisor": "AAFL Marketing Lead / CBDO",
+      "supervisor": "Mohammad Towfique Hasan (CBDO)",
       "location": "Corporate HQ, Dhaka",
       "purpose": "Create corporate AVs, customer success stories, event coverage and AI-based video content for Agro Feed — concept, script, videography, editing, motion graphics and color grading — supporting brand and promotional goals."
     },
@@ -15208,7 +15354,7 @@ const EMPLOYEE_DATA = {
         "period": "Daily",
         "activity": "Produce AI reels & short-form video content",
         "owner": "Anol Donald Rodrick",
-        "signoff": "AAFL Marketing Lead / CBDO",
+        "signoff": "Mohammad Towfique Hasan (CBDO)",
         "status": "not_started",
         "date": "2026-01-01",
         "endDate": "",
@@ -15224,7 +15370,7 @@ const EMPLOYEE_DATA = {
         "period": "Daily",
         "activity": "Scriptwriting & storyboard development",
         "owner": "Anol Donald Rodrick",
-        "signoff": "AAFL Marketing Lead / CBDO",
+        "signoff": "Mohammad Towfique Hasan (CBDO)",
         "status": "not_started",
         "date": "2026-01-01",
         "endDate": "",
@@ -15240,7 +15386,7 @@ const EMPLOYEE_DATA = {
         "period": "Daily",
         "activity": "Video editing (transitions, sound, music)",
         "owner": "Anol Donald Rodrick",
-        "signoff": "AAFL Marketing Lead / CBDO",
+        "signoff": "Mohammad Towfique Hasan (CBDO)",
         "status": "not_started",
         "date": "2026-01-01",
         "endDate": "",
@@ -15256,7 +15402,7 @@ const EMPLOYEE_DATA = {
         "period": "Daily",
         "activity": "Motion graphics & titles",
         "owner": "Anol Donald Rodrick",
-        "signoff": "AAFL Marketing Lead / CBDO",
+        "signoff": "Mohammad Towfique Hasan (CBDO)",
         "status": "not_started",
         "date": "2026-01-01",
         "endDate": "",
@@ -15272,7 +15418,7 @@ const EMPLOYEE_DATA = {
         "period": "Weekly",
         "activity": "Corporate AV production",
         "owner": "Anol Donald Rodrick",
-        "signoff": "AAFL Marketing Lead / CBDO",
+        "signoff": "Mohammad Towfique Hasan (CBDO)",
         "status": "not_started",
         "date": "2026-01-01",
         "endDate": "",
@@ -15290,7 +15436,7 @@ const EMPLOYEE_DATA = {
         "period": "Weekly",
         "activity": "Customer success story / case-study video",
         "owner": "Anol Donald Rodrick",
-        "signoff": "AAFL Marketing Lead / CBDO",
+        "signoff": "Mohammad Towfique Hasan (CBDO)",
         "status": "not_started",
         "date": "2026-01-01",
         "endDate": "",
@@ -15308,7 +15454,7 @@ const EMPLOYEE_DATA = {
         "period": "Weekly",
         "activity": "Event videography & photography",
         "owner": "Anol Donald Rodrick",
-        "signoff": "AAFL Marketing Lead / CBDO",
+        "signoff": "Mohammad Towfique Hasan (CBDO)",
         "status": "not_started",
         "date": "2026-01-01",
         "endDate": "",
@@ -15326,7 +15472,7 @@ const EMPLOYEE_DATA = {
         "period": "Weekly",
         "activity": "Color grading & final output / QC",
         "owner": "Anol Donald Rodrick",
-        "signoff": "AAFL Marketing Lead / CBDO",
+        "signoff": "Mohammad Towfique Hasan (CBDO)",
         "status": "not_started",
         "date": "2026-01-01",
         "endDate": "",
@@ -15344,7 +15490,7 @@ const EMPLOYEE_DATA = {
         "period": "Weekly",
         "activity": "Content modification & revision",
         "owner": "Anol Donald Rodrick",
-        "signoff": "AAFL Marketing Lead / CBDO",
+        "signoff": "Mohammad Towfique Hasan (CBDO)",
         "status": "not_started",
         "date": "2026-01-01",
         "endDate": "",
@@ -15362,7 +15508,7 @@ const EMPLOYEE_DATA = {
         "period": "Monthly",
         "activity": "Monthly video content review & archive",
         "owner": "Anol Donald Rodrick",
-        "signoff": "AAFL Marketing Lead / CBDO",
+        "signoff": "Mohammad Towfique Hasan (CBDO)",
         "status": "not_started",
         "date": "2026-01-24",
         "endDate": "",
@@ -15378,7 +15524,7 @@ const EMPLOYEE_DATA = {
         "period": "Innovative",
         "activity": "Protein / Amish Academy AV concept",
         "owner": "Anol Donald Rodrick",
-        "signoff": "AAFL Marketing Lead / CBDO",
+        "signoff": "Mohammad Towfique Hasan (CBDO)",
         "status": "not_started",
         "date": "2026-12-14",
         "endDate": "",
@@ -15395,7 +15541,7 @@ const EMPLOYEE_DATA = {
         "period": "Innovative",
         "activity": "Veterinary doctor farm-visit video concept",
         "owner": "Anol Donald Rodrick",
-        "signoff": "AAFL Marketing Lead / CBDO",
+        "signoff": "Mohammad Towfique Hasan (CBDO)",
         "status": "not_started",
         "date": "2026-12-15",
         "endDate": "",
@@ -26220,6 +26366,7 @@ function canWriteOp(op) {
 /* Shown in the sidebar / pager: allowed, and Users & Roles only once signed in. */
 function navVisible(view) { return viewAllowed(view) && (view !== 'users' || cloudSignedIn()); }
 function viewAllowed(view) {
+  if (view === 'cbdo') return cloudSignedIn() && !isGuest() && (seesAll() || isStrategic());
   if (view === 'users') return !cloudSignedIn() || myRole() === 'admin';
   if (!cloudSignedIn()) return true;
   const m = /^fn-(\w+)$/.exec(view);
@@ -26834,7 +26981,7 @@ async function cloudOpenCalendar(name) {
   }
   const fresh = !cal;
   state.calendar = cal ? cal : clone((emp && emp.calendar) || []);
-  state.profile = clone(emp ? emp.profile : { name });
+  state.profile = clone(emp ? emp.profile : { name, designation: (e && e.designation) || '' });
   state.settings.userName = name;
   cloud.viewing = name;
   /* a person's JD calendar is stored the first time they (or their lead) save */
@@ -27804,7 +27951,7 @@ function renderUsers() {
     (!q || [e.name, e.email, e.alt_email, e.enroll, e.designation].join(' ').toLowerCase().includes(q)));
   const withEmail = cloud.roster.filter(e => (e.email || e.alt_email) && e.active).length;
   const roleOpts = Object.keys(ROLE_LABELS).map(k => ({ value: k, label: ROLE_LABELS[k] }));
-  const fnOpts = Object.keys(FN_KEYS).map(k => ({ value: k, label: FN_KEYS[k] }));
+  const fnOpts = Object.keys(FN_KEYS).concat([CBDO_KEY]).map(k => ({ value: k, label: FN_KEYS[k] }));
   const rows = list.map(e => `<tr${e.active ? '' : ' class="muted"'}>
       <td><div class="cell-title">${esc(e.name)}${e.enroll === cloud.me.enroll ? ' ' + badge('You', 'info') : ''}</div><div class="cell-sub">${esc(e.enroll)} · ${esc(e.designation || '')}</div></td>
       <td><input class="input user-email" type="email" value="${esc(e.email || '')}" placeholder="name@akijresource.com" data-change="user-email" data-id="${esc(e.enroll)}" aria-label="Work email for ${esc(e.name)}"></td>
@@ -27862,7 +28009,7 @@ function cloudAddUserForm() {
       { name: 'name', label: 'Full name', type: 'text', required: true },
       { name: 'enroll', label: 'Employee ID', type: 'text', required: true },
       { name: 'email', label: 'Company email', type: 'email', placeholder: 'name@' + (COMPANY_DOMAINS()[0] || 'company.com') },
-      { name: 'function_key', label: 'Function', type: 'select', required: true, options: Object.keys(FN_KEYS).map(k => ({ value: k, label: FN_KEYS[k] })) },
+      { name: 'function_key', label: 'Function', type: 'select', required: true, options: Object.keys(FN_KEYS).concat([CBDO_KEY]).map(k => ({ value: k, label: FN_KEYS[k] })) },
       { name: 'role', label: 'Role', type: 'select', required: true, options: Object.keys(ROLE_LABELS).map(k => ({ value: k, label: ROLE_LABELS[k] })) },
       { name: 'designation', label: 'Designation', type: 'text' }
     ],

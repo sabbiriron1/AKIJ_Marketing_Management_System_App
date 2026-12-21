@@ -29,7 +29,7 @@ create table if not exists public.employees (
   role          text not null default 'employee'
                 check (role in ('employee','lead','oversight','leadership','admin')),
   function_key  text not null
-                check (function_key in ('sp','brand','creative','motion','digital','ooh','pr','crm','bd')),
+                check (function_key in ('sp','brand','creative','motion','digital','ooh','pr','crm','bd','cbdo')),
   designation   text,
   supervisor    text,
   active        boolean not null default true,
@@ -38,6 +38,10 @@ create table if not exists public.employees (
 
 -- Databases created before the second address existed get the column here.
 alter table public.employees add column if not exists alt_email text;
+-- 'cbdo' = Office of the CBDO: the head of the Marketing department, above the nine functions.
+alter table public.employees drop constraint if exists employees_function_key_check;
+alter table public.employees add constraint employees_function_key_check
+  check (function_key in ('sp','brand','creative','motion','digital','ooh','pr','crm','bd','cbdo'));
 create unique index if not exists employees_alt_email_key on public.employees (lower(alt_email));
 
 -- One row per employee: their calendar / JD tasks (the app's state.calendar).
