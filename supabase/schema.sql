@@ -354,8 +354,9 @@ drop policy if exists es_read   on public.employee_state;
 drop policy if exists es_insert on public.employee_state;
 drop policy if exists es_update on public.employee_state;
 drop policy if exists es_delete on public.employee_state;
+-- Strategic Planning & Analysis staff read every function's calendar (function dashboards).
 create policy es_read on public.employee_state for select to authenticated using (
-  enroll = app.my_enroll() or app.sees_all() or app.fn_of(enroll) = app.my_fn());
+  enroll = app.my_enroll() or app.sees_all() or app.fn_of(enroll) = app.my_fn() or app.my_fn() = 'sp');
 create policy es_insert on public.employee_state for insert to authenticated with check (
   enroll = app.my_enroll() or (app.my_role() = 'lead' and app.fn_of(enroll) = app.my_fn()));
 create policy es_update on public.employee_state for update to authenticated
@@ -580,7 +581,8 @@ returns table (enroll text, approved integer, first_decided integer, first_ok in
                revisions integer, revisions_fast integer, orders integer, orders_fast integer,
                orders_open integer)
 language sql stable security definer set search_path = public, app as $$
-  with ppl as (select e.enroll from public.employees e where e.active and app.can_see_perf(e.enroll)),
+  with ppl as (select e.enroll from public.employees e where e.active
+               and (app.can_see_perf(e.enroll) or app.my_fn() = 'sp')),
   so as (
     select s.* from public.signoff_events s join ppl on ppl.enroll = s.owner_enroll
     where s.kind = 'done' and coalesce(s.occ_date, s.created_at::date) between p_from and p_to),
@@ -659,7 +661,7 @@ drop policy if exists lr_read on public.leave_requests;
 create policy lr_read on public.leave_requests for select to authenticated using (
   enroll = app.my_enroll() or approver_enroll = app.my_enroll() or app.my_role() = 'admin'
   or app.is_supervisor_of(enroll)
-  or (status = 'approved' and app.can_see_perf(enroll)));
+  or (status = 'approved' and (app.can_see_perf(enroll) or app.my_fn() = 'sp')));
 
 create or replace function public.leave_request(p_from date, p_to date, p_reason text default null)
 returns public.leave_requests

@@ -1390,6 +1390,15 @@ html, body { overscroll-behavior-y: contain; }
     .cu-t-leave { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
     .cu-t-leave .grow { flex: 1; min-width: 0; }
     .cal-leave-tag { font-size: 10px; font-weight: 700; padding: 0 6px; line-height: 16px; border-radius: 999px; background: var(--warning-soft); color: var(--warning); }
+    .th-sort { all: unset; cursor: pointer; font: inherit; color: inherit; white-space: nowrap; }
+    .th-sort:hover, .th-sort.on { color: var(--primary, #2563eb); }
+    .fnx-date { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-2); }
+    .fnx-date .input { width: auto; }
+    .fnx-emp { min-width: 210px; }
+    .ev-cell { max-width: 320px; word-break: break-word; }
+    .ev-link { word-break: break-all; }
+    .cal-leave-tag.asked { background: var(--surface); color: var(--text-2); border: 1px dashed var(--warning); }
+    .cal-day.leave-asked { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--warning) 45%, transparent); }
     .cal-day.on-leave { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--warning-soft) 70%, var(--surface)) 0 8px, var(--surface) 8px 16px); }
     .cu-name { font-size: 13px; font-weight: 600; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .cu-role { font-size: 11.5px; padding: 2px 8px; border-radius: 999px; background: var(--surface-2, #eef2ff); color: var(--text-2); white-space: nowrap; }
@@ -6117,6 +6126,18 @@ function icon(name, size) {
 const $ = (sel, root) => (root || document).querySelector(sel);
 const $$ = (sel, root) => Array.prototype.slice.call((root || document).querySelectorAll(sel));
 
+/* evidence text with any web address turned into a link that opens in a new tab */
+function linkify(t) {
+  const str = String(t == null ? '' : t), re = /(https?:\/\/[^\s<>"']+|www\.[^\s<>"']+)/gi;
+  let out = '', i = 0, m;
+  while ((m = re.exec(str))) {
+    const u = m[0].replace(/[),.;:!?]+$/, '');
+    out += esc(str.slice(i, m.index));
+    out += `<a class="link ev-link" href="${esc(/^www\./i.test(u) ? 'https://' + u : u)}" target="_blank" rel="noopener noreferrer">${esc(u)}</a>`;
+    i = m.index + u.length; re.lastIndex = i;
+  }
+  return out + esc(str.slice(i));
+}
 function safeUrl(u) { return /^(https?:\/\/|mailto:)/i.test(String(u || '').trim()) ? String(u).trim() : ''; }
 function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -7291,8 +7312,9 @@ const PERF_PARTS = {
   effi: [
     { key: 'completion', label: 'Completion', max: 12, how: 'Done ÷ due in the period — a daily routine counts once a week; routines count only once ticked at least once' },
     { key: 'ontime', label: 'On time', max: 12, how: 'Marked done on or before its date ÷ done (where the date it was done is known)' },
-    { key: 'rft', label: 'Right first time', max: 10, how: 'Approved without a revision ÷ first submissions decided' },
-    { key: 'resp', label: 'Responsiveness', max: 6, how: 'Task orders received within 2 days and revisions resubmitted within 3 days' },
+    { key: 'rft', label: 'Right first time', max: 6, how: 'Approved without a revision ÷ first submissions decided' },
+    { key: 'revs', label: 'Revisions per task', max: 5, how: 'Approved tasks ÷ (approved tasks + revision rounds): no revisions = full marks, one revision per task on average = half' },
+    { key: 'resp', label: 'Responsiveness', max: 5, how: 'Task orders received within 2 days and revisions resubmitted within 3 days' },
     { key: 'evid', label: 'Evidence attached', max: 5, how: 'Done items with evidence ÷ done items' },
     { key: 'assignedOnTime', label: 'Assigned tasks on time', max: 5, how: 'Assigned tasks marked done on or before their date ÷ assigned tasks done' }]
 };
@@ -7312,7 +7334,7 @@ function perfScope() {
   if (!cloudSignedIn()) return null;
   const me = cloud.me, r = me.role;
   const act = cloud.roster.filter(e => e.active !== false);
-  if (r === 'oversight' || r === 'admin' || (r === 'leadership' && !isGuest())) return { all: true, people: act };
+  if (r === 'oversight' || r === 'admin' || (r === 'leadership' && !isGuest()) || isStrategic()) return { all: true, people: act };
   if (isGuest()) return null;
   if (r === 'lead') return { all: false, lead: true, people: act.filter(e => e.function_key === me.function_key) };
   return { all: false, people: act.filter(e => e.enroll === me.enroll) };
@@ -7398,6 +7420,7 @@ function perfLive(cal, st, period, person, start, leaveDays) {
   set('completion', has && units.length, done.length / units.length);
   set('ontime', has && timed.length, onTime / timed.length);
   set('rft', has && st.first_decided, st.first_ok / st.first_decided);
+  set('revs', has && ((st.approved || 0) + (st.revisions || 0)) > 0, (st.approved || 0) / ((st.approved || 0) + (st.revisions || 0)));
   set('resp', has && respBase, ((st.orders_fast || 0) + (st.revisions_fast || 0)) / respBase);
   set('evid', has, done.filter(u => String(u.c.evidence || '').trim()).length / done.length);
   set('assignedOnTime', has && asgTimed.length, asgTimed.filter(isOnTime).length / asgTimed.length);
@@ -7592,7 +7615,7 @@ function perfPersonModal(enroll) {
         <thead><tr><th>Dimension</th><th>Part — how it is measured</th><th class="num">Ratio</th><th class="num">Points</th></tr></thead>
         <tbody>${partRows(PERF_PARTS.eff, 'Effectiveness')}${partRows(PERF_PARTS.effi, 'Efficiency')}</tbody>
       </table></div>
-      <p class="muted small mt-12">This month: ${x.live.leaveDays ? x.live.leaveDays + ' day(s) on approved leave (not counted), ' : ''}${x.live.done.length} done, ${x.live.overdue.length} overdue, ${x.live.doneH} done hours (${x.live.innovH} innovative) · sign-off: ${x.stats.approved || 0} approved, ${x.stats.revisions || 0} revisions · task orders: ${x.stats.orders || 0} received${x.stats.orders ? ' (' + (x.stats.orders_fast || 0) + ' within 2 days)' : ''}.</p>
+      <p class="muted small mt-12">This month: ${x.live.leaveDays ? x.live.leaveDays + ' day(s) on approved leave (not counted), ' : ''}${x.live.done.length} done, ${x.live.overdue.length} overdue, ${x.live.doneH} done hours (${x.live.innovH} innovative) · sign-off: ${x.stats.approved || 0} approved, ${x.stats.revisions || 0} revisions${x.stats.approved ? ' (' + (Math.round((x.stats.revisions || 0) / x.stats.approved * 10) / 10) + ' per approved task)' : ''} · task orders: ${x.stats.orders || 0} received${x.stats.orders ? ' (' + (x.stats.orders_fast || 0) + ' within 2 days)' : ''}.</p>
       ${recent ? `<h3 class="mt-16">Activities behind the score</h3><ul style="list-style:none;padding:0;margin:8px 0;display:grid;gap:6px">${recent}</ul>` : ''}
     </div>
     <div class="modal-foot"><button type="button" class="btn" data-action="close-modal">Close</button></div>
@@ -9053,8 +9076,15 @@ function renderEvidence() {
 
   const categories = Array.from(new Set((state.evidence || []).map(e => e.category).filter(Boolean)));
 
+  const tab = activeTab('evidence', 'register');
+  const tabsHtml = renderTabs('evidence', [{ id: 'register', label: 'Document register' }, { id: 'submitted', label: 'Submitted by employees' }], tab);
+  if (tab === 'submitted') return `
+    ${pageHead('Governance', 'Evidence & Documented Information', 'Documents employees attached to their tasks, with the task and date', '')}
+    ${tabsHtml}
+    ${renderSubmittedDocs()}`;
   return `
     ${pageHead('Governance', 'Evidence & Documented Information', 'Register of documented information, evidence sources and refresh status', addBtn('add-evidence', 'Document'))}
+    ${tabsHtml}
     <div class="callout">${icon('folder', 18)}<div><strong>Metadata and links only</strong> — this browser build does not store file blobs. A document is flagged <em>Stale</em> when not refreshed for over 1 year and <em>Due soon</em> after 310 days.</div></div>
     <div class="stat-grid">
       ${statCard('Total documents', String(m.evList.length), 'In the evidence register')}
@@ -9852,7 +9882,7 @@ function openCalendarDay(ds) {
     const curStatus = calStatusOn(c, ds);
     const col = calColor(c);
     return `<tr>
-      <td><div class="day-act-wrap"><span class="day-act-color" style="background:${col.border}"></span><div><div class="cell-title">${c.category === 'Innovative' ? '✦ ' : ''}${esc(c.activity)} ${objectiveBadge(c.objective)}</div>${c.period ? `<div class="cell-sub">${esc(c.period)}</div>` : ''}${c.details ? `<div class="cell-sub">${esc(c.details)}</div>` : ''}${c.evidence ? `<div class="cell-sub">Evidence: ${esc(c.evidence)}</div>` : ''}${c.assignedBy ? `<div class="cell-sub">Assigned by ${esc(c.assignedBy)}</div>` : ''}</div></div></td>
+      <td><div class="day-act-wrap"><span class="day-act-color" style="background:${col.border}"></span><div><div class="cell-title">${c.category === 'Innovative' ? '✦ ' : ''}${esc(c.activity)} ${objectiveBadge(c.objective)}</div>${c.period ? `<div class="cell-sub">${esc(c.period)}</div>` : ''}${c.details ? `<div class="cell-sub">${esc(c.details)}</div>` : ''}${c.evidence ? `<div class="cell-sub">Evidence: ${linkify(c.evidence)}</div>` : ''}${c.assignedBy ? `<div class="cell-sub">Assigned by ${esc(c.assignedBy)}</div>` : ''}</div></div></td>
       <td class="nowrap">${categoryBadge(c)}</td>
       <td>${esc(frequencyTitle(c))}</td>
       <td class="nowrap">${c.hours != null ? esc(c.hours) + 'h' : '—'}</td>
@@ -9868,7 +9898,7 @@ function openCalendarDay(ds) {
       <div class="modal-head">
         <div>
           <h2>Activities — ${esc(fmtDate(ds))}</h2>
-          <p>${items.length ? items.length + ' activity(ies) scheduled on this day' : 'No activities scheduled on this day'}${leaveSetOf(leaveViewedEnroll())[ds] ? ' · ' + badge('On leave', 'warning') + ' approved leave — not counted in the scorecard' : ''}</p>
+          <p>${items.length ? items.length + ' activity(ies) scheduled on this day' : 'No activities scheduled on this day'}${leaveSetOf(leaveViewedEnroll())[ds] ? ' · ' + badge('On leave', 'warning') + ' approved leave — not counted in the scorecard' : (leaveSetOf(leaveViewedEnroll(), null, 'pending')[ds] ? ' · ' + badge('Leave asked', 'neutral') + ' waiting for approval — counted as usual until approved' : '')}</p>
         </div>
         <button type="button" class="icon-btn" data-action="close-modal" aria-label="Close">${icon('close', 18)}</button>
       </div>
@@ -9901,7 +9931,7 @@ function renderCalendar() {
   const totalCells = Math.ceil((startWeekday + daysInMonth) / 7) * 7;
   const todayStr = todayISO();
 
-  const lvSet = leaveSetOf(leaveViewedEnroll());
+  const lvSet = leaveSetOf(leaveViewedEnroll()), lvAsk = leaveSetOf(leaveViewedEnroll(), null, 'pending');
   const cells = [];
   for (let i = 0; i < totalCells; i++) {
     let dayNum, cYear = year, cMonth = month, inMonth = true;
@@ -9934,9 +9964,9 @@ function renderCalendar() {
       const title = c.activity + (c.period ? ' · ' + c.period : '') + ' · ' + frequencyTitle(c) + ' · ' + st.label + ' · ' + (c.owner || 'Unassigned');
       return `<div class="cal-event" style="--cc-bg:${col.bg};--cc-border:${col.border};--cc-text:${col.text}" data-action="cal-day-detail" data-date="${ds}" title="${esc(title)}"><span class="cal-event-title">${repeatMark}${c.category === 'Innovative' ? '✦ ' : ''}${esc(truncate(c.activity, 36))}</span><span class="cal-event-dot ${st.tone}"></span></div>`;
     }).join('') + (moreCount > 0 ? `<div class="cal-more" data-action="cal-day-detail" data-date="${ds}">+${moreCount} more</div>` : '');
-    const onLeave = !!lvSet[ds];
-    cells.push(`<div class="cal-day${inMonth ? '' : ' other-month'}${onLeave ? ' on-leave' : ''}${ds === todayStr ? ' today' : ''}${dow === 5 || dow === 6 ? ' weekend' : ''}" data-action="cal-day-detail" data-date="${ds}" title="View activities on ${esc(fmtDate(ds))}">
-      <div class="cal-day-head"><span class="cal-day-num">${dayNum}</span>${dayHrs > 0 ? '<span class="cal-day-hrs' + dayHrsCls + '">' + dayHrs + 'h</span>' : ''}${ds === todayStr ? '<span class="cal-today-tag">Today</span>' : ''}${onLeave ? '<span class="cal-leave-tag" title="Approved leave — not counted in the scorecard">Leave</span>' : ''}</div>
+    const onLeave = !!lvSet[ds], leaveAsked = !onLeave && !!lvAsk[ds];
+    cells.push(`<div class="cal-day${inMonth ? '' : ' other-month'}${onLeave ? ' on-leave' : ''}${leaveAsked ? ' leave-asked' : ''}${ds === todayStr ? ' today' : ''}${dow === 5 || dow === 6 ? ' weekend' : ''}" data-action="cal-day-detail" data-date="${ds}" title="View activities on ${esc(fmtDate(ds))}">
+      <div class="cal-day-head"><span class="cal-day-num">${dayNum}</span>${dayHrs > 0 ? '<span class="cal-day-hrs' + dayHrsCls + '">' + dayHrs + 'h</span>' : ''}${ds === todayStr ? '<span class="cal-today-tag">Today</span>' : ''}${onLeave ? '<span class="cal-leave-tag" title="Approved leave — not counted in the scorecard">Leave</span>' : ''}${leaveAsked ? '<span class="cal-leave-tag asked" title="Leave asked for — waiting for approval">Leave asked</span>' : ''}</div>
       <div class="cal-events">${chips}</div>
     </div>`);
   }
@@ -9979,7 +10009,7 @@ function renderCalendar() {
       <span><i style="background: var(--warning)"></i>In progress</span>
       <span><i style="background: var(--danger)"></i>Blocked</span>
       <span><i style="background: var(--text-3)"></i>Not started</span>
-      <span class="muted">· Each activity has its own colour · ✦ = Innovative task · Click any day or activity to see the full list</span>
+      <span class="muted">· Each activity has its own colour · ✦ = Innovative task · Striped day = approved leave (not counted) · Outlined day = leave asked, waiting for approval · Click any day or activity to see the full list</span>
     </div>
     ${undatedHtml}
   </div>`;
@@ -10446,7 +10476,26 @@ function opsList() {
 function opIsDone(o) { return OPS_DONE.indexOf(o.status) !== -1; }
 function opIsOverdue(o) { return !opIsDone(o) && o.dueDate && o.dueDate < todayISO(); }
 function teamOf(fnName) {
-  return Object.keys(EMPLOYEE_DATA).sort().map(n => EMPLOYEE_DATA[n].profile).filter(p => { const f = functionFor(p.section); return f && f.name === fnName; });
+  return fnTeamSort(Object.keys(EMPLOYEE_DATA).sort().map(n => EMPLOYEE_DATA[n].profile).filter(p => { const f = functionFor(p.section); return f && f.name === fnName; }), fnKeyOf(fnName));
+}
+/* seniority from the designation (no joining dates are on file): lower = more senior */
+const DESIG_RANK = [[/\bagm\b|general manager|category lead|department head|head of department/, 1], [/senior manager/, 2], [/deputy manager/, 4],
+  [/assistant manager/, 5], [/manager/, 3], [/senior officer|senior executive/, 6], [/trainee/, 8], [/officer|executive/, 7]];
+function desigRank(d) { d = String(d || '').toLowerCase(); for (const x of DESIG_RANK) if (x[0].test(d)) return x[1]; return 9; }
+/* the team leader: the person set as Function Lead in Users & Roles, else the one most of the team reports to */
+function fnTeamLeader(list, key) {
+  const ros = (typeof cloud !== 'undefined' && cloud.roster) || [];
+  const lead = ros.find(e => e.role === 'lead' && e.function_key === key && e.active !== false && list.some(p => p.name === e.name));
+  if (lead) return lead.name;
+  const reports = {};
+  list.forEach(p => { const k = perfNameKey(p.supervisor); if (k) reports[k] = (reports[k] || 0) + 1; });
+  let best = 0, name = '';
+  list.forEach(p => { const n = reports[perfNameKey(p.name)] || 0; if (n > best) { best = n; name = p.name; } });
+  return name;
+}
+function fnTeamSort(list, key) {
+  const leader = fnTeamLeader(list, key);
+  return list.slice().sort((a, b) => ((b.name === leader) - (a.name === leader)) || (desigRank(a.designation) - desigRank(b.designation)) || String(a.name).localeCompare(String(b.name)));
 }
 function fnOpsStats(key) {
   const list = opsList().filter(o => o.fn === key);
@@ -10529,7 +10578,8 @@ function renderFnWorkspace(key) {
   const addHtml = reg ? `<button type="button" class="btn primary" data-action="add-fnop" data-fn="${key}" data-reg="${reg.id}">${icon('plus', 15)}<span>${esc(reg.one)}</span></button>` : '';
   const sections = (FN_SECTIONS[key] || []).map(s => `<a class="chip-link" href="#/${s[0]}">${icon(s[2], 14)}<span>${esc(s[1])}</span></a>`).join('');
   const tech = techForFunction(fnName).map(m => `<div class="mt-tech"><div class="mt-cat"><span>${esc(m.cat)}</span>${badge(m.adopt, adoptTone(m.adopt))}</div><div class="mt-tools">${(m.tools || []).map(esc).join(' · ')}</div></div>`).join('');
-  const teamHtml = team.map(p => `<div class="team-row"><div><div class="cell-title">${esc(p.name)}${p.name === currentProfileName() ? ' ' + badge('You', 'info') : ''}</div><div class="cell-sub">${esc(p.designation || '')}</div></div>
+  const leaderName = fnTeamLeader(team, key);
+  const teamHtml = team.map(p => `<div class="team-row"><div><div class="cell-title">${esc(p.name)}${p.name === leaderName ? ' ' + badge('Team leader', 'success') : ''}${p.name === currentProfileName() ? ' ' + badge('You', 'info') : ''}</div><div class="cell-sub">${esc(p.designation || '')}</div></div>
       ${p.name === currentProfileName() ? '' : `<button type="button" class="btn sm" data-action="switch-profile" data-name="${esc(p.name)}">Switch</button>`}</div>`).join('');
 
   return `
@@ -10540,6 +10590,7 @@ function renderFnWorkspace(key) {
       ${kpiCard('check', 'green', 'Done this month', st.doneMonth, 'closed since the 1st')}
       ${kpiCard('users', 'purple', 'Team', team.length, 'employees in this function')}
     </div>
+    ${renderFnInsights(key)}
     ${sections ? `<div class="card mt-16"><div class="card-head"><div><h3>${esc(fnName)} sections</h3><p class="card-sub">Registers this function owns</p></div></div><div class="chip-row">${sections}</div></div>` : ''}
     <div class="card mt-16">
       <div class="card-head"><div><h3>Function operations</h3><p class="card-sub">Function-wise activities logged by the team</p></div></div>
@@ -10561,11 +10612,227 @@ function renderFnWorkspace(key) {
         ${fn.daily.map(d => `<div class="cell-sub" style="margin-bottom:4px">${icon('calendar', 13)} ${esc(d)}</div>`).join('')}
       </div>
       <div class="card">
-        <div class="card-head"><div><h3>Team</h3><p class="card-sub">${team.length} employee(s) — switch to log as them</p></div></div>
+        <div class="card-head"><div><h3>Team</h3><p class="card-sub">${team.length} employee(s) — team leader first, then by seniority · switch to log as them</p></div></div>
         ${teamHtml || '<p class="muted small">No employees mapped to this function yet.</p>'}
         <div class="overview-sec">MarTech</div>
         ${tech || `<p class="muted small">No MarTech mapped. <a class="link" href="#/martech">Open the MarTech Stack</a>.</p>`}
       </div>
+    </div>`;
+}
+
+/* ---- Team data for the function dashboards and the Documentation tab: everyone's calendar the
+   viewer may see (the database enforces the same rule), with the month's sign-off counts and leave ---- */
+const teamData = { key: '', at: 0, loading: false, error: '', cal: {}, stats: {}, leave: [], people: [], period: null };
+function teamDataKey(month) { return (cloud.me ? cloud.me.enroll : '') + '|' + month; }
+function teamDataFresh(month) { return teamData.key === teamDataKey(month) && Date.now() - teamData.at < 60000; }
+async function teamDataLoad(month, force) {
+  const scope = perfScope();
+  if (!scope || teamData.loading || (!force && teamDataFresh(month))) return;
+  teamData.loading = true;
+  try {
+    const p = perfPeriod(month), ids = scope.people.map(e => e.enroll);
+    const [cs, ss, ls] = await Promise.all([
+      ids.length ? cloud.sb.from('employee_state').select('enroll,data').in('enroll', ids) : Promise.resolve({ data: [] }),
+      cloud.sb.rpc('perf_stats', { p_from: p.from, p_to: p.to }),
+      cloud.sb.from('leave_requests').select('enroll,from_date,to_date,status').eq('status', 'approved').lte('from_date', p.to).gte('to_date', p.from)]);
+    if (cs.error) throw cs.error;
+    const cal = {}, stats = {};
+    (cs.data || []).forEach(x => { cal[x.enroll] = (x.data && x.data.calendar) || []; });
+    ((!ss.error && ss.data) || []).forEach(x => { stats[x.enroll] = x; });
+    Object.assign(teamData, { cal, stats, leave: (!ls.error && ls.data) || [], people: scope.people, period: p, error: '' });
+  } catch (e) {
+    teamData.error = (e && e.message) || String(e);
+  } finally {
+    teamData.key = teamDataKey(month); teamData.at = Date.now(); teamData.loading = false;
+  }
+  if (ui.view === 'evidence' || ui.view === 'myfn' || /^fn-/.test(ui.view)) renderView();
+}
+/* the calendar on screen is the freshest copy of the person being viewed */
+function teamCalOf(enroll) { return enroll && enroll === leaveViewedEnroll() ? (state.calendar || []) : (teamData.cal[enroll] || []); }
+/* Strategic Planning & Analysis, management and the function's own team leader */
+function fnInsightAllowed(key) {
+  if (!cloudSignedIn() || isGuest()) return false;
+  const r = myRole();
+  return r === 'oversight' || r === 'admin' || r === 'leadership' || isStrategic() || (r === 'lead' && cloud.me.function_key === key);
+}
+/* each day an activity of the person was due in the period (from their start day; leave days skipped unless done) */
+function teamOccurrences(cal, e, from, cutoff, lv) {
+  const out = [], start = e.joined_on || '';
+  if (!start) return out;
+  if (start > from) from = start;
+  if (cutoff < from) return out;
+  const days = perfDays(from, cutoff);
+  (cal || []).forEach(c => {
+    if (!c || !c.date || !perfIsOwn(c, e.name)) return;
+    const freq = c.frequency || 'once';
+    if ((freq === 'daily' || freq === 'weekly') && !perfRoutineUsed(c)) return;
+    days.forEach(ds => {
+      if (ds < c.date || !calOccursOn(c, ds)) return;
+      const st = calStatusOn(c, ds);
+      if (lv[ds] && st !== 'done') return;
+      out.push({ e, c, ds, st, done: st === 'done', hours: parseFloat(c.hours) || 0, doneOn: st === 'done' ? perfDoneOn(c, ds) : '' });
+    });
+  });
+  return out;
+}
+function fnxSelect(fk, options, cur, label) {
+  return `<select class="input filter-select" data-filter="${esc(fk)}" aria-label="${esc(label)}">` +
+    options.map(o => `<option value="${esc(o.value)}"${String(o.value) === String(cur) ? ' selected' : ''}>${esc(o.label)}</option>`).join('') + `</select>`;
+}
+function renderFnInsights(key) {
+  if (!fnInsightAllowed(key)) return '';
+  const k = n => 'fnx.' + n + '.' + key;
+  const month = F(k('month')) || todayISO().slice(0, 7);
+  const p = perfPeriod(month);
+  if (!teamDataFresh(month)) setTimeout(() => teamDataLoad(month), 0);
+  const head = `<div class="card-head"><div><h3>Team performance &amp; daily activities</h3><p class="card-sub">Effectiveness and efficiency of this function from what its people log — seen only by Strategic Planning &amp; Analysis, management and this function's team leader</p></div></div>`;
+  if (teamData.key !== teamDataKey(month)) return `<div class="card mt-16">${head}<p class="muted small">Loading the team's activities…</p></div>`;
+  if (teamData.error) return `<div class="card mt-16">${head}<p class="muted small">Could not load: ${esc(teamData.error)}</p></div>`;
+  const members = fnTeamSort(cloud.roster.filter(e => e.active !== false && e.function_key === key), key);
+  const leader = fnTeamLeader(members, key);
+  const emp = F(k('emp')), cat = F(k('cat')), stF = F(k('st'));
+  let from = F(k('from')) || p.from, to = F(k('to')) || p.cutoff;
+  if (from < p.from || from > p.to) from = p.from;
+  if (to > p.cutoff || to < p.from) to = p.cutoff;
+  const catOk = c => !cat || (cat === 'Innovative' ? c.category === 'Innovative' : c.category !== 'Innovative');
+  const per = { from, to: p.to, cutoff: to };
+  const rows = members.filter(e => !emp || e.enroll === emp).map(e => {
+    const cal = teamCalOf(e.enroll).filter(catOk);
+    const lv = leaveSetOf(e.enroll, teamData.leave);
+    const live = perfLive(cal, teamData.stats[e.enroll], per, e.name, e.joined_on || '', lv);
+    live.leaveDays = Object.keys(lv).filter(d => d >= from && d <= to).length;
+    return { e, live, occ: from <= to ? teamOccurrences(cal, e, from, to, lv) : [] };
+  });
+  const scored = rows.filter(x => x.live.scored);
+  const avg = f => scored.length ? Math.round(scored.reduce((a, x) => a + f(x), 0) / scored.length * 10) / 10 : null;
+  const sum = f => rows.reduce((a, x) => a + f(x), 0);
+  const units = sum(x => x.live.units.length), done = sum(x => x.live.done.length);
+  const timed = sum(x => x.live.timed), onTime = sum(x => x.live.onTime);
+  const doneH = sum(x => x.live.doneH), innovH = sum(x => x.live.innovH);
+  const withEv = sum(x => x.live.done.filter(u => String(u.c.evidence || '').trim()).length);
+  const pct = (a, b) => b ? Math.round(a / b * 100) + '%' : '—';
+  const sc = v => v == null ? '—' : String(v);
+  const kpis = `<div class="kpi-grid">
+      ${kpiCard('target', 'blue', 'Effectiveness', sc(avg(x => x.live.eff)) + (scored.length ? ' / 50' : ''), scored.length + ' of ' + rows.length + ' scored (average)')}
+      ${kpiCard('chart', 'purple', 'Efficiency', sc(avg(x => x.live.effi)) + (scored.length ? ' / 50' : ''), 'average of people with done work')}
+      ${kpiCard('check', 'green', 'Done ÷ due', done + ' / ' + units, pct(done, units) + ' complete · ' + pct(onTime, timed) + ' on time')}
+      ${kpiCard('clipboard', 'blue', 'Hours done', String(Math.round(doneH * 10) / 10), pct(innovH, doneH) + ' innovative · ' + pct(withEv, done) + ' with evidence')}
+    </div>`;
+  const people = rows.map(x => {
+    const L = x.live;
+    const s = L.scored ? `<b>${esc(L.composite)}</b><div class="cell-sub">${esc(L.eff)} eff · ${esc(L.effi)} effi</div>` : `<span class="muted small">${L.start ? 'Not scored yet' : 'Not signed up yet'}</span>`;
+    return `<tr><td class="fnx-emp"><div class="cell-title">${esc(x.e.name)}${x.e.name === leader ? ' ' + badge('Team leader', 'success') : ''}</div><div class="cell-sub">${esc(x.e.designation || '')}</div></td>
+      <td>${s}</td><td class="nowrap">${L.done.length} / ${L.units.length}</td>
+      <td class="nowrap">${L.overdue.length ? badge(L.overdue.length + ' overdue', 'danger') : '<span class="muted">—</span>'}</td>
+      <td class="nowrap">${Math.round(L.doneH * 10) / 10}h${L.innovH ? `<div class="cell-sub">${Math.round(L.innovH * 10) / 10}h innovative</div>` : ''}</td>
+      <td class="nowrap">${(teamData.stats[x.e.enroll] || {}).revisions || 0}</td>
+      <td class="nowrap">${L.leaveDays || '—'}</td></tr>`;
+  }).join('');
+  const today = todayISO();
+  let occ = [].concat.apply([], rows.map(x => x.occ));
+  if (stF === 'done') occ = occ.filter(o => o.done);
+  else if (stF === 'open') occ = occ.filter(o => !o.done);
+  else if (stF === 'overdue') occ = occ.filter(o => !o.done && o.ds < today);
+  const sk = F(k('sort')) || 'date', dir = F(k('dir')) || 'desc', sg = dir === 'asc' ? 1 : -1;
+  const by = {
+    date: (a, b) => a.ds.localeCompare(b.ds) || a.e.name.localeCompare(b.e.name),
+    emp: (a, b) => a.e.name.localeCompare(b.e.name) || a.ds.localeCompare(b.ds),
+    hours: (a, b) => (a.hours - b.hours) || a.ds.localeCompare(b.ds),
+    cat: (a, b) => (a.c.category === 'Innovative') - (b.c.category === 'Innovative') || a.ds.localeCompare(b.ds),
+    status: (a, b) => (a.done - b.done) || a.ds.localeCompare(b.ds),
+    task: (a, b) => String(a.c.activity).localeCompare(String(b.c.activity)) || a.ds.localeCompare(b.ds)
+  };
+  occ.sort((a, b) => sg * (by[sk] || by.date)(a, b));
+  const LIMIT = 300;
+  const th = (id, label) => `<th><button type="button" class="th-sort${sk === id ? ' on' : ''}" data-action="fnx-sort" data-fn="${esc(key)}" data-key="${id}">${esc(label)}${sk === id ? (dir === 'asc' ? ' ▲' : ' ▼') : ''}</button></th>`;
+  const log = occ.slice(0, LIMIT).map(o => {
+    const st = CAL_STATUS[o.st] || { label: o.st || 'Not started', tone: 'neutral' };
+    const late = !o.done && o.ds < today;
+    return `<tr><td class="nowrap">${esc(fmtDate(o.ds))}${o.doneOn && o.doneOn !== o.ds ? `<div class="cell-sub">done ${esc(fmtDate(o.doneOn))}</div>` : ''}</td>
+      <td>${esc(o.e.name)}</td>
+      <td><div class="cell-title">${esc(o.c.activity)} ${objectiveBadge(o.c.objective)}</div>${o.c.assignedBy ? `<div class="cell-sub">Assigned by ${esc(o.c.assignedBy)}</div>` : ''}${o.c.evidence ? `<div class="cell-sub">Evidence: ${linkify(o.c.evidence)}</div>` : ''}</td>
+      <td class="nowrap">${categoryBadge(o.c)}</td>
+      <td class="nowrap">${o.hours ? esc(o.hours) + 'h' : '—'}</td>
+      <td class="nowrap">${badge(st.label, st.tone)}${late ? ' ' + badge('Overdue', 'danger') : ''}</td></tr>`;
+  }).join('');
+  const empOpts = [{ value: '', label: 'All employees' }].concat(members.map(e => ({ value: e.enroll, label: e.name })));
+  return `<div class="card mt-16">${head}
+    <div class="toolbar">
+      ${fnxSelect(k('month'), perfMonthOptions(), month, 'Month')}
+      ${fnxSelect(k('emp'), empOpts, emp, 'Employee')}
+      ${fnxSelect(k('cat'), [{ value: '', label: 'All task categories' }, { value: 'Innovative', label: 'Innovative' }, { value: 'Repetitive', label: 'Repetitive' }], cat, 'Task category')}
+      ${fnxSelect(k('st'), [{ value: '', label: 'Any status' }, { value: 'done', label: 'Done' }, { value: 'open', label: 'Not done' }, { value: 'overdue', label: 'Overdue' }], stF, 'Status')}
+      <label class="fnx-date">From <input type="date" class="input" data-filter="${esc(k('from'))}" value="${esc(from)}" min="${esc(p.from)}" max="${esc(p.cutoff)}"></label>
+      <label class="fnx-date">To <input type="date" class="input" data-filter="${esc(k('to'))}" value="${esc(to)}" min="${esc(p.from)}" max="${esc(p.cutoff)}"></label>
+    </div>
+    ${kpis}
+    <div class="overview-sec">By employee</div>
+    <div class="table-wrap flat"><table class="data-table">
+      <thead><tr><th class="fnx-emp">Employee</th><th>Score (of 100)</th><th>Done / due</th><th>Overdue</th><th>Hours done</th><th>Revisions</th><th>Leave days</th></tr></thead>
+      <tbody>${people || `<tr><td colspan="7">${emptyState('users', 'No one in this function yet', 'Add people in Users & Roles.')}</td></tr>`}</tbody>
+    </table></div>
+    <div class="overview-sec">Daily activities (${occ.length}${occ.length > LIMIT ? ', first ' + LIMIT + ' shown — narrow the filters' : ''})</div>
+    <div class="table-wrap flat"><table class="data-table">
+      <thead><tr>${th('date', 'Date')}${th('emp', 'Employee')}${th('task', 'Task')}${th('cat', 'Category')}${th('hours', 'Time (hours)')}${th('status', 'Status')}</tr></thead>
+      <tbody>${log || `<tr><td colspan="6">${emptyState('calendar', 'No activities in this range', 'Nothing was due for the chosen people, dates and category — or they have not signed up yet.')}</td></tr>`}</tbody>
+    </table></div>
+    <p class="muted small mt-8">Scores use the People Scorecard rules on the chosen dates and category; revision and sign-off counts are for the whole month. Only work done from each person's start day counts, and approved leave days are left out.</p>
+  </div>`;
+}
+
+/* ---- Documentation: every document employees attached to their tasks ---- */
+function renderSubmittedDocs() {
+  const month = todayISO().slice(0, 7);
+  if (!cloudSignedIn()) return emptyState('folder', 'Sign in to see submitted documents', 'Documents attached to tasks are kept with each person\'s calendar in the cloud.');
+  if (!teamDataFresh(month) && teamData.key !== teamDataKey(month)) setTimeout(() => teamDataLoad(month), 0);
+  if (teamData.key !== teamDataKey(month)) return `<p class="muted small">Loading submitted documents…</p>`;
+  if (teamData.error) return `<p class="muted small">Could not load: ${esc(teamData.error)}</p>`;
+  const q = F('subdocs.q').toLowerCase(), fe = F('subdocs.emp'), ff = F('subdocs.fn'), fc = F('subdocs.cat');
+  const list = [];
+  teamData.people.forEach(e => {
+    teamCalOf(e.enroll).forEach(c => {
+      if (!c || !String(c.evidence || '').trim() || !perfIsOwn(c, e.name)) return;
+      const dones = Object.keys(c.doneOn || {}).map(d => (c.doneOn || {})[d]).filter(Boolean).sort();
+      list.push({ e, c, taskDate: c.endDate || c.date || '', submitted: dones.length ? dones[dones.length - 1] : '', times: dones.length });
+    });
+  });
+  const rows = list.filter(x => (!fe || x.e.enroll === fe) && (!ff || x.e.function_key === ff)
+      && (!fc || (fc === 'Innovative' ? x.c.category === 'Innovative' : x.c.category !== 'Innovative'))
+      && (!q || [x.e.name, x.c.activity, x.c.evidence, x.c.details, x.c.objective].join(' ').toLowerCase().includes(q)))
+    .sort((a, b) => String(b.submitted || b.taskDate).localeCompare(String(a.submitted || a.taskDate)) || a.e.name.localeCompare(b.e.name));
+  const body = rows.map(x => {
+    const st = CAL_STATUS[x.c.status] || { label: x.c.status || 'Not started', tone: 'neutral' };
+    return `<tr>
+      <td class="nowrap">${x.submitted ? esc(fmtDate(x.submitted)) : '<span class="muted">—</span>'}</td>
+      <td><div class="cell-title">${esc(x.e.name)}</div><div class="cell-sub">${esc(FN_KEYS[x.e.function_key] || '')}</div></td>
+      <td><div class="cell-title">${esc(x.c.activity)} ${objectiveBadge(x.c.objective)}</div>${x.c.details ? `<div class="cell-sub">${esc(truncate(x.c.details, 140))}</div>` : ''}</td>
+      <td class="nowrap">${categoryBadge(x.c)}</td>
+      <td class="nowrap">${x.taskDate ? esc(fmtDate(x.taskDate)) : '—'}<div class="cell-sub">${esc(frequencyTitle(x.c))}</div></td>
+      <td class="nowrap">${(x.c.frequency || 'once') !== 'once' ? (x.times ? badge('Done ' + x.times + '×', 'success') : badge('Routine', 'neutral')) : badge(st.label, st.tone)}</td>
+      <td class="ev-cell">${linkify(x.c.evidence)}</td>
+    </tr>`;
+  }).join('');
+  const ppl = teamData.people.slice().sort((a, b) => a.name.localeCompare(b.name));
+  const fns = Array.from(new Set(ppl.map(e => e.function_key))).filter(Boolean);
+  return `
+    <div class="callout">${icon('folder', 18)}<div><strong>Documents attached to tasks</strong> — every evidence link or note employees added to their activities, with the task and dates. You see ${perfScope() && perfScope().all ? 'everyone' : (myRole() === 'lead' ? 'your function' : 'your own')} (the database applies the same rule). Links open in a new tab.</div></div>
+    <div class="stat-grid">
+      ${statCard('Documents', String(list.length), 'Tasks with evidence attached')}
+      ${statCard('People', String(new Set(list.map(x => x.e.enroll)).size), 'who attached at least one')}
+      ${statCard('Links', String(list.filter(x => /https?:\/\/|www\./i.test(x.c.evidence)).length), 'that open a document')}
+      ${statCard('This month', String(list.filter(x => String(x.submitted).slice(0, 7) === month).length), 'marked done this month')}
+    </div>
+    <div class="toolbar mt-16">
+      ${searchInput('subdocs.q', 'Search tasks, people, documents…')}
+      ${ppl.length > 1 ? filterSelect('subdocs.emp', ppl.map(e => ({ value: e.enroll, label: e.name })), 'All employees') : ''}
+      ${fns.length > 1 ? filterSelect('subdocs.fn', fns.map(f => ({ value: f, label: FN_KEYS[f] || f })), 'All functions') : ''}
+      ${filterSelect('subdocs.cat', [{ value: 'Innovative', label: 'Innovative' }, { value: 'Repetitive', label: 'Repetitive' }], 'All task categories')}
+    </div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>Done on</th><th>Employee</th><th>Task</th><th>Category</th><th>Task date</th><th>Status</th><th>Document</th></tr></thead>
+        <tbody>${body || `<tr><td colspan="7">${emptyState('folder', 'No submitted documents yet', 'When people add evidence (a link or a note) to a task, it shows up here.')}</td></tr>`}</tbody>
+      </table>
     </div>`;
 }
 
@@ -11582,6 +11849,13 @@ function handleAction(action, id, el) {
     case 'withdraw-order': withdrawOrder(id); return;
     case 'toggle-sidebar': $('#app').classList.toggle('sidebar-open'); return;
     case 'goto': goto(el.dataset.view); return;
+    case 'fnx-sort': {
+      const fk = el.dataset.fn, sk = el.dataset.key, cur = F('fnx.sort.' + fk) || 'date', dir = F('fnx.dir.' + fk) || 'desc';
+      ui.filters['fnx.sort.' + fk] = sk;
+      ui.filters['fnx.dir.' + fk] = cur === sk ? (dir === 'asc' ? 'desc' : 'asc') : (sk === 'date' || sk === 'hours' ? 'desc' : 'asc');
+      renderView();
+      return;
+    }
     case 'switch-tab':
       ui.tabs[el.dataset.view] = el.dataset.tab;
       try { history.replaceState(null, '', '#/' + el.dataset.view + '/' + el.dataset.tab); } catch (e) { /* file:// fallback */ }
@@ -26397,9 +26671,9 @@ function leaveToDecide() {
 }
 function leaveCanCancel(l) { return l.enroll === cloud.me.enroll && (l.status === 'pending' || (l.status === 'approved' && l.from_date > todayISO())); }
 /* approved leave dates of one person, as a lookup */
-function leaveSetOf(enroll, list) {
+function leaveSetOf(enroll, list, status) {
   const set = {};
-  (list || leave.list).filter(l => l.enroll === enroll && l.status === 'approved').forEach(l => {
+  (list || leave.list).filter(l => l.enroll === enroll && l.status === (status || 'approved')).forEach(l => {
     for (let d = parseLocalDate(l.from_date); todayISOOf(d) <= l.to_date; d.setDate(d.getDate() + 1)) set[todayISOOf(d)] = true;
   });
   return set;
@@ -26942,7 +27216,7 @@ function soChangesHtml(ch) {
   if (!keys.length) return '';
   return `<div class="cell-sub"><b>What changed:</b></div>` + keys.map(k => {
     const c = ch[k] || {};
-    return `<div class="cell-sub">· ${esc(revFieldLabel(k))}: ${c.from ? '<s>' + esc(truncate(String(c.from), 120)) + '</s> → ' : '<i>(empty)</i> → '}${esc(truncate(String(c.to || ''), 200))}</div>`;
+    return `<div class="cell-sub">· ${esc(revFieldLabel(k))}: ${c.from ? '<s>' + esc(truncate(String(c.from), 120)) + '</s> → ' : '<i>(empty)</i> → '}${k === 'evidence' ? linkify(c.to || '') : esc(truncate(String(c.to || ''), 200))}</div>`;
   }).join('');
 }
 async function signoffMarkSeen(ids) {
@@ -26976,7 +27250,7 @@ function orderRows(list, tab) {
       : (tab === 'in' ? `<button type="button" class="btn sm" data-action="open-order-activity" data-id="${esc(o.id)}">Open activity</button>` : '');
     return `<tr class="order-row">
       <td><div class="cell-title">${esc(o.task)} ${categoryBadge(a)} ${objectiveBadge(o.objective)}</div>
-        ${a.details ? `<div class="cell-sub">${esc(a.details)}</div>` : ''}${a.evidence ? `<div class="cell-sub">Evidence: ${esc(a.evidence)}</div>` : ''}
+        ${a.details ? `<div class="cell-sub">${esc(a.details)}</div>` : ''}${a.evidence ? `<div class="cell-sub">Evidence: ${linkify(a.evidence)}</div>` : ''}
         <div class="cell-sub">${esc(other)} · sent ${esc(fmtStamp(o.created_at))}</div></td>
       <td class="nowrap">${esc(orderWhen(a))}${a.hours ? `<div class="cell-sub">${esc(a.hours)}h</div>` : ''}</td>
       <td>${st}</td>
@@ -26984,6 +27258,8 @@ function orderRows(list, tab) {
     </tr>`;
   }).join('');
 }
+/* how many times this item has been sent back and resubmitted so far */
+function soRound(x) { let n = 0, p = x; while (p && p.prev_id && n < 50) { n++; p = orders.so.find(o => o.id === p.prev_id); } return n; }
 function soRows(list, mode) {
   return list.map(x => {
     const d = x.decision ? (DECISIONS[x.decision] || DECISIONS.pending) : null;
@@ -27003,9 +27279,9 @@ function soRows(list, mode) {
         <button type="button" class="btn sm danger-hover" data-action="so-decide" data-decision="rejected" data-id="${esc(x.id)}">Reject</button>`;
     }
     return `<tr class="order-row">
-      <td><div class="cell-title">${isNew ? badge('New', 'info') + ' ' : ''}${x.prev_id ? badge('Resubmitted', 'purple') + ' ' : ''}${esc(head)} ${objectiveBadge(x.objective)}</div>
+      <td><div class="cell-title">${isNew ? badge('New', 'info') + ' ' : ''}${x.prev_id ? badge('Resubmission ' + soRound(x), 'purple') + ' ' : ''}${esc(head)} ${objectiveBadge(x.objective)}</div>
         ${x.occ_date ? `<div class="cell-sub">For ${esc(fmtDate(x.occ_date))}</div>` : ''}
-        ${x.note ? `<div class="cell-sub">Note: ${esc(x.note)}</div>` : ''}${x.evidence ? `<div class="cell-sub">Evidence: ${esc(x.evidence)}</div>` : ''}
+        ${x.note ? `<div class="cell-sub">Note: ${esc(x.note)}</div>` : ''}${x.evidence ? `<div class="cell-sub">Evidence: ${linkify(x.evidence)}</div>` : ''}
         ${x.decision_note ? `<div class="cell-sub">${mode === 'so' ? 'Your' : nameOfEnroll(x.signoff_enroll) + '’s'} comment: ${esc(x.decision_note)}</div>` : ''}
         ${x.revision_fields && x.revision_fields.length ? `<div class="cell-sub">To update: ${esc(x.revision_fields.map(revFieldLabel).join(', '))}</div>` : ''}
         ${x.prev_id ? (() => { const p = orders.so.find(o => o.id === x.prev_id); return p && (p.decision_note || (p.revision_fields || []).length) ? `<div class="cell-sub">Revision asked: ${esc(p.decision_note || '')}${(p.revision_fields || []).length ? ' (' + esc(p.revision_fields.map(revFieldLabel).join(', ')) + ')' : ''}</div>` : ''; })() : ''}
@@ -27438,6 +27714,7 @@ function init() {
   document.addEventListener('click', e => {
     if (e.target && e.target.matches && e.target.matches('[data-modal-overlay]')) { closeModal(); return; }
     if (e.target && e.target.closest && e.target.closest('[data-nav]')) closeSidebar();
+    if (e.target && e.target.closest && e.target.closest('a.ev-link')) return;   /* evidence link: just open it */
     const el = e.target && e.target.closest ? e.target.closest('[data-action]') : null;
     if (!el) return;
     e.preventDefault();
