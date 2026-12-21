@@ -7308,8 +7308,26 @@ function perfWeekStart(ds) { const d = parseLocalDate(ds); d.setDate(d.getDate()
 /* each due item of the person's activities in the period, up to today.
    One-off and monthly items count per occurrence; a weekly routine per occurrence once it is in use;
    a daily routine once per week (done if ticked on any day of that week) once it is in use. */
+/* The first day the person used the app: they added an activity, received a task order, or
+   marked something done. Nothing is due or overdue before it. '' = not using it yet. */
+function perfStartDate(cal, person) {
+  let start = '';
+  const take = d => { if (d && /^\d{4}-\d{2}-\d{2}$/.test(d) && (!start || d < start)) start = d; };
+  (cal || []).forEach(c => {
+    if (!c || !perfIsOwn(c, person)) return;
+    take(c.createdOn);
+    Object.keys(c.doneOn || {}).forEach(k => take(c.doneOn[k]));
+    const o = c.statusOverrides || {};
+    Object.keys(o).forEach(k => { if (o[k] === 'done') take(k); });
+    if ((c.status || '') === 'done') take(c.date);
+  });
+  return start;
+}
 function perfUnits(cal, from, cutoff, person) {
   const units = [];
+  const start = perfStartDate(cal, person);
+  if (!start) return units;
+  if (start > from) from = start;
   if (cutoff < from) return units;
   const days = perfDays(from, cutoff);
   (cal || []).forEach(c => {
@@ -7374,7 +7392,7 @@ function perfLive(cal, st, period, person) {
   };
   const eff = dim(PERF_PARTS.eff), effi = dim(PERF_PARTS.effi);
   const overdue = units.filter(u => !u.done && u.ds < todayISO());
-  return { scored: has, eff, effi, composite: has ? perfComposite(eff, effi) : 0, pts, ratio: r, use, units, done, overdue, doneH, innovH,
+  return { start: perfStartDate(cal, person), scored: has, eff, effi, composite: has ? perfComposite(eff, effi) : 0, pts, ratio: r, use, units, done, overdue, doneH, innovH,
     timed: timed.length, onTime, asg, asgDone, asgOpen, asgOnTime: asgTimed.filter(isOnTime).length, asgTimed: asgTimed.length };
 }
 function perfShown(live) {
@@ -7424,7 +7442,8 @@ function perfAsgText(x) {
 }
 function perfFlags(x) {
   const f = [];
-  if (!x.logged || !x.live.units.length) f.push(badge('No activity logged', 'neutral'));
+  if (!x.live.start) f.push(badge('Not using the app yet', 'neutral'));
+  else if (!x.live.units.length) f.push(badge('Nothing due yet', 'neutral'));
   else if (!x.live.done.length) f.push(badge('Nothing done yet', 'warning'));
   if (x.live.overdue.length) f.push(badge(x.live.overdue.length + ' overdue', 'danger'));
   const asgLate = x.live.overdue.filter(u => u.c.orderId).length;
@@ -7484,7 +7503,7 @@ function renderPeople() {
   const silent = perf.rows.filter(x => !x.live.done.length);
   const attention = (dropped.length || silent.length) && scope.people.length > 1 ? `<div class="callout mt-16">${icon('flag', 18)}<div><strong>Needs attention:</strong>
       ${dropped.length ? dropped.length + ' dropped a band since the audit (' + dropped.slice(0, 6).map(x => esc(x.e.name)).join(', ') + (dropped.length > 6 ? '…' : '') + ')' : ''}
-      ${dropped.length && silent.length ? ' · ' : ''}${silent.length ? silent.length + ' with no done work logged this month' : ''}</div></div>` : '';
+      ${dropped.length && silent.length ? ' · ' : ''}${silent.length ? silent.length + ' with no done work logged this month (' + perf.rows.filter(x => !x.live.start).length + ' not using the app yet)' : ''}</div></div>` : '';
   const trs = rows.map((x, i) => {
     if (x.shown.none) return `<tr>
       <td class="num">—</td>
@@ -7525,7 +7544,7 @@ function renderPeople() {
         <tbody>${trs || `<tr><td colspan="11">${emptyState('users', 'No people match', 'Adjust the filters.')}</td></tr>`}</tbody>
       </table>
     </div>
-    <div class="callout mt-16">${icon('clipboard', 18)}<div><strong>How the score works.</strong> Scored only from what people log in this system. Effectiveness /50 = objective linkage 20 + verified outcome 12 + innovation 8 + assigned-task delivery 10. Efficiency /50 = completion 12 + on time 12 + right first time 10 + responsiveness 6 + evidence 5 + assigned tasks on time 5. A part with nothing to measure yet (for example no assigned tasks, or nothing decided by a sign-off person) is left out and the rest is scaled to 50 — no free marks. Composite = 70% effectiveness + 30% efficiency; bands as in the manpower audit (Exemplary 80+, Strong 65, Adequate 50, Developing 35). Anyone with no done work in the month is <em>Not scored yet</em>. The audit score (average of the three raters, Dec 2026) is shown only for reference. Only a person's own activities count; a daily or weekly JD routine counts only once it has been ticked done at least once, and a daily routine is judged once a week.</div></div>`;
+    <div class="callout mt-16">${icon('clipboard', 18)}<div><strong>How the score works.</strong> Scored only from what people log in this system. Effectiveness /50 = objective linkage 20 + verified outcome 12 + innovation 8 + assigned-task delivery 10. Efficiency /50 = completion 12 + on time 12 + right first time 10 + responsiveness 6 + evidence 5 + assigned tasks on time 5. A part with nothing to measure yet (for example no assigned tasks, or nothing decided by a sign-off person) is left out and the rest is scaled to 50 — no free marks. Composite = 70% effectiveness + 30% efficiency; bands as in the manpower audit (Exemplary 80+, Strong 65, Adequate 50, Developing 35). Anyone with no done work in the month is <em>Not scored yet</em>. The audit score (average of the three raters, Dec 2026) is shown only for reference. Nothing is due or overdue before the first day a person uses the app (adds an activity, receives a task or marks something done). Only a person's own activities count; a daily or weekly JD routine counts only once it has been ticked done at least once, and a daily routine is judged once a week.</div></div>`;
 }
 function perfPersonModal(enroll) {
   const x = perf.rows.find(r => r.e.enroll === enroll);
@@ -7548,7 +7567,7 @@ function perfPersonModal(enroll) {
         ${statCard('Composite', x.shown.none ? '—' : x.shown.composite.toFixed(1) + ' / 100', x.shown.none ? 'Not scored yet' : b.label, x.shown.none ? '' : b.tone === 'danger' ? 'danger' : b.tone === 'warning' ? 'warning' : 'success')}
         ${statCard('Assigned tasks', x.live.asg.length + x.live.asgOpen, perfAsgText(x) || 'none this month')}
       </div>
-      <p class="muted small mt-12">${x.shown.none ? 'No done work logged this month, so there is no live score. ' : ''}${x.base ? 'Audit score (reference): ' + (+x.base.composite).toFixed(1) + ' (' + esc(perfBand(+x.base.composite).label) + ')' + (raters ? ' — ' + esc(raters) : '') + '.' : 'No audit score on file.'} Parts marked “left out” have nothing to measure yet; the rest is scaled to 50.</p>
+      <p class="muted small mt-12">${x.live.start ? 'Counting starts ' + esc(fmtDate(x.live.start)) + ', the first day they used the app. ' : 'Not using the app yet — nothing is due or overdue until they add an activity, receive a task or mark something done. '}${x.shown.none ? 'No done work logged this month, so there is no live score. ' : ''}${x.base ? 'Audit score (reference): ' + (+x.base.composite).toFixed(1) + ' (' + esc(perfBand(+x.base.composite).label) + ')' + (raters ? ' — ' + esc(raters) : '') + '.' : 'No audit score on file.'} Parts marked “left out” have nothing to measure yet; the rest is scaled to 50.</p>
       <div class="table-wrap flat mt-12"><table class="data-table">
         <thead><tr><th>Dimension</th><th>Part — how it is measured</th><th class="num">Ratio</th><th class="num">Points</th></tr></thead>
         <tbody>${partRows(PERF_PARTS.eff, 'Effectiveness')}${partRows(PERF_PARTS.effi, 'Efficiency')}</tbody>
@@ -11493,7 +11512,7 @@ function calendarForm(cal, prefill) {
     onSubmit(v) {
       if (normalizeCalValues(v) === false) return false;
       if (isEdit) { const prevSt = cal.status || 'not_started'; Object.assign(cal, v); if ((v.status || 'not_started') !== prevSt) perfStampDone(cal, null, v.status); toast('Activity updated.'); signoffOnStatus(cal, prevSt, cal.status, null); }
-      else { const nc = Object.assign({ id: uid('cal') }, v); if (v.status === 'done') perfStampDone(nc, null, 'done'); state.calendar.push(nc); toast('Activity added.'); }
+      else { const nc = Object.assign({ id: uid('cal'), createdOn: todayISO() }, v); if (v.status === 'done') perfStampDone(nc, null, 'done'); state.calendar.push(nc); toast('Activity added.'); }
       if (v.date) {
         const d = parseLocalDate(v.date);
         if (d) ui.calMonth = { year: d.getFullYear(), month: d.getMonth() };
@@ -26871,7 +26890,7 @@ async function receiveOrder(id) {
   if (!item) {
     item = Object.assign({}, o.activity || {}, {
       id: uid('cal'), activity: o.task, objective: o.objective || '', owner: cloud.me.name, status: 'not_started',
-      orderId: o.id, assignedBy: nameOfEnroll(o.from_enroll)
+      orderId: o.id, assignedBy: nameOfEnroll(o.from_enroll), createdOn: todayISO()
     });
     state.calendar.push(item);
   }
