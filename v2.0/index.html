@@ -1284,6 +1284,19 @@ html, body { overscroll-behavior-y: contain; }
 .combo-toggle { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 7px; background: none; color: var(--text-3); cursor: pointer; }
 .combo-toggle .icon { transform: rotate(90deg); }
 .combo-toggle:hover { background: var(--surface-2); color: var(--text); }
+/* guided tour */
+.tour-block { position: fixed; inset: 0; z-index: 1500; background: transparent; }
+.tour-block.dim { background: rgba(15, 23, 42, .55); }
+.tour-hole { position: fixed; z-index: 1501; border-radius: 10px; box-shadow: 0 0 0 9999px rgba(15, 23, 42, .55); outline: 2px solid var(--primary); outline-offset: 2px; pointer-events: none; transition: top .2s ease, left .2s ease, width .2s ease, height .2s ease; }
+.tour-pop { position: fixed; z-index: 1502; width: 340px; max-width: calc(100vw - 24px); background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow-lg); padding: 16px 18px 14px; }
+.tour-pop h3 { margin: 4px 0 6px; font-size: 16px; }
+.tour-pop p { margin: 0; font-size: 13.5px; line-height: 1.55; color: var(--text-2); }
+.tour-step { font-size: 11.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--primary); }
+.tour-dots { display: flex; gap: 4px; margin-top: 12px; flex-wrap: wrap; }
+.tour-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--border); }
+.tour-dots i.on { background: var(--primary); }
+.tour-actions { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+.tour-actions .grow { flex: 1; }
 .combo-list { position: fixed; z-index: 130; overflow-y: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow-lg); padding: 4px; }
 .combo-group { padding: 7px 10px 3px; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--text-3); }
 .combo-opt { padding: 7px 10px; border-radius: 7px; font-size: 13px; color: var(--text); cursor: pointer; }
@@ -1409,6 +1422,7 @@ html, body { overscroll-behavior-y: contain; }
           </div>
           <button type="button" class="icon-btn orders-bell" id="ordersBell" data-action="open-orders" title="Notifications" aria-label="Notifications" hidden></button>
           <div class="cloud-user" id="cloudUser" hidden></div>
+          <button type="button" class="icon-btn" id="tourBtn" data-action="start-tour" title="Take the tour" aria-label="Take the guided tour"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.2a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.5"/><path d="M12 16.8h.01"/></svg></button>
           <button type="button" class="icon-btn" id="themeBtn" data-action="toggle-theme" title="Toggle light / dark" aria-label="Toggle light / dark"></button>
         </div>
       </header>
@@ -7308,25 +7322,9 @@ function perfWeekStart(ds) { const d = parseLocalDate(ds); d.setDate(d.getDate()
 /* each due item of the person's activities in the period, up to today.
    One-off and monthly items count per occurrence; a weekly routine per occurrence once it is in use;
    a daily routine once per week (done if ticked on any day of that week) once it is in use. */
-/* The first day the person used the app: they added an activity, received a task order, or
-   marked something done. Nothing is due or overdue before it. '' = not using it yet. */
-function perfStartDate(cal, person) {
-  let start = '';
-  const take = d => { if (d && /^\d{4}-\d{2}-\d{2}$/.test(d) && (!start || d < start)) start = d; };
-  (cal || []).forEach(c => {
-    if (!c || !perfIsOwn(c, person)) return;
-    take(c.createdOn);
-    Object.keys(c.doneOn || {}).forEach(k => take(c.doneOn[k]));
-    const o = c.statusOverrides || {};
-    Object.keys(o).forEach(k => { if (o[k] === 'done') take(k); });
-    if ((c.status || '') === 'done') take(c.date);
-  });
-  return start;
-}
-function perfUnits(cal, from, cutoff, person) {
+function perfUnits(cal, from, cutoff, person, start) {
   const units = [];
-  const start = perfStartDate(cal, person);
-  if (!start) return units;
+  if (!start) return units;   /* not signed up yet */
   if (start > from) from = start;
   if (cutoff < from) return units;
   const days = perfDays(from, cutoff);
@@ -7356,9 +7354,9 @@ function perfUnits(cal, from, cutoff, person) {
 function perfDoneOn(c, ds) { const m = c.doneOn || {}; return m[ds] || m._ || ''; }
 /* Live score only: a part that does not apply yet (nothing to measure) is left out and the
    dimension is scaled back to 50 from the parts that do apply. No done work = not scored. */
-function perfLive(cal, st, period, person) {
+function perfLive(cal, st, period, person, start) {
   st = st || {};
-  const units = perfUnits(cal, period.from, period.cutoff, person);
+  const units = perfUnits(cal, period.from, period.cutoff, person, start);
   const done = units.filter(u => u.done);
   const sumH = list => list.reduce((a, u) => a + u.hours, 0);
   const doneH = sumH(done);
@@ -7392,7 +7390,7 @@ function perfLive(cal, st, period, person) {
   };
   const eff = dim(PERF_PARTS.eff), effi = dim(PERF_PARTS.effi);
   const overdue = units.filter(u => !u.done && u.ds < todayISO());
-  return { start: perfStartDate(cal, person), scored: has, eff, effi, composite: has ? perfComposite(eff, effi) : 0, pts, ratio: r, use, units, done, overdue, doneH, innovH,
+  return { start: start || '', scored: has, eff, effi, composite: has ? perfComposite(eff, effi) : 0, pts, ratio: r, use, units, done, overdue, doneH, innovH,
     timed: timed.length, onTime, asg, asgDone, asgOpen, asgOnTime: asgTimed.filter(isOnTime).length, asgTimed: asgTimed.length };
 }
 function perfShown(live) {
@@ -7421,7 +7419,7 @@ async function perfLoad(force) {
     perf.rows = scope.people.map(e => {
       const own = cloud.me && e.enroll === cloud.me.enroll && cloud.viewing === cloud.me.name ? state.calendar : null;
       const logged = !!(own || cal[e.enroll]);
-      const live = perfLive(own || cal[e.enroll] || [], stats[e.enroll], p, e.name);
+      const live = perfLive(own || cal[e.enroll] || [], stats[e.enroll], p, e.name, e.joined_on || '');
       const b = base[e.enroll] || null;
       const shown = perfShown(live);
       return { e, live, base: b, shown, logged, stats: stats[e.enroll] || {} };
@@ -7442,7 +7440,7 @@ function perfAsgText(x) {
 }
 function perfFlags(x) {
   const f = [];
-  if (!x.live.start) f.push(badge('Not using the app yet', 'neutral'));
+  if (!x.live.start) f.push(badge('Not signed up yet', 'neutral'));
   else if (!x.live.units.length) f.push(badge('Nothing due yet', 'neutral'));
   else if (!x.live.done.length) f.push(badge('Nothing done yet', 'warning'));
   if (x.live.overdue.length) f.push(badge(x.live.overdue.length + ' overdue', 'danger'));
@@ -7503,7 +7501,7 @@ function renderPeople() {
   const silent = perf.rows.filter(x => !x.live.done.length);
   const attention = (dropped.length || silent.length) && scope.people.length > 1 ? `<div class="callout mt-16">${icon('flag', 18)}<div><strong>Needs attention:</strong>
       ${dropped.length ? dropped.length + ' dropped a band since the audit (' + dropped.slice(0, 6).map(x => esc(x.e.name)).join(', ') + (dropped.length > 6 ? '…' : '') + ')' : ''}
-      ${dropped.length && silent.length ? ' · ' : ''}${silent.length ? silent.length + ' with no done work logged this month (' + perf.rows.filter(x => !x.live.start).length + ' not using the app yet)' : ''}</div></div>` : '';
+      ${dropped.length && silent.length ? ' · ' : ''}${silent.length ? silent.length + ' with no done work logged this month (' + perf.rows.filter(x => !x.live.start).length + ' not signed up yet)' : ''}</div></div>` : '';
   const trs = rows.map((x, i) => {
     if (x.shown.none) return `<tr>
       <td class="num">—</td>
@@ -7544,7 +7542,7 @@ function renderPeople() {
         <tbody>${trs || `<tr><td colspan="11">${emptyState('users', 'No people match', 'Adjust the filters.')}</td></tr>`}</tbody>
       </table>
     </div>
-    <div class="callout mt-16">${icon('clipboard', 18)}<div><strong>How the score works.</strong> Scored only from what people log in this system. Effectiveness /50 = objective linkage 20 + verified outcome 12 + innovation 8 + assigned-task delivery 10. Efficiency /50 = completion 12 + on time 12 + right first time 10 + responsiveness 6 + evidence 5 + assigned tasks on time 5. A part with nothing to measure yet (for example no assigned tasks, or nothing decided by a sign-off person) is left out and the rest is scaled to 50 — no free marks. Composite = 70% effectiveness + 30% efficiency; bands as in the manpower audit (Exemplary 80+, Strong 65, Adequate 50, Developing 35). Anyone with no done work in the month is <em>Not scored yet</em>. The audit score (average of the three raters, Dec 2026) is shown only for reference. Nothing is due or overdue before the first day a person uses the app (adds an activity, receives a task or marks something done). Only a person's own activities count; a daily or weekly JD routine counts only once it has been ticked done at least once, and a daily routine is judged once a week.</div></div>`;
+    <div class="callout mt-16">${icon('clipboard', 18)}<div><strong>How the score works.</strong> Scored only from what people log in this system. Effectiveness /50 = objective linkage 20 + verified outcome 12 + innovation 8 + assigned-task delivery 10. Efficiency /50 = completion 12 + on time 12 + right first time 10 + responsiveness 6 + evidence 5 + assigned tasks on time 5. A part with nothing to measure yet (for example no assigned tasks, or nothing decided by a sign-off person) is left out and the rest is scaled to 50 — no free marks. Composite = 70% effectiveness + 30% efficiency; bands as in the manpower audit (Exemplary 80+, Strong 65, Adequate 50, Developing 35). Anyone with no done work in the month is <em>Not scored yet</em>. The audit score (average of the three raters, Dec 2026) is shown only for reference. Each person's start day is the day they signed up (first sign-in); nothing before it is due or overdue. Only a person's own activities count; a daily or weekly JD routine counts only once it has been ticked done at least once, and a daily routine is judged once a week.</div></div>`;
 }
 function perfPersonModal(enroll) {
   const x = perf.rows.find(r => r.e.enroll === enroll);
@@ -7567,7 +7565,7 @@ function perfPersonModal(enroll) {
         ${statCard('Composite', x.shown.none ? '—' : x.shown.composite.toFixed(1) + ' / 100', x.shown.none ? 'Not scored yet' : b.label, x.shown.none ? '' : b.tone === 'danger' ? 'danger' : b.tone === 'warning' ? 'warning' : 'success')}
         ${statCard('Assigned tasks', x.live.asg.length + x.live.asgOpen, perfAsgText(x) || 'none this month')}
       </div>
-      <p class="muted small mt-12">${x.live.start ? 'Counting starts ' + esc(fmtDate(x.live.start)) + ', the first day they used the app. ' : 'Not using the app yet — nothing is due or overdue until they add an activity, receive a task or mark something done. '}${x.shown.none ? 'No done work logged this month, so there is no live score. ' : ''}${x.base ? 'Audit score (reference): ' + (+x.base.composite).toFixed(1) + ' (' + esc(perfBand(+x.base.composite).label) + ')' + (raters ? ' — ' + esc(raters) : '') + '.' : 'No audit score on file.'} Parts marked “left out” have nothing to measure yet; the rest is scaled to 50.</p>
+      <p class="muted small mt-12">${x.live.start ? 'Counting starts ' + esc(fmtDate(x.live.start)) + ', the day they signed up. ' : 'Not signed up yet — nothing is due or overdue until the day they first sign in. '}${x.shown.none ? 'No done work logged this month, so there is no live score. ' : ''}${x.base ? 'Audit score (reference): ' + (+x.base.composite).toFixed(1) + ' (' + esc(perfBand(+x.base.composite).label) + ')' + (raters ? ' — ' + esc(raters) : '') + '.' : 'No audit score on file.'} Parts marked “left out” have nothing to measure yet; the rest is scaled to 50.</p>
       <div class="table-wrap flat mt-12"><table class="data-table">
         <thead><tr><th>Dimension</th><th>Part — how it is measured</th><th class="num">Ratio</th><th class="num">Points</th></tr></thead>
         <tbody>${partRows(PERF_PARTS.eff, 'Effectiveness')}${partRows(PERF_PARTS.effi, 'Efficiency')}</tbody>
@@ -11566,6 +11564,7 @@ function handleAction(action, id, el) {
       renderView();
       return;
     }
+    case 'start-tour': tourStart(); return;
     case 'toggle-theme':
       state.settings.theme = state.settings.theme === 'dark' ? 'light' : 'dark';
       applyTheme(); save(); updateChrome();
@@ -26063,6 +26062,7 @@ async function cloudBoot() {
     cloud.ready = true;
     init();
     ordersStart();
+    tourMaybeStart();
     document.addEventListener('visibilitychange', () => { if (!document.hidden) cloudRefresh(); });
   };
   cloud.startSession = start;
@@ -26094,6 +26094,10 @@ async function cloudLoadAll() {
   const me = Array.isArray(prof.data) ? prof.data[0] : prof.data;
   cloud.me = me && me.enroll ? me : null;
   if (!cloud.me) return;
+  /* the first sign-in is the person's start day in the app (People Scorecard counts from it) */
+  if (!cloud.me.joined_on && !String(cloud.me.enroll).startsWith('guest:')) {
+    try { const j = await cloud.sb.rpc('mark_joined'); if (!j.error && j.data) cloud.me.joined_on = j.data; } catch (e) { /* not critical */ }
+  }
   const [ros, docs, ops] = await Promise.all([
     cloud.sb.from('employees').select('*').order('name'),
     cloud.sb.from('docs').select('*'),
@@ -27097,6 +27101,124 @@ function cloudAccountCard() {
 /* -------------------------------------------------------------------------
    24. Init & global listeners
    ------------------------------------------------------------------------- */
+/* ---------------- Guided tour: shown once after first sign-in, skippable, replay from the ? button ---------------- */
+const TOUR_KEY = 'mms_tour_v1:';
+const tour = { on: false, i: 0, steps: [], openedSidebar: false };
+function tourSteps() {
+  const nav = v => '#nav [data-nav="' + v + '"]';
+  const sec = t => '#nav .nav-title[data-key="sec:' + t + '"]';
+  const me = cloud.me || {};
+  const start = me.joined_on ? ' Your start day in the app is ' + fmtDate(me.joined_on) + ' — your scorecard counts work from that day.' : '';
+  const lead = typeof canAssignTasks === 'function' && canAssignTasks();
+  return [
+    { title: 'Welcome' + (me.name ? ', ' + String(me.name).split(' (')[0] : ''), body: 'This short tour shows the main parts of the Marketing Management System. Use Next and Back, or Skip tour at any time — you can replay it from the ? button at the top.' + start },
+    { sel: '#nav', title: 'Main menu', body: 'Every page is here, grouped into sections. Click a section title to fold or unfold it.' },
+    { sel: nav('dashboard'), title: 'Control Tower', body: 'The overview: marketing objectives, function health, sign-offs waiting and a summary of the People Scorecard.' },
+    { sel: nav('tasks'), title: 'My Tasks', body: 'What is due, overdue or waiting for sign-off, in one list. Tasks assigned to you arrive here — press Receive to put them in your calendar.' + (lead ? ' As a lead you can also assign a task to a person or a whole function with Assign task.' : '') },
+    { sel: nav('calendar'), title: 'Calendar', body: 'Plan and log your work. Add an activity with its objective (Revenue, Market Share or Brand Equity), category (Innovative or Repetitive), hours, owner and sign-off person. When it is finished, mark it Done and attach evidence — a link or a short note.' },
+    { sel: nav('people'), title: 'People Scorecard', body: 'Effectiveness and efficiency per person, scored only from work logged here and only from the day each person signed up. Work done on time, with evidence, approved first time by the sign-off person, and assigned tasks delivered all raise the score.' },
+    { sel: nav('myfn'), title: 'My Function', body: 'Your function\'s own page — its team, objectives and working registers.' },
+    { sel: sec('Function Operations'), title: 'Function Operations', body: 'One group per marketing function (Brand, Creative, Digital, PR and others), each with its own registers.' },
+    { sel: nav('overall'), title: 'Functions Overview', body: 'All functions side by side: workload, progress and health.' },
+    { sel: sec('Marketing Technology'), title: 'Marketing Technology', body: 'The MarTech stack and which tools each function uses.' },
+    { sel: sec('Governance & Assurance'), title: 'Governance & Assurance', body: 'Who is responsible for what (RACI), the control library, evidence and documents, and performance.' },
+    { sel: '#empPicker', title: 'Find a person', body: 'Search for a colleague to open their calendar — you see the people your role allows.' },
+    { sel: '#ordersBell', title: 'Notifications', body: 'Sign-off requests, approvals, revision requests, evidence requests and assigned tasks show up here. Allow desktop notifications to get them even when the tab is in the background.' },
+    { sel: '#cloudUser', title: 'Your account', body: 'Your name and role. Sign out from here.' },
+    { sel: '#tourBtn', title: 'You are ready', body: 'Press this ? button any time to see the tour again.' }
+  ];
+}
+function tourTargetOk(sel) {
+  const el = sel && $(sel);
+  return !!(el && !el.hidden && !el.closest('[hidden]') && el.getClientRects().length);
+}
+function tourMaybeStart() {
+  const k = TOUR_KEY + ((cloud.me && cloud.me.enroll) || 'local');
+  try { if (localStorage.getItem(k)) return; } catch (e) { return; }
+  setTimeout(() => { if (!tour.on && !$('#modalRoot .modal-overlay')) tourStart(); }, 900);
+}
+function tourStart() {
+  tourEnd(true);
+  tour.steps = tourSteps().filter(st => !st.sel || tourTargetOk(st.sel));
+  tour.i = 0; tour.on = true;
+  const root = document.createElement('div');
+  root.id = 'tourRoot';
+  root.innerHTML = '<div class="tour-block"></div><div class="tour-hole" hidden></div><div class="tour-pop" role="dialog" aria-modal="true" aria-labelledby="tourTitle"></div>';
+  document.body.appendChild(root);
+  root.addEventListener('click', e => {
+    const b = e.target.closest('[data-tour]');
+    if (!b) return;
+    const a = b.dataset.tour;
+    if (a === 'next') tourGo(tour.i + 1); else if (a === 'back') tourGo(tour.i - 1); else tourEnd();
+  });
+  document.addEventListener('keydown', tourKey, true);
+  window.addEventListener('resize', tourPlace);
+  tourGo(0);
+}
+function tourKey(e) {
+  if (!tour.on) return;
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); tourEnd(); }
+  else if (e.key === 'ArrowRight') { e.preventDefault(); tourGo(tour.i + 1); }
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); tourGo(tour.i - 1); }
+}
+function tourGo(i) {
+  if (i < 0) return;
+  if (i >= tour.steps.length) { tourEnd(); return; }
+  tour.i = i;
+  const st = tour.steps[i], n = tour.steps.length;
+  const el = st.sel ? $(st.sel) : null;
+  /* on a phone the menu slides in from the left: open it while a menu item is shown */
+  const inSide = !!(el && el.closest('#sidebar'));
+  const app = $('#app');
+  if (app && inSide && !app.classList.contains('sidebar-open') && el.getBoundingClientRect().right <= 0) { app.classList.add('sidebar-open'); tour.openedSidebar = true; }
+  if (app && !inSide && tour.openedSidebar) { app.classList.remove('sidebar-open'); tour.openedSidebar = false; }
+  if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
+  const pop = $('#tourRoot .tour-pop');
+  pop.innerHTML = `<div class="tour-step">Step ${i + 1} of ${n}</div>
+    <h3 id="tourTitle">${esc(st.title)}</h3><p>${esc(st.body)}</p>
+    <div class="tour-dots">${tour.steps.map((x, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</div>
+    <div class="tour-actions"><button type="button" class="btn sm" data-tour="skip">${i === n - 1 ? 'Close' : 'Skip tour'}</button><span class="grow"></span>
+      ${i ? '<button type="button" class="btn sm" data-tour="back">Back</button>' : ''}
+      <button type="button" class="btn sm primary" data-tour="next">${i === n - 1 ? 'Finish' : i ? 'Next' : 'Start the tour'}</button></div>`;
+  tourPlace();
+  setTimeout(tourPlace, 280);   /* after the menu has slid in */
+  const nb = pop.querySelector('[data-tour="next"]'); if (nb) nb.focus();
+}
+function tourPlace() {
+  if (!tour.on) return;
+  const st = tour.steps[tour.i];
+  const el = st && st.sel ? $(st.sel) : null;
+  const hole = $('#tourRoot .tour-hole'), pop = $('#tourRoot .tour-pop'), block = $('#tourRoot .tour-block');
+  if (!hole || !pop) return;
+  const W = window.innerWidth, H = window.innerHeight, pw = pop.offsetWidth, ph = pop.offsetHeight, gap = 14;
+  const r = el ? el.getBoundingClientRect() : null;
+  if (!r || r.width === 0 || r.right <= 0 || r.left >= W) {
+    hole.hidden = true; block.classList.add('dim');
+    pop.style.left = Math.max(12, (W - pw) / 2) + 'px'; pop.style.top = Math.max(12, (H - ph) / 2) + 'px';
+    return;
+  }
+  block.classList.remove('dim'); hole.hidden = false;
+  const pad = 5, top = Math.max(4, r.top - pad), left = Math.max(4, r.left - pad);
+  const bottom = Math.min(H - 4, r.bottom + pad), right = Math.min(W - 4, r.right + pad);
+  Object.assign(hole.style, { top: top + 'px', left: left + 'px', width: (right - left) + 'px', height: (bottom - top) + 'px' });
+  let x, y;
+  if (right + gap + pw <= W - 12) { x = right + gap; y = top; }                 /* right of it */
+  else if (bottom + gap + ph <= H - 12) { x = right - pw; y = bottom + gap; }   /* below */
+  else if (top - gap - ph >= 12) { x = right - pw; y = top - gap - ph; }        /* above */
+  else { x = (W - pw) / 2; y = H - ph - 12; }
+  pop.style.left = Math.min(Math.max(12, x), W - pw - 12) + 'px';
+  pop.style.top = Math.min(Math.max(12, y), H - ph - 12) + 'px';
+}
+function tourEnd(silent) {
+  const root = $('#tourRoot');
+  if (root) root.remove();
+  document.removeEventListener('keydown', tourKey, true);
+  window.removeEventListener('resize', tourPlace);
+  if (tour.openedSidebar) { const app = $('#app'); if (app) app.classList.remove('sidebar-open'); tour.openedSidebar = false; }
+  if (tour.on && !silent) { try { localStorage.setItem(TOUR_KEY + ((cloud.me && cloud.me.enroll) || 'local'), new Date().toISOString()); } catch (e) { /* ignore */ } }
+  tour.on = false;
+}
+
 function init() {
   applyTheme();
   buildNav();

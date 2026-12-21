@@ -609,3 +609,23 @@ revoke execute on function public.perf_stats(date, date) from public, anon;
 grant execute on function public.perf_stats(date, date) to authenticated;
 revoke execute on function app.can_see_perf(text) from public, anon;
 grant execute on function app.can_see_perf(text) to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Start day in the app: the day a person first signs in (signs up). The
+-- People Scorecard counts nothing before it. Set once, by the person's own
+-- first sign-in (Bangladesh date); never moved later.
+-- ---------------------------------------------------------------------------
+alter table public.employees add column if not exists joined_on date;
+
+create or replace function public.mark_joined() returns date
+language plpgsql security definer set search_path = public, app as $$
+declare v_enroll text := (app.me()).enroll; v_day date;
+begin
+  if v_enroll is null or v_enroll like 'guest:%' then return null; end if;
+  update public.employees set joined_on = (now() at time zone 'Asia/Dhaka')::date
+   where enroll = v_enroll and joined_on is null;
+  select joined_on into v_day from public.employees where enroll = v_enroll;
+  return v_day;
+end $$;
+revoke execute on function public.mark_joined() from public, anon;
+grant execute on function public.mark_joined() to authenticated;
