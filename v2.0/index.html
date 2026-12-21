@@ -903,6 +903,8 @@ td .empty { padding: 26px 16px; }
 .raci-table th { text-align: center; vertical-align: middle; min-width: 54px; padding: 9px 6px; background: var(--surface-2); border-bottom: 1px solid var(--border); color: var(--text-3); font-size: 10.8px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
 .raci-table th.step-col { text-align: left; min-width: 235px; padding-left: 14px; border-top-left-radius: 10px; }
 .raci-table th.role-col:last-child { border-top-right-radius: 10px; }
+.tabs.subtabs { margin-top: 4px; }
+.tabs.subtabs .tab { font-size: 12.5px; }
 .raci-col-code { display: inline-grid; place-items: center; min-width: 31px; height: 25px; padding: 0 6px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); color: var(--text-2); font-size: 10.4px; font-weight: 800; letter-spacing: .03em; }
 .raci-table td { text-align: center; vertical-align: middle; min-width: 54px; padding: 9px 6px; border-bottom: 1px solid var(--border); transition: background .12s ease, opacity .15s ease; }
 .raci-table tbody tr:last-child td { border-bottom: none; }
@@ -7334,7 +7336,7 @@ function renderDashboard() {
     mmsBar('Readout completed', mk.readoutDone, cMax, 'blue');
 
   const attention = [];
-  if (m.openNC) attention.push({ icon: 'flag', tone: 'warning', text: m.openNC + ' open gap / corrective action(s)', view: 'performance' });
+  if (m.openNC) attention.push({ icon: 'flag', tone: 'warning', text: m.openNC + ' open baseline gap(s)', view: 'framework/baseline' });
   if (m.evCounts.stale + m.evCounts.missing) attention.push({ icon: 'folder', tone: 'warning', text: (m.evCounts.stale + m.evCounts.missing) + ' evidence item(s) stale or missing', view: 'evidence' });
   if (m.signoffOpen) attention.push({ icon: 'shield', tone: 'warning', text: m.signoffOpen + ' sign-off item(s) not yet approved', view: 'governance' });
   if (mk.processTotal - mk.charterSigned > 0) attention.push({ icon: 'clipboard', tone: 'warning', text: (mk.processTotal - mk.charterSigned) + ' process charter(s) not yet signed', view: 'processes' });
@@ -8342,6 +8344,19 @@ function mmsList(items) {
 }
 
 /* ---------------- System overview (framework) ---------------- */
+/* the baseline gaps (M-01 … M-11), read-only */
+function gapRegisterTable() {
+  const list = state.nonconformities || [];
+  if (!list.length) return '';
+  const open = list.filter(n => n.status !== 'closed').length;
+  return `<div class="card mt-16"><div class="card-head"><div><h3>Gap register</h3><p class="card-sub">${list.length} gaps · ${open} open</p></div></div>
+    <div class="table-wrap flat"><table class="data-table">
+      <thead><tr><th>Gap</th><th>Severity</th><th>Status</th><th>Raised</th></tr></thead>
+      <tbody>${list.map(n => `<tr><td><div class="cell-title">${esc(n.title)}</div>${n.owner ? `<div class="cell-sub">${esc(n.owner)}</div>` : ''}</td>
+        <td>${badge(NC_SEVERITY[n.severity] ? NC_SEVERITY[n.severity].label : (n.severity || '—'), NC_SEVERITY[n.severity] ? NC_SEVERITY[n.severity].tone : 'neutral')}</td>
+        <td>${metaBadge(NC_STATUS, n.status)}</td><td class="nowrap">${esc(fmtDate(n.date))}</td></tr>`).join('')}</tbody>
+    </table></div></div>`;
+}
 function renderFramework() {
   const tab = activeTab('framework', 'overview');
   const tabs = [
@@ -8443,14 +8458,15 @@ function renderFramework() {
           <tbody>${rows}</tbody>
         </table>
       </div>
-      <div class="callout mt-16">${icon('chart', 18)}<div><strong>Where the gaps are managed:</strong> each finding is tracked as a gap register item (M-01 … M-11) with an owner, a containment step and a corrective action in <strong>Performance &amp; Improvement</strong>; the Control Tower shows the live coverage KPIs.</div></div>
+      <div class="callout mt-16">${icon('chart', 18)}<div><strong>Gap register:</strong> each finding is tracked below as a gap (M-01 … M-11) until it is closed; the Control Tower shows the live coverage KPIs.</div></div>
+      ${gapRegisterTable()}
     `;
   }
 
   function pageHeadBlock() {
     return `<div class="card mt-16">
       <div class="card-head"><div><h3>Gap register summary</h3><p class="card-sub">Eight audit areas · Appendix B expands them to M-01 to M-11</p></div>
-        <button type="button" class="btn sm" data-action="goto" data-view="performance">Open gap register</button></div>
+</div>
     </div>`;
   }
 
@@ -8462,7 +8478,8 @@ function renderFramework() {
 }
 
 /* ---------------- Control & assurance library (controls) ---------------- */
-function renderControls() {
+/* Control Library — a tab of Governance & RACI, with its own section buttons */
+function controlLibraryBody() {
   const tab = activeTab('controls', 'families');
   const tabs = [
     { id: 'families', label: 'Control Tower metrics' },
@@ -8573,8 +8590,8 @@ function renderControls() {
   }
 
   return `
-    ${pageHead('Governance', 'Control & Assurance Library', 'The control tables behind the Marketing Management System — Control Tower metrics, nonconforming output, competence, providers & MarTech vendors, the gateway checklist and the PR award cycle', '')}
-    ${renderTabs('controls', tabs, tab)}
+    <div class="callout">${icon('sparkle', 18)}<div><strong>Control Library.</strong> The control tables behind the Marketing Management System: Control Tower metrics, nonconforming output, competence, providers &amp; MarTech vendors, the gateway checklist and the PR award cycle.</div></div>
+    <div class="tabs subtabs">${tabs.map(t => `<button type="button" class="tab${t.id === tab ? ' active' : ''}" data-action="switch-subtab" data-view="controls" data-tab="${t.id}">${esc(t.label)}</button>`).join('')}</div>
     ${body}
   `;
 }
@@ -9480,7 +9497,7 @@ function renderRoleCharter() {
   </div>`).join('');
 
   const kpiRows = c.kpis.map((k, i) => {
-    const tracked = !!k.module;
+    const tracked = !!k.module && !!VIEWS[k.module];
     const statusBadge = tracked ? badge('Tracked', 'success') : (k.outOfScope ? badge('Out of scope', 'warning') : badge('Not tracked yet', 'neutral'));
     const action = tracked
       ? `<button type="button" class="btn sm" data-action="goto" data-view="${esc(k.module)}">${icon('arrow-right', 13)}<span>${esc(KPI_MODULE_LABELS[k.module] || (VIEWS[k.module] && VIEWS[k.module].title) || k.module)}</span></button>`
@@ -9595,12 +9612,14 @@ function renderRoleCharter() {
 
 function renderGovernance() {
   const tab = activeTab('governance', 'policy');
-  const tabs = [{ id: 'policy', label: 'Marketing Policy' }, { id: 'roles', label: 'Roles & KPIs' }, { id: 'charter', label: 'Role Charter' }, { id: 'raci', label: 'RACI Matrix' }, { id: 'signoffs', label: 'Sign-off Register' }];
+  const tabs = [{ id: 'policy', label: 'Marketing Policy' }, { id: 'roles', label: 'Roles & KPIs' }, { id: 'charter', label: 'Role Charter' }, { id: 'raci', label: 'RACI Matrix' }, { id: 'signoffs', label: 'Sign-off Register' }, { id: 'controls', label: 'Control Library' }];
   let body = '';
   let actions = '';
   if (tab === 'signoffs') actions = addBtn('add-signoff', 'Sign-off item');
 
-  if (tab === 'policy') {
+  if (tab === 'controls') {
+    body = controlLibraryBody();
+  } else if (tab === 'policy') {
     const authRows = (state.authorities || []).map(a => `<tr><td class="cell-title">${esc(a.role)}</td><td>${esc(a.responsibility)}</td><td>${esc(a.authority)}</td></tr>`).join('');
     const polRows = (state.policy || []).map((t, i) => `<li>${icon('check', 15)}<span><strong>${i + 1}.</strong> ${esc(t)}</span></li>`).join('');
     body = `
@@ -9746,7 +9765,7 @@ function renderGovernance() {
   }
 
   return `
-    ${pageHead('Governance', 'Governance, Policy & Sign-off', 'Marketing governance policy, roles & KPIs, role charter, RACI matrix and the owner sign-off register', actions)}
+    ${pageHead('Governance', 'Governance, Policy & Sign-off', 'Marketing governance policy, roles & KPIs, role charter, RACI matrix, the owner sign-off register and the control library', actions)}
     ${renderTabs('governance', tabs, tab)}
     ${body}
   `;
@@ -9803,123 +9822,6 @@ function winlossFields(prefill) {
     { name: 'lessons', label: 'Lessons learned', type: 'textarea', full: true, rows: 2 },
     { name: 'actions', label: 'Actions to improve', type: 'textarea', full: true, rows: 2 }
   ];
-}
-
-function renderPerformance() {
-  const tab = activeTab('performance', 'audits');
-  const tabs = [
-    { id: 'audits', label: 'Internal Audits' },
-    { id: 'nc', label: 'Nonconformities' },
-    { id: 'reviews', label: 'Management Review' },
-    { id: 'winloss', label: 'Win/Loss Reviews' }
-  ];
-  const addAction = { audits: 'add-audit', nc: 'add-nc', reviews: 'add-review', winloss: 'add-winloss' }[tab];
-  const addLabel = { audits: 'Audit', nc: 'Nonconformity', reviews: 'Review', winloss: 'Win/Loss review' }[tab];
-  let body = '';
-
-  if (tab === 'audits') {
-    const list = state.audits || [];
-    const rows = list.map(a => `<tr>
-      <td><div class="cell-title">${esc(a.title)}</div><div class="cell-sub">${esc(a.auditor || '')}</div></td>
-      <td class="nowrap">${esc(fmtDate(a.date))}</td>
-      <td>${esc(a.scope || '—')}</td>
-      <td>${esc(a.findings || '—')}</td>
-      <td>${metaBadge(AUDIT_STATUS, a.status)}</td>
-      <td class="nowrap">${a.closedDate ? esc(fmtDate(a.closedDate)) : '—'}</td>
-      <td class="right nowrap">
-        ${iconBtn('edit-audit', a.id, 'edit', 'Edit audit')}
-        ${iconBtn('delete-audit', a.id, 'trash', 'Delete audit', 'danger-hover')}
-      </td>
-    </tr>`).join('');
-    body = `
-      <div class="callout">${icon('chart', 18)}<div>Internal Audit independently tests evidence accuracy and control operation (ISO 9001 §9.2). Performance evaluation: the Control Tower metric families, campaign readouts, gateway status, MarTech adoption and the PR function's coverage, crisis and award results.</div></div>
-      <div class="table-wrap">
-        <table class="data-table">
-          <thead><tr><th>Audit</th><th>Date</th><th>Scope</th><th>Findings</th><th>Status</th><th>Closed</th><th class="right">Actions</th></tr></thead>
-          <tbody>${rows || `<tr><td colspan="7">${emptyState('chart', 'No audits recorded', 'Log internal audit tests of evidence accuracy and control operation.')}</td></tr>`}</tbody>
-        </table>
-      </div>`;
-  } else if (tab === 'nc') {
-    const list = state.nonconformities || [];
-    const open = list.filter(n => n.status !== 'closed').length;
-    const rows = list.map(n => `<tr>
-      <td><div class="cell-title">${esc(n.title)}</div><div class="cell-sub">${esc(n.source || '')}${n.owner ? ' · ' + esc(n.owner) : ''}</div></td>
-      <td>${badge(NC_SEVERITY[n.severity] ? NC_SEVERITY[n.severity].label : n.severity, NC_SEVERITY[n.severity] ? NC_SEVERITY[n.severity].tone : 'neutral')}</td>
-      <td>${metaBadge(NC_STATUS, n.status)}</td>
-      <td class="nowrap">${esc(fmtDate(n.date))}</td>
-      <td>${esc(n.rootCause ? truncate(n.rootCause, 60) : '—')}</td>
-      <td class="right nowrap">
-        ${iconBtn('edit-nc', n.id, 'edit', 'Edit nonconformity')}
-        ${iconBtn('delete-nc', n.id, 'trash', 'Delete nonconformity', 'danger-hover')}
-      </td>
-    </tr>`).join('');
-    body = `
-      <div class="callout">${icon('alert', 18)}<div><strong>Nonconforming output (§8.7 / §10.2):</strong> any inaccurate claim, off-brand or untracked campaign, scheme without an ID, data / consent breach, or negative coverage that breaches policy → contain, correct, root-cause, prevent recurrence, and record.</div></div>
-      <div class="stat-grid">
-        ${statCard('Total nonconformities', String(list.length), 'Recorded')}
-        ${statCard('Open', String(open), 'Not yet closed', open ? 'tone-danger' : '')}
-        ${statCard('Closed', String(list.filter(n => n.status === 'closed').length), 'Verified closed', 'tone-success')}
-      </div>
-      <div class="table-wrap mt-16">
-        <table class="data-table">
-          <thead><tr><th>Nonconformity</th><th>Severity</th><th>Status</th><th>Date raised</th><th>Root cause</th><th class="right">Actions</th></tr></thead>
-          <tbody>${rows || `<tr><td colspan="6">${emptyState('alert', 'No nonconformities recorded', 'Log misstatements and breaches with containment, correction and root cause.')}</td></tr>`}</tbody>
-        </table>
-      </div>`;
-  } else if (tab === 'reviews') {
-    const list = state.reviews || [];
-    const cards = list.slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))).map(r => `<div class="card review-card">
-      <div class="card-head">
-        <div>
-          <div class="small muted">${esc(fmtDate(r.date))}</div>
-          <h3>${esc(r.title)}</h3>
-        </div>
-        <div class="nowrap">
-          ${badge(r.status === 'completed' ? 'Completed' : 'Planned', r.status === 'completed' ? 'success' : 'warning')}
-          ${iconBtn('edit-review', r.id, 'edit', 'Edit review')}
-          ${iconBtn('delete-review', r.id, 'trash', 'Delete review', 'danger-hover')}
-        </div>
-      </div>
-      ${r.attendees ? `<div class="kv"><span>Attendees</span><p>${esc(r.attendees)}</p></div>` : ''}
-      <div class="review-grid">
-        <div class="kv"><span>Objective attainment</span><p>${esc(r.objectiveAttainment || '—')}</p></div>
-        <div class="kv"><span>Risks reviewed</span><p>${esc(r.risksReviewed || '—')}</p></div>
-        <div class="kv"><span>Nonconformities reviewed</span><p>${esc(r.ncReviewed || '—')}</p></div>
-        <div class="kv"><span>Next-year plan</span><p>${esc(r.nextYearPlan || '—')}</p></div>
-      </div>
-    </div>`).join('');
-    body = `
-      <div class="callout">${icon('calendar', 18)}<div>Annual management review with the sponsor (ISO 9001 §9.3): objective attainment, risks, nonconformities and next-year plan.</div></div>
-      <div class="card-grid one">${cards || emptyState('calendar', 'No management reviews recorded', 'Schedule the annual management review with the sponsor.')}</div>`;
-  } else {
-    const list = state.winloss || [];
-    const rows = list.slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))).map(w => `<tr>
-      <td class="nowrap">${esc(fmtDate(w.date))}</td>
-      <td><div class="cell-title">${esc(w.award)}</div>${w.type ? `<div class="cell-sub">${esc(w.type)}</div>` : ''}</td>
-      <td>${badge(w.outcome || '—', w.outcome === 'Won' ? 'success' : 'danger')}</td>
-      <td>${esc(w.whatWentWell || '—')}</td>
-      <td>${esc(w.lessons || '—')}</td>
-      <td>${esc(w.actions || '—')}</td>
-      <td class="right nowrap">
-        ${iconBtn('edit-winloss', w.id, 'edit', 'Edit review')}
-        ${iconBtn('delete-winloss', w.id, 'trash', 'Delete review', 'danger-hover')}
-      </td>
-    </tr>`).join('');
-    body = `
-      <div class="callout">${icon('trophy', 18)}<div>Win/loss reviews — campaigns, pitches / tenders, partnerships and awards — feed continual improvement (§10.3) and the next planning cycle.</div></div>
-      <div class="table-wrap">
-        <table class="data-table">
-          <thead><tr><th>Date</th><th>Initiative</th><th>Outcome</th><th>What went well</th><th>Lessons</th><th>Actions to improve</th><th class="right">Actions</th></tr></thead>
-          <tbody>${rows || `<tr><td colspan="7">${emptyState('trophy', 'No win/loss reviews yet', 'Capture what worked, what didn\'t and actions for the next cycle.')}</td></tr>`}</tbody>
-        </table>
-      </div>`;
-  }
-
-  return `
-    ${pageHead('Assurance', 'Performance Evaluation & Improvement', 'Monitoring, internal audit, nonconformities, management review and win/loss learning feed the next cycle', addBtn(addAction, addLabel))}
-    ${renderTabs('performance', tabs, tab)}
-    ${body}
-  `;
 }
 
 /* -------------------------------------------------------------------------
@@ -11359,9 +11261,7 @@ const VIEWS = {
   stakeholders: { title: 'Stakeholders & Media', render: renderStakeholders },
   objectives: { title: 'Objectives & Risks', render: renderObjectives },
   governance: { title: 'Governance & RACI', render: renderGovernance },
-  controls: { title: 'Control & Assurance Library', render: renderControls },
   evidence: { title: 'Evidence & Docs', render: renderEvidence },
-  performance: { title: 'Performance & Improvement', render: renderPerformance },
   calendar: { title: 'Calendar', render: renderCalendar },
   reference: { title: 'Reference & Glossary', render: renderReference },
   settings: { title: 'Settings', render: renderSettings },
@@ -11388,9 +11288,7 @@ const NAV = [
   ] },
   { section: 'Governance & Assurance', items: [
     { view: 'governance', label: 'Governance & RACI', icon: 'shield' },
-    { view: 'controls', label: 'Control Library', icon: 'sparkle' },
-    { view: 'evidence', label: 'Evidence & Docs', icon: 'folder' },
-    { view: 'performance', label: 'Performance', icon: 'chart' }
+    { view: 'evidence', label: 'Evidence & Docs', icon: 'folder' }
   ] },
   { section: 'System', items: [
     { view: 'reference', label: 'Reference & Glossary', icon: 'search' },
@@ -11523,6 +11421,7 @@ function bindSettings() {
 function parseHash() {
   const h = (location.hash || '#/dashboard').replace(/^#\/?/, '');
   const parts = h.split('/');
+  if (parts[0] === 'controls') { ui.view = 'governance'; ui.tabs.governance = 'controls'; if (parts[1]) ui.tabs.controls = parts[1]; return; }
   if (VIEWS[parts[0]]) {
     ui.view = parts[0];
     if (parts[1]) ui.tabs[parts[0]] = parts[1];
@@ -11538,11 +11437,13 @@ function scrollTop() {
 }
 
 function goto(view) {
-  if (!VIEWS[view]) return;
+  const [v, t] = String(view).split('/');   /* 'view' or 'view/tab' */
+  if (!VIEWS[v]) return;
   const target = '#/' + view;
   closeSidebar();
   if (location.hash === target) {
-    ui.view = view;
+    ui.view = v;
+    if (t) ui.tabs[v] = t;
     renderView();
     scrollTop();
   } else {
@@ -12135,6 +12036,10 @@ function handleAction(action, id, el) {
       renderView();
       return;
     }
+    case 'switch-subtab':
+      ui.tabs[el.dataset.view] = el.dataset.tab;
+      renderView();
+      return;
     case 'switch-tab':
       ui.tabs[el.dataset.view] = el.dataset.tab;
       try { history.replaceState(null, '', '#/' + el.dataset.view + '/' + el.dataset.tab); } catch (e) { /* file:// fallback */ }
@@ -26762,7 +26667,7 @@ const CLOUD_DOCS = {
 /* Pages → the document they edit (for the read-only notice). */
 const VIEW_DOC = {
   objectives: 'strategy', processes: 'strategy', framework: 'strategy',
-  governance: 'governance', controls: 'governance', evidence: 'governance', performance: 'governance',
+  governance: 'governance', evidence: 'governance',
   reference: 'reference', martech: 'martech', techbyfunction: 'martech',
   pipeline: 'pr', coverage: 'pr', crisis: 'pr', stakeholders: 'pr', registry: 'pr', tracker: 'pr',
   gateway: 'brand', campaigns: 'brand'
