@@ -11765,6 +11765,12 @@ function handleChange(el) {
   if (change === 'user-alt-email') { cloudUpdateUser(id, { alt_email: el.value.trim().toLowerCase() || null }); return; }
   if (change === 'user-fn') { cloudUpdateUser(id, { function_key: el.value }); return; }
   if (change === 'user-role') { cloudUpdateUser(id, { role: el.value }); return; }
+  if (change === 'user-joined') {
+    const v = el.value || null, e = rosterBy('enroll', id);
+    if (!v && !confirm('Clear the start day? It will be set again on ' + ((e && e.name) || 'their') + '\'s next sign-in.')) { el.value = (e && e.joined_on) || ''; return; }
+    cloudUpdateUser(id, { joined_on: v }).then(() => { perf.key = ''; });
+    return;
+  }
   if (change === 'user-active') { cloudUpdateUser(id, { active: el.checked }); return; }
   if (change === 'fnop-status') {
     const o = findById(opsList(), id);
@@ -26964,6 +26970,7 @@ function renderUsers() {
       <td><input class="input user-email" type="email" value="${esc(e.email || '')}" placeholder="name@akijresource.com" data-change="user-email" data-id="${esc(e.enroll)}" aria-label="Work email for ${esc(e.name)}"></td>
       <td>${inlineSelect('user-fn', e.enroll, fnOpts, e.function_key)}</td>
       <td>${inlineSelect('user-role', e.enroll, roleOpts, e.role)}</td>
+      <td class="nowrap"><input class="input" type="date" value="${esc(e.joined_on || '')}" data-change="user-joined" data-id="${esc(e.enroll)}" aria-label="Start day in the app for ${esc(e.name)}" title="Scorecard counts from this day. Set it later for someone who signed in but was on leave."><div class="cell-sub">${e.joined_on ? 'scored from this day' : 'set at first sign-in'}</div></td>
       <td class="nowrap"><label class="check-field"><input type="checkbox" data-change="user-active" data-id="${esc(e.enroll)}" ${e.active ? 'checked' : ''}${e.enroll === cloud.me.enroll ? ' disabled' : ''}><span>Active</span></label></td>
     </tr>`).join('');
   return `${pageHead('System', 'Users & Roles', 'Add each person\'s company email (' + companyDomainsText() + '). They sign in with it — via the Google button or a password. Changes save immediately and take effect at their next page load.', `<button type="button" class="btn primary" data-action="cloud-add-user">${icon('plus', 15)}<span>Person</span></button>`)}
@@ -26976,8 +26983,9 @@ function renderUsers() {
     </div>
     <div class="card mt-16">
       <div class="toolbar">${searchInput('u_q', 'Search name, email, ID…')}${filterSelect('u_fn', fnOpts, 'All functions')}${filterSelect('u_role', roleOpts.concat([{ value: 'noemail', label: 'No email yet' }]), 'All roles')}</div>
-      <div class="table-wrap flat"><table class="data-table"><thead><tr><th>Person</th><th>Company email</th><th>Function</th><th>Role</th><th>Status</th></tr></thead><tbody>${rows || `<tr><td colspan="5">${emptyState('users', 'No one matches', '')}</td></tr>`}</tbody></table></div>
-    </div>`;
+      <div class="table-wrap flat"><table class="data-table"><thead><tr><th>Person</th><th>Company email</th><th>Function</th><th>Role</th><th>Start day</th><th>Status</th></tr></thead><tbody>${rows || `<tr><td colspan="6">${emptyState('users', 'No one matches', '')}</td></tr>`}</tbody></table></div>
+    </div>
+    <div class="callout mt-16">${icon('calendar', 18)}<div><strong>Start day.</strong> Set automatically on a person's first sign-in; the People Scorecard counts nothing before it. If someone signed in but then went on leave, move their start day to the day they are back at work — nothing before the new day is due or overdue. Every change is kept in the audit log.</div></div>`;
 }
 async function cloudLoadAudit() {
   const r = await cloud.sb.from('audit_log').select('*').order('id', { ascending: false }).limit(200);
