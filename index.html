@@ -1581,7 +1581,16 @@ html, body { overscroll-behavior-y: contain; }
 .arch-j-n { flex: none; width: 37px; height: 37px; border-radius: 50%; display: grid; place-items: center; background: var(--primary); color: #fff; font-weight: 700; z-index: 1; box-shadow: 0 0 0 5px var(--surface); }
 .arch-journey .card { flex: 1; padding: 12px 16px; } .arch-journey h4 { margin: 0 0 4px; } .arch-journey p { margin: 0; line-height: 1.5; color: var(--text-2); }
 .arch-stack { display: flex; border-radius: 10px; overflow: hidden; margin-top: 8px; font-size: 11.5px; }
-.arch-stack span { padding: 10px 8px; color: #fff; border-right: 2px solid var(--surface); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.arch-stack span { padding: 10px 4px; color: #fff; border-right: 2px solid var(--surface); min-width: 0; overflow: hidden; text-align: center; white-space: nowrap; font-size: 13px; }
+.arch-legend { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 18px; font-size: 13px; }
+.arch-legend li { display: flex; align-items: center; gap: 8px; min-width: 0; } .arch-legend li span { flex: 1; }
+.arch-legend i { width: 12px; height: 12px; border-radius: 3px; flex: none; } .arch-legend i.success { background: var(--success); } .arch-legend i.info { background: var(--info); } .arch-legend i.alt { filter: brightness(1.12); }
+.arch-calc { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; align-items: start; margin-top: 12px; }
+.arch-calc .arch-sliders { grid-template-columns: 1fr; gap: 12px; }
+.arch-calc-side { position: sticky; top: 78px; padding: 18px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); box-shadow: 0 8px 24px rgba(15, 23, 42, .08); }
+body.arch-present .arch-calc-side { top: 16px; }
+.arch-calc-side .arch-score { flex-direction: column; text-align: center; }
+.arch-pop .modal-head { align-items: center; } .arch-pop.success { border-top: 5px solid var(--success); } .arch-pop.info { border-top: 5px solid var(--info); } .arch-pop.purple { border-top: 5px solid var(--purple); }
 .arch-stack span.success { background: var(--success); } .arch-stack span.info { background: var(--info); }
 .arch-stack span:nth-child(even) { filter: brightness(1.12); }
 .arch-score { display: flex; align-items: center; gap: 18px; margin-top: 10px; }
@@ -1627,7 +1636,8 @@ body.arch-present .main { margin-left: 0 !important; }
 body.arch-present .content { max-width: 1500px; margin: 0 auto; padding-top: 24px; }
 body.arch-present .arch-body { font-size: 1.06em; }
 @media (max-width: 900px) {
-  .arch-detail-grid, .arch-lanes, .arch-sliders { grid-template-columns: 1fr; }
+  .arch-detail-grid, .arch-lanes, .arch-sliders, .arch-calc, .arch-legend { grid-template-columns: 1fr; }
+  .arch-calc-side { position: static; }
   .arch-track { grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 18px; } .arch-track::before, .arch-track-fill { display: none; }
   .arch-bar-row { grid-template-columns: 1fr 90px; } .arch-bar-row .arch-bar { grid-column: 1 / -1; grid-row: 2; }
 }
@@ -11127,7 +11137,7 @@ function archEngineSvg() {
     nodes += `<g class="arch-out ${o.tone}${ARCH.pick === k ? ' on' : ''}" data-action="arch-pick" data-key="${k}" role="button" tabindex="0" aria-label="${esc(o.label)}">
       <rect x="770" y="${y - 34}" width="220" height="68" rx="16"/>
       <text x="880" y="${y - 4}" text-anchor="middle" class="t1">${esc(o.label)}</text>
-      <text x="880" y="${y + 17}" text-anchor="middle" class="t2">${ARCH.pick === k ? 'Explained below ↓' : 'Tap to explain'}</text></g>`;
+      <text x="880" y="${y + 17}" text-anchor="middle" class="t2">Tap to explain</text></g>`;
   });
   return `<svg class="arch-engine" viewBox="0 0 1180 ${H}" role="img" aria-label="Nine marketing functions feed the Marketing Management System, which drives Marketing Led Revenue, Market Share and Brand Equity, reported to the MD">
     ${paths}${dots}${nodes}
@@ -11160,29 +11170,36 @@ function archHeadline(k) {
   }
   return '';
 }
-function archDetailCard() {
-  const o = ARCH_OBJ[ARCH.pick] || ARCH_OBJ.revenue;
-  return `<div class="card arch-detail mt-16 ${o.tone}" id="arch-detail">
-      <div class="arch-detail-head"><span class="kpi-icon ${o.tone}">${icon(o.icon, 20)}</span><h2>${esc(o.label)}</h2></div>
-      <div class="arch-detail-grid">
-        <div><h4>What it means</h4><p>${esc(o.what)}</p></div>
-        <div><h4>How daily work links to it</h4><p>${esc(o.how)}</p></div>
-        <div><h4>How it is measured</h4><p>${esc(o.measure)}</p>${archHeadline(ARCH.pick)}</div>
-      </div>
-      <div class="mt-16"><button type="button" class="btn sm" data-action="switch-tab" data-view="architecture" data-tab="figures">${icon('chart', 15)}<span>See the figures</span></button></div>
-    </div>`;
-}
-/* pick an objective without redrawing the page, and bring its explanation into view */
+/* an objective's explanation, shown in a pop-up so the presenter never has to scroll */
 function archPick(k) {
-  if (!ARCH_OBJ[k]) return;
+  const o = ARCH_OBJ[k], root = $('#modalRoot');
+  if (!o || !root) return;
   ARCH.pick = k;
-  const det = document.getElementById('arch-detail');
-  if (!det) { renderView(); return; }
   document.querySelectorAll('.arch-out, .arch-obj').forEach(g => g.classList.toggle('on', g.dataset.key === k));
-  document.querySelectorAll('.arch-out .t2').forEach(t => { t.textContent = t.parentNode.dataset.key === k ? 'Explained below ↓' : 'Tap to explain'; });
-  det.outerHTML = archDetailCard();
-  const fresh = document.getElementById('arch-detail');
-  if (fresh) fresh.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  root.innerHTML = `
+    <div class="modal-overlay" data-modal-overlay>
+      <div class="modal lg arch-pop ${o.tone}" role="dialog" aria-modal="true" aria-labelledby="arch-pop-t">
+        <div class="modal-head">
+          <div class="arch-detail-head"><span class="kpi-icon ${o.tone}">${icon(o.icon, 20)}</span><h2 id="arch-pop-t">${esc(o.label)}</h2></div>
+          <button type="button" class="icon-btn" data-action="close-modal" aria-label="Close">${icon('close', 18)}</button>
+        </div>
+        <div class="modal-body">
+          <div class="arch-detail-grid">
+            <div><h4>What it means</h4><p>${esc(o.what)}</p></div>
+            <div><h4>How daily work links to it</h4><p>${esc(o.how)}</p></div>
+            <div><h4>How it is measured</h4><p>${esc(o.measure)}</p>${archHeadline(k)}</div>
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn" data-action="close-modal">Close</button>
+          <button type="button" class="btn primary" data-action="arch-figures" data-key="${k}">${icon('chart', 15)}<span>See the figures</span></button>
+        </div>
+      </div>
+    </div>`;
+  document.body.classList.add('modal-open');
+  modalState = null;
+  const b = root.querySelector('.modal-foot .btn');
+  if (b) b.focus();
 }
 function archOverviewTab() {
   const live = archLiveCounts();
@@ -11198,7 +11215,6 @@ function archOverviewTab() {
     <div class="callout">${icon('target', 18)}<div><strong>Why this system exists.</strong> Marketing work is only worth doing if it builds revenue, market share or brand equity. In this system every activity, task order and sign-off is tagged to one of these three objectives, so the department can show exactly which work moved which result.</div></div>
     <div class="card arch-stage-card mt-16">${archEngineSvg()}</div>
     <div class="arch-obj-grid mt-16">${['revenue', 'share', 'equity'].map(card).join('')}</div>
-    ${archDetailCard()}
     ${live ? `<p class="muted small mt-16">Live from everyone's calendars: ${live.Revenue.all + live['Market Share'].all + live['Brand Equity'].all} activities tagged to an objective${live.untagged ? ', ' + live.untagged + ' not tagged yet' : ''}. Untagged work counts only half in the scorecard's objective linkage.</p>` : ''}`;
 }
 
@@ -11277,7 +11293,8 @@ function archCalcResult() {
       <div class="muted small">Composite = 70% × effectiveness + 30% × efficiency (each on 100)</div></div></div>`;
 }
 function archEvalTab() {
-  const bar = (parts, tone) => `<div class="arch-stack">${parts.map(p => `<span class="${tone}" style="flex:${p.max}" title="${esc(p.label)}: ${p.max} points">${esc(p.label)} <b>${p.max}</b></span>`).join('')}</div>`;
+  const bar = (parts, tone) => `<div class="arch-stack">${parts.map((p, i) => `<span class="${tone}" style="flex:${p.max}" title="${esc(p.label)}: ${p.max} points"><b>${p.max}</b></span>`).join('')}</div>
+    <ul class="arch-legend">${parts.map((p, i) => `<li><i class="${tone}${i % 2 ? ' alt' : ''}"></i><span>${esc(p.label)}</span><b>${p.max}</b></li>`).join('')}</ul>`;
   const rows = (parts, group) => parts.map(p => {
     const v = ARCH.calc[p.key] != null ? ARCH.calc[p.key] : 70;
     return `<div class="arch-slider"><label for="arch-c-${p.key}"><strong>${esc(p.label)}</strong> <span class="muted">(${p.max} pts · ${group})</span><span class="cell-sub">${esc(p.how)}</span></label>
@@ -11287,14 +11304,16 @@ function archEvalTab() {
   return `
     <div class="callout">${icon('users', 18)}<div><strong>How each employee is evaluated.</strong> Every month the People Scorecard scores each person out of 100 from what they log here, never from opinion. Effectiveness asks "did the work matter?"; efficiency asks "was it done well and on time?".</div></div>
     <div class="grid-2 mt-16">
-      <div class="card"><h3>Effectiveness · 50 points · weight 70%</h3>${bar(PERF_PARTS.eff, 'success')}
-        <h3 class="mt-16">Efficiency · 50 points · weight 30%</h3>${bar(PERF_PARTS.effi, 'info')}
-        <p class="muted small mt-16">Bands: ${bands}</p>
-        <p class="muted small">Objective linkage is the largest single part: hours on done work tagged Revenue, Market Share or Brand Equity, divided by all done hours. Work not tagged to an objective counts only half.</p></div>
-      <div class="card"><h3>Try it: score a sample employee</h3><p class="muted small">Move the sliders to see how each part changes the score.</p>
-        <div id="arch-calc-result">${archCalcResult()}</div></div>
+      <div class="card"><h3>Effectiveness · 50 points · weight 70%</h3>${bar(PERF_PARTS.eff, 'success')}</div>
+      <div class="card"><h3>Efficiency · 50 points · weight 30%</h3>${bar(PERF_PARTS.effi, 'info')}</div>
     </div>
-    <div class="card mt-16"><h3>The parts, one by one</h3><div class="arch-sliders">${rows(PERF_PARTS.eff, 'effectiveness')}${rows(PERF_PARTS.effi, 'efficiency')}</div></div>`;
+    <p class="muted small mt-16">Bands: ${bands}</p>
+    <p class="muted small">Objective linkage is the largest single part: hours on done work tagged Revenue, Market Share or Brand Equity, divided by all done hours. Work not tagged to an objective counts only half.</p>
+    <div class="card mt-16"><h3>Try it: score a sample employee</h3><p class="muted small">Move any slider; the score on the right updates at once.</p>
+      <div class="arch-calc">
+        <div class="arch-sliders">${rows(PERF_PARTS.eff, 'effectiveness')}${rows(PERF_PARTS.effi, 'efficiency')}</div>
+        <div class="arch-calc-side"><div id="arch-calc-result">${archCalcResult()}</div></div>
+      </div></div>`;
 }
 
 /* ---- tab 5: the figures behind the three objectives ---- */
@@ -12482,6 +12501,13 @@ function handleAction(action, id, el) {
     case 'toggle-sidebar': $('#app').classList.toggle('sidebar-open'); return;
     case 'goto': goto(el.dataset.view); return;
     case 'arch-pick': archPick(el.dataset.key); return;
+    case 'arch-figures':
+      closeModal();
+      ARCH.sub = { revenue: 'revenue', share: 'share', equity: 'equity' }[el.dataset.key] || 'revenue';
+      ui.tabs.architecture = 'figures';
+      try { history.replaceState(null, '', '#/architecture/figures'); } catch (err) { /* file:// */ }
+      renderView();
+      return;
     case 'arch-step': archStop(); archGo(+el.dataset.step); return;
     case 'arch-prev': archStop(); archGo(ARCH.step - 1); return;
     case 'arch-next': archStop(); archGo(ARCH.step + 1); return;
