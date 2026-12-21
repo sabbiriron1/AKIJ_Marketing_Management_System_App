@@ -629,3 +629,119 @@ begin
 end $$;
 revoke execute on function public.mark_joined() from public, anon;
 grant execute on function public.mark_joined() to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Leave: a person asks for leave (today or a date range); it goes to their
+-- recorded supervisor (or, with none on file, to the System Admin). Approved
+-- leave days are marked in the person's calendar and are not counted in the
+-- People Scorecard. All changes go through the functions below.
+-- ---------------------------------------------------------------------------
+create table if not exists public.leave_requests (
+  id              text primary key default gen_random_uuid()::text,
+  enroll          text not null references public.employees(enroll) on delete cascade,
+  approver_enroll text references public.employees(enroll) on delete set null,  -- null = System Admin
+  from_date       date not null,
+  to_date         date not null,
+  reason          text,
+  status          text not null default 'pending' check (status in ('pending','approved','rejected','cancelled')),
+  decided_by      text,
+  decided_at      timestamptz,
+  decision_note   text,
+  owner_seen_at   timestamptz,
+  created_at      timestamptz not null default now(),
+  check (to_date >= from_date)
+);
+create index if not exists leave_requests_enroll on public.leave_requests (enroll);
+create index if not exists leave_requests_approver on public.leave_requests (approver_enroll);
+alter table public.leave_requests enable row level security;
+
+drop policy if exists lr_read on public.leave_requests;
+create policy lr_read on public.leave_requests for select to authenticated using (
+  enroll = app.my_enroll() or approver_enroll = app.my_enroll() or app.my_role() = 'admin'
+  or app.is_supervisor_of(enroll)
+  or (status = 'approved' and app.can_see_perf(enroll)));
+
+create or replace function public.leave_request(p_from date, p_to date, p_reason text default null)
+returns public.leave_requests
+language plpgsql security definer set search_path = public, app as $$
+declare v_me public.employees := app.me(); v_today date := (now() at time zone 'Asia/Dhaka')::date;
+        v_appr text; r public.leave_requests;
+begin
+  if v_me.enroll is null or v_me.enroll like 'guest:%' then raise exception 'Only registered employees can ask for leave'; end if;
+  if p_from is null or p_to is null or p_to < p_from then raise exception 'Choose a valid date range'; end if;
+  if p_from < v_today - 7 then raise exception 'Leave can start at most 7 days back'; end if;
+  if p_to - p_from > 60 then raise exception 'One request can cover at most 60 days'; end if;
+  if exists (select 1 from public.leave_requests l where l.enroll = v_me.enroll and l.status in ('pending','approved')
+             and l.from_date <= p_to and l.to_date >= p_from) then
+    raise exception 'You already have leave asked for or approved on some of these days';
+  end if;
+  select s.enroll into v_appr from public.employees s
+   where s.active and s.enroll <> v_me.enroll and app.norm_name(v_me.supervisor) <> ''
+     and app.norm_name(s.name) = app.norm_name(v_me.supervisor)
+   limit 1;
+  insert into public.leave_requests(enroll, approver_enroll, from_date, to_date, reason)
+  values (v_me.enroll, v_appr, p_from, p_to, nullif(trim(coalesce(p_reason, '')), ''))
+  returning * into r;
+  return r;
+end $$;
+
+-- The approver (or the System Admin) approves or rejects pending requests.
+create or replace function public.leave_decide(p_ids text[], p_decision text, p_note text default null)
+returns integer
+language plpgsql security definer set search_path = public, app as $$
+declare n integer;
+begin
+  if p_decision not in ('approved','rejected') then raise exception 'Unknown decision'; end if;
+  update public.leave_requests l
+     set status = p_decision, decided_by = app.my_enroll(), decided_at = now(),
+         decision_note = nullif(trim(coalesce(p_note, '')), ''), owner_seen_at = null
+   where l.id = any(p_ids) and l.status = 'pending' and l.enroll <> app.my_enroll()
+     and (l.approver_enroll = app.my_enroll() or app.my_role() = 'admin');
+  get diagnostics n = row_count;
+  return n;
+end $$;
+
+-- The person withdraws a request that is still pending, or approved leave that has not started.
+create or replace function public.leave_cancel(p_id text) returns integer
+language plpgsql security definer set search_path = public, app as $$
+declare n integer;
+begin
+  update public.leave_requests set status = 'cancelled', decided_at = now()
+   where id = p_id and enroll = app.my_enroll()
+     and (status = 'pending' or (status = 'approved' and from_date > (now() at time zone 'Asia/Dhaka')::date));
+  get diagnostics n = row_count;
+  return n;
+end $$;
+
+create or replace function public.leave_mark_seen(p_ids text[]) returns integer
+language plpgsql security definer set search_path = public, app as $$
+declare n integer;
+begin
+  update public.leave_requests set owner_seen_at = now()
+   where id = any(p_ids) and enroll = app.my_enroll() and owner_seen_at is null and status in ('approved','rejected');
+  get diagnostics n = row_count;
+  return n;
+end $$;
+
+drop trigger if exists leave_requests_audit on public.leave_requests;
+create trigger leave_requests_audit after insert or update or delete on public.leave_requests
+  for each row execute function app.audit();
+
+do $$ begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
+     and not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime'
+                     and schemaname = 'public' and tablename = 'leave_requests') then
+    alter publication supabase_realtime add table public.leave_requests;
+  end if;
+end $$;
+
+grant select on public.leave_requests to authenticated;
+revoke all on public.leave_requests from anon;
+revoke execute on function public.leave_request(date, date, text) from public, anon;
+revoke execute on function public.leave_decide(text[], text, text) from public, anon;
+revoke execute on function public.leave_cancel(text) from public, anon;
+revoke execute on function public.leave_mark_seen(text[]) from public, anon;
+grant execute on function public.leave_request(date, date, text) to authenticated;
+grant execute on function public.leave_decide(text[], text, text) to authenticated;
+grant execute on function public.leave_cancel(text) to authenticated;
+grant execute on function public.leave_mark_seen(text[]) to authenticated;

@@ -961,7 +961,7 @@ td .empty { padding: 26px 16px; }
 .cal-day.other-month .cal-event { opacity: .72; }
 .cal-day.today { background: linear-gradient(180deg, color-mix(in srgb, var(--primary-soft) 88%, var(--surface)), color-mix(in srgb, var(--primary-soft) 55%, var(--surface))); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--primary) 55%, transparent); }
 .cal-day.today .cal-day-num { background: var(--primary); color: #fff; box-shadow: 0 3px 8px -3px var(--primary); }
-.cal-day-head { display: flex; align-items: center; gap: 6px; }
+.cal-day-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; row-gap: 2px; }
 .cal-day-num { width: 25px; height: 25px; display: inline-grid; place-items: center; border-radius: 50%; font-size: 12.5px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; flex-shrink: 0; }
 .cal-today-tag { font-size: 9.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .07em; color: var(--primary); }
 .cal-events { display: flex; flex-direction: column; gap: 4px; overflow: hidden; }
@@ -1375,6 +1375,22 @@ html, body { overscroll-behavior-y: contain; }
     .orders-bell .bell-count { position: absolute; top: -3px; right: -3px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; background: var(--danger, #dc2626); color: #fff; font-size: 10.5px; font-weight: 700; line-height: 17px; text-align: center; }
     .order-row .cell-sub { white-space: normal; }
     .order-actions { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
+    .cloud-user { position: relative; }
+    .cu-chip { display: flex; align-items: center; gap: 8px; background: none; border: 0; padding: 4px 6px; border-radius: 10px; cursor: pointer; color: inherit; font: inherit; }
+    .cu-chip:hover, .cu-chip[aria-expanded="true"] { background: var(--surface-2); }
+    .cu-leave { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--warning-soft); color: var(--warning); white-space: nowrap; }
+    .cu-tray { position: absolute; right: 0; top: calc(100% + 8px); width: 320px; max-width: calc(100vw - 24px); background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow-lg); padding: 14px; z-index: 90; }
+    .cu-tray[hidden] { display: none; }
+    .cu-t-role { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--primary); }
+    .cu-t-name { font-size: 15px; font-weight: 700; margin-top: 2px; }
+    .cu-t-mail { font-size: 12.5px; color: var(--text-2); word-break: break-all; }
+    .cu-t-meta { font-size: 12px; color: var(--text-3); margin-top: 6px; line-height: 1.5; }
+    .cu-t-sec { border-top: 1px solid var(--border); margin-top: 12px; padding-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+    .cu-t-sec .btn { justify-content: center; }
+    .cu-t-leave { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
+    .cu-t-leave .grow { flex: 1; min-width: 0; }
+    .cal-leave-tag { font-size: 10px; font-weight: 700; padding: 0 6px; line-height: 16px; border-radius: 999px; background: var(--warning-soft); color: var(--warning); }
+    .cal-day.on-leave { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--warning-soft) 70%, var(--surface)) 0 8px, var(--surface) 8px 16px); }
     .cu-name { font-size: 13px; font-weight: 600; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .cu-role { font-size: 11.5px; padding: 2px 8px; border-radius: 999px; background: var(--surface-2, #eef2ff); color: var(--text-2); white-space: nowrap; }
     .access-banner { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; margin-bottom: 14px; border-radius: 10px;
@@ -7322,9 +7338,10 @@ function perfWeekStart(ds) { const d = parseLocalDate(ds); d.setDate(d.getDate()
 /* each due item of the person's activities in the period, up to today.
    One-off and monthly items count per occurrence; a weekly routine per occurrence once it is in use;
    a daily routine once per week (done if ticked on any day of that week) once it is in use. */
-function perfUnits(cal, from, cutoff, person, start) {
+function perfUnits(cal, from, cutoff, person, start, leaveDays) {
   const units = [];
   if (!start) return units;   /* not signed up yet */
+  const off = leaveDays || {};   /* approved leave: those days are not counted */
   if (start > from) from = start;
   if (cutoff < from) return units;
   const days = perfDays(from, cutoff);
@@ -7333,11 +7350,13 @@ function perfUnits(cal, from, cutoff, person, start) {
     const hours = Math.max(0.5, parseFloat(c.hours) || 1);
     const freq = c.frequency || 'once';
     if (freq === 'once' && c.timeline === 'range' && c.endDate) {
-      if (c.endDate >= from && c.endDate <= cutoff) units.push({ c, ds: c.endDate, hours, done: calStatusOn(c, c.endDate) === 'done' || (c.status || '') === 'done' });
+      const dn = calStatusOn(c, c.endDate) === 'done' || (c.status || '') === 'done';
+      if (c.endDate >= from && c.endDate <= cutoff && (dn || !off[c.endDate])) units.push({ c, ds: c.endDate, hours, done: dn });
       return;
     }
     if ((freq === 'daily' || freq === 'weekly') && !perfRoutineUsed(c)) return;
-    const occ = days.filter(ds => ds >= c.date && calOccursOn(c, ds));
+    /* a day on approved leave counts only if the work was done anyway */
+    const occ = days.filter(ds => ds >= c.date && calOccursOn(c, ds) && (!off[ds] || calStatusOn(c, ds) === 'done'));
     if (freq === 'daily') {
       const weeks = {};
       occ.forEach(ds => { const w = perfWeekStart(ds); (weeks[w] = weeks[w] || []).push(ds); });
@@ -7354,9 +7373,9 @@ function perfUnits(cal, from, cutoff, person, start) {
 function perfDoneOn(c, ds) { const m = c.doneOn || {}; return m[ds] || m._ || ''; }
 /* Live score only: a part that does not apply yet (nothing to measure) is left out and the
    dimension is scaled back to 50 from the parts that do apply. No done work = not scored. */
-function perfLive(cal, st, period, person, start) {
+function perfLive(cal, st, period, person, start, leaveDays) {
   st = st || {};
-  const units = perfUnits(cal, period.from, period.cutoff, person, start);
+  const units = perfUnits(cal, period.from, period.cutoff, person, start, leaveDays);
   const done = units.filter(u => u.done);
   const sumH = list => list.reduce((a, u) => a + u.hours, 0);
   const doneH = sumH(done);
@@ -7406,10 +7425,11 @@ async function perfLoad(force) {
   try {
     const p = perfPeriod(month);
     const ids = scope.people.map(e => e.enroll);
-    const [bs, ss, cs] = await Promise.all([
+    const [bs, ss, cs, ls] = await Promise.all([
       cloud.sb.from('perf_baseline').select('enroll,eff,effi,composite,raters,source'),
       cloud.sb.rpc('perf_stats', { p_from: p.from, p_to: p.to }),
-      ids.length ? cloud.sb.from('employee_state').select('enroll,data').in('enroll', ids) : Promise.resolve({ data: [] })]);
+      ids.length ? cloud.sb.from('employee_state').select('enroll,data').in('enroll', ids) : Promise.resolve({ data: [] }),
+      cloud.sb.from('leave_requests').select('enroll,from_date,to_date,status').eq('status', 'approved').lte('from_date', p.to).gte('to_date', p.from)]);
     const err = bs.error || ss.error || cs.error;
     if (err) throw err;
     const base = {}, stats = {}, cal = {};
@@ -7419,7 +7439,9 @@ async function perfLoad(force) {
     perf.rows = scope.people.map(e => {
       const own = cloud.me && e.enroll === cloud.me.enroll && cloud.viewing === cloud.me.name ? state.calendar : null;
       const logged = !!(own || cal[e.enroll]);
-      const live = perfLive(own || cal[e.enroll] || [], stats[e.enroll], p, e.name, e.joined_on || '');
+      const lvDays = leaveSetOf(e.enroll, (ls && !ls.error && ls.data) || []);
+      const live = perfLive(own || cal[e.enroll] || [], stats[e.enroll], p, e.name, e.joined_on || '', lvDays);
+      live.leaveDays = Object.keys(lvDays).filter(d => d >= p.from && d <= p.cutoff).length;
       const b = base[e.enroll] || null;
       const shown = perfShown(live);
       return { e, live, base: b, shown, logged, stats: stats[e.enroll] || {} };
@@ -7542,7 +7564,7 @@ function renderPeople() {
         <tbody>${trs || `<tr><td colspan="11">${emptyState('users', 'No people match', 'Adjust the filters.')}</td></tr>`}</tbody>
       </table>
     </div>
-    <div class="callout mt-16">${icon('clipboard', 18)}<div><strong>How the score works.</strong> Scored only from what people log in this system. Effectiveness /50 = objective linkage 20 + verified outcome 12 + innovation 8 + assigned-task delivery 10. Efficiency /50 = completion 12 + on time 12 + right first time 10 + responsiveness 6 + evidence 5 + assigned tasks on time 5. A part with nothing to measure yet (for example no assigned tasks, or nothing decided by a sign-off person) is left out and the rest is scaled to 50 — no free marks. Composite = 70% effectiveness + 30% efficiency; bands as in the manpower audit (Exemplary 80+, Strong 65, Adequate 50, Developing 35). Anyone with no done work in the month is <em>Not scored yet</em>. The audit score (average of the three raters, Dec 2026) is shown only for reference. Each person's start day is the day they signed up (first sign-in); nothing before it is due or overdue. Only a person's own activities count; a daily or weekly JD routine counts only once it has been ticked done at least once, and a daily routine is judged once a week.</div></div>`;
+    <div class="callout mt-16">${icon('clipboard', 18)}<div><strong>How the score works.</strong> Scored only from what people log in this system. Effectiveness /50 = objective linkage 20 + verified outcome 12 + innovation 8 + assigned-task delivery 10. Efficiency /50 = completion 12 + on time 12 + right first time 10 + responsiveness 6 + evidence 5 + assigned tasks on time 5. A part with nothing to measure yet (for example no assigned tasks, or nothing decided by a sign-off person) is left out and the rest is scaled to 50 — no free marks. Composite = 70% effectiveness + 30% efficiency; bands as in the manpower audit (Exemplary 80+, Strong 65, Adequate 50, Developing 35). Anyone with no done work in the month is <em>Not scored yet</em>. The audit score (average of the three raters, Dec 2026) is shown only for reference. Each person's start day is the day they signed up (first sign-in); nothing before it is due or overdue, and days on approved leave are not counted (unless the work was done anyway). Only a person's own activities count; a daily or weekly JD routine counts only once it has been ticked done at least once, and a daily routine is judged once a week.</div></div>`;
 }
 function perfPersonModal(enroll) {
   const x = perf.rows.find(r => r.e.enroll === enroll);
@@ -7570,7 +7592,7 @@ function perfPersonModal(enroll) {
         <thead><tr><th>Dimension</th><th>Part — how it is measured</th><th class="num">Ratio</th><th class="num">Points</th></tr></thead>
         <tbody>${partRows(PERF_PARTS.eff, 'Effectiveness')}${partRows(PERF_PARTS.effi, 'Efficiency')}</tbody>
       </table></div>
-      <p class="muted small mt-12">This month: ${x.live.done.length} done, ${x.live.overdue.length} overdue, ${x.live.doneH} done hours (${x.live.innovH} innovative) · sign-off: ${x.stats.approved || 0} approved, ${x.stats.revisions || 0} revisions · task orders: ${x.stats.orders || 0} received${x.stats.orders ? ' (' + (x.stats.orders_fast || 0) + ' within 2 days)' : ''}.</p>
+      <p class="muted small mt-12">This month: ${x.live.leaveDays ? x.live.leaveDays + ' day(s) on approved leave (not counted), ' : ''}${x.live.done.length} done, ${x.live.overdue.length} overdue, ${x.live.doneH} done hours (${x.live.innovH} innovative) · sign-off: ${x.stats.approved || 0} approved, ${x.stats.revisions || 0} revisions · task orders: ${x.stats.orders || 0} received${x.stats.orders ? ' (' + (x.stats.orders_fast || 0) + ' within 2 days)' : ''}.</p>
       ${recent ? `<h3 class="mt-16">Activities behind the score</h3><ul style="list-style:none;padding:0;margin:8px 0;display:grid;gap:6px">${recent}</ul>` : ''}
     </div>
     <div class="modal-foot"><button type="button" class="btn" data-action="close-modal">Close</button></div>
@@ -9846,7 +9868,7 @@ function openCalendarDay(ds) {
       <div class="modal-head">
         <div>
           <h2>Activities — ${esc(fmtDate(ds))}</h2>
-          <p>${items.length ? items.length + ' activity(ies) scheduled on this day' : 'No activities scheduled on this day'}</p>
+          <p>${items.length ? items.length + ' activity(ies) scheduled on this day' : 'No activities scheduled on this day'}${leaveSetOf(leaveViewedEnroll())[ds] ? ' · ' + badge('On leave', 'warning') + ' approved leave — not counted in the scorecard' : ''}</p>
         </div>
         <button type="button" class="icon-btn" data-action="close-modal" aria-label="Close">${icon('close', 18)}</button>
       </div>
@@ -9879,6 +9901,7 @@ function renderCalendar() {
   const totalCells = Math.ceil((startWeekday + daysInMonth) / 7) * 7;
   const todayStr = todayISO();
 
+  const lvSet = leaveSetOf(leaveViewedEnroll());
   const cells = [];
   for (let i = 0; i < totalCells; i++) {
     let dayNum, cYear = year, cMonth = month, inMonth = true;
@@ -9911,8 +9934,9 @@ function renderCalendar() {
       const title = c.activity + (c.period ? ' · ' + c.period : '') + ' · ' + frequencyTitle(c) + ' · ' + st.label + ' · ' + (c.owner || 'Unassigned');
       return `<div class="cal-event" style="--cc-bg:${col.bg};--cc-border:${col.border};--cc-text:${col.text}" data-action="cal-day-detail" data-date="${ds}" title="${esc(title)}"><span class="cal-event-title">${repeatMark}${c.category === 'Innovative' ? '✦ ' : ''}${esc(truncate(c.activity, 36))}</span><span class="cal-event-dot ${st.tone}"></span></div>`;
     }).join('') + (moreCount > 0 ? `<div class="cal-more" data-action="cal-day-detail" data-date="${ds}">+${moreCount} more</div>` : '');
-    cells.push(`<div class="cal-day${inMonth ? '' : ' other-month'}${ds === todayStr ? ' today' : ''}${dow === 5 || dow === 6 ? ' weekend' : ''}" data-action="cal-day-detail" data-date="${ds}" title="View activities on ${esc(fmtDate(ds))}">
-      <div class="cal-day-head"><span class="cal-day-num">${dayNum}</span>${dayHrs > 0 ? '<span class="cal-day-hrs' + dayHrsCls + '">' + dayHrs + 'h</span>' : ''}${ds === todayStr ? '<span class="cal-today-tag">Today</span>' : ''}</div>
+    const onLeave = !!lvSet[ds];
+    cells.push(`<div class="cal-day${inMonth ? '' : ' other-month'}${onLeave ? ' on-leave' : ''}${ds === todayStr ? ' today' : ''}${dow === 5 || dow === 6 ? ' weekend' : ''}" data-action="cal-day-detail" data-date="${ds}" title="View activities on ${esc(fmtDate(ds))}">
+      <div class="cal-day-head"><span class="cal-day-num">${dayNum}</span>${dayHrs > 0 ? '<span class="cal-day-hrs' + dayHrsCls + '">' + dayHrs + 'h</span>' : ''}${ds === todayStr ? '<span class="cal-today-tag">Today</span>' : ''}${onLeave ? '<span class="cal-leave-tag" title="Approved leave — not counted in the scorecard">Leave</span>' : ''}</div>
       <div class="cal-events">${chips}</div>
     </div>`);
   }
@@ -11535,6 +11559,11 @@ function handleAction(action, id, el) {
     case 'open-orders': openOrdersModal(); return;
     case 'orders-tab': orders.tab = el.dataset.tab; renderOrdersModal(); return;
     case 'so-decide': signoffDecideAsk([id], el.dataset.decision); return;
+    case 'cu-tray': cuTrayToggle(); return;
+    case 'leave-new': leaveNew(); return;
+    case 'leave-decide': leaveDecideAsk([id], el.dataset.decision); return;
+    case 'leave-decide-all': leaveDecideAsk(leaveToDecide().map(l => l.id), el.dataset.decision); return;
+    case 'leave-cancel': leaveCancel(id); return;
     case 'so-decide-all': signoffDecideAsk(soToDecide().map(x => x.id), el.dataset.decision); return;
     case 'desktop-notify': desktopToggle(); return;
     case 'so-seen-all': signoffMarkSeen(soUnseen().map(x => x.id)); return;
@@ -26308,8 +26337,142 @@ function renderCloudUser() {
   if (!box) return;
   if (!cloudSignedIn()) { box.innerHTML = ''; box.hidden = true; return; }
   box.hidden = false;
-  box.innerHTML = `<span class="cu-name" title="${esc((cloud.session && cloud.session.user && cloud.session.user.email) || cloud.me.email || '')}">${esc(cloud.me.name)}</span><span class="cu-role">${esc(ROLE_LABELS[myRole()] || myRole())}</span>
-    <button type="button" class="icon-btn" data-action="cloud-signout" title="Sign out" aria-label="Sign out"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></button>`;
+  const wasOpen = !!($('#cuTray') && !$('#cuTray').hidden);
+  const onLeave = !isGuest() && leaveOnDay(cloud.me.enroll, todayISO());
+  box.innerHTML = `<button type="button" class="cu-chip" data-action="cu-tray" aria-haspopup="true" aria-expanded="${wasOpen}" aria-controls="cuTray" title="Your account and leave">
+      <span class="cu-name">${esc(cloud.me.name)}</span><span class="cu-role">${esc(ROLE_LABELS[myRole()] || myRole())}</span>${onLeave ? '<span class="cu-leave">On leave</span>' : ''}${icon('chevron', 12)}</button>
+    <button type="button" class="icon-btn" data-action="cloud-signout" title="Sign out" aria-label="Sign out"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l5-5-5-5"/><path d="M15 12H4"/></svg></button>
+    <div class="cu-tray" id="cuTray" role="dialog" aria-label="Your account"${wasOpen ? '' : ' hidden'}>${cuTrayHtml()}</div>`;
+}
+function cuTrayHtml() {
+  const me = cloud.me, email = (cloud.session && cloud.session.user && cloud.session.user.email) || me.email || '';
+  const guest = isGuest();
+  const appr = guest ? null : leaveApprover();
+  const today = todayISO();
+  const onLeave = !guest && leaveOnDay(me.enroll, today);
+  const mine = guest ? [] : leaveMine().slice(0, 4);
+  const lst = mine.map(l => `<div class="cu-t-leave"><span class="grow">${esc(leaveRange(l))}</span>${leaveBadge(l)}${leaveCanCancel(l) ? `<button type="button" class="btn sm" data-action="leave-cancel" data-id="${esc(l.id)}">Cancel</button>` : ''}</div>`).join('');
+  return `<div class="cu-t-role">${esc(ROLE_LABELS[myRole()] || myRole())}</div>
+    <div class="cu-t-name">${esc(me.name)}</div>
+    <div class="cu-t-mail">${esc(email)}</div>
+    ${guest ? '' : `<div class="cu-t-meta">${me.joined_on ? 'Start day in the app: ' + esc(fmtDate(me.joined_on)) + '<br>' : ''}Leave goes to: ${esc(appr ? appr.name : 'System Admin (no supervisor on file)')}</div>
+    <div class="cu-t-sec">
+      ${onLeave ? `<div class="cu-t-leave"><span class="cu-leave">On leave today</span></div>` : ''}
+      <button type="button" class="btn ${onLeave ? '' : 'primary'}" data-action="leave-new">${icon('calendar', 15)}<span>${onLeave ? 'Ask for more leave' : 'On leave today'}</span></button>
+      ${lst ? `<div class="muted small">Your leave</div>${lst}` : ''}
+    </div>`}
+    <div class="cu-t-sec"><button type="button" class="btn" data-action="cloud-signout">Sign out</button></div>`;
+}
+function cuTrayToggle(force) {
+  const t = $('#cuTray'), b = $('#cloudUser .cu-chip');
+  if (!t) return;
+  const open = force != null ? force : t.hidden;
+  if (open) t.innerHTML = cuTrayHtml();
+  t.hidden = !open;
+  if (b) b.setAttribute('aria-expanded', String(open));
+}
+document.addEventListener('click', e => {
+  const t = $('#cuTray');
+  if (t && !t.hidden && !e.target.closest('#cloudUser') && !e.target.closest('#modalRoot')) cuTrayToggle(false);
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#cuTray') && !$('#cuTray').hidden) cuTrayToggle(false); });
+
+/* ---- Leave: ask your supervisor (or the System Admin) for leave; approved days are marked on the
+   calendar and are not counted in the People Scorecard ---- */
+const leave = { list: [] };
+const LEAVE_STATUS = { pending: ['Waiting', 'warning'], approved: ['Approved', 'success'], rejected: ['Not approved', 'danger'], cancelled: ['Cancelled', 'neutral'] };
+function leaveBadge(l) { const s = LEAVE_STATUS[l.status] || [l.status, 'neutral']; return badge(s[0], s[1]); }
+function leaveDays(l) { const n = Math.round((parseLocalDate(l.to_date) - parseLocalDate(l.from_date)) / 864e5) + 1; return n; }
+function leaveRange(l) { return l.from_date === l.to_date ? fmtDate(l.from_date) : fmtDate(l.from_date) + ' – ' + fmtDate(l.to_date) + ' (' + leaveDays(l) + ' days)'; }
+function leaveOnDay(enroll, ds) { return leave.list.some(l => l.enroll === enroll && l.status === 'approved' && l.from_date <= ds && ds <= l.to_date); }
+function leaveApprover() {
+  const sup = normName(cloud.me && cloud.me.supervisor);
+  return sup ? cloud.roster.find(e => e.active !== false && e.enroll !== cloud.me.enroll && normName(e.name) === sup) || null : null;
+}
+function leaveMine() { return leave.list.filter(l => l.enroll === cloud.me.enroll).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))); }
+function leaveMineUnseen() { return leaveMine().filter(l => (l.status === 'approved' || l.status === 'rejected') && !l.owner_seen_at); }
+function leaveToDecide() {
+  const me = cloud.me.enroll, admin = myRole() === 'admin';
+  return leave.list.filter(l => l.status === 'pending' && l.enroll !== me && (l.approver_enroll === me || (admin && !l.approver_enroll)));
+}
+function leaveCanCancel(l) { return l.enroll === cloud.me.enroll && (l.status === 'pending' || (l.status === 'approved' && l.from_date > todayISO())); }
+/* approved leave dates of one person, as a lookup */
+function leaveSetOf(enroll, list) {
+  const set = {};
+  (list || leave.list).filter(l => l.enroll === enroll && l.status === 'approved').forEach(l => {
+    for (let d = parseLocalDate(l.from_date); todayISOOf(d) <= l.to_date; d.setDate(d.getDate() + 1)) set[todayISOOf(d)] = true;
+  });
+  return set;
+}
+function leaveViewedEnroll() {
+  if (!cloudSignedIn()) return '';
+  const e = rosterBy('name', cloud.viewing || cloud.me.name);
+  return e ? e.enroll : '';
+}
+function leaveNew() {
+  if (!cloudSignedIn() || isGuest()) { toast('Only registered employees can ask for leave.', 'warning'); return; }
+  cuTrayToggle(false);
+  const appr = leaveApprover(), t = todayISO();
+  openFormModal({
+    title: 'On leave',
+    subtitle: 'Goes to ' + (appr ? appr.name + ' (your supervisor)' : 'the System Admin — no supervisor is on file for you') + ' for approval. Approved days are marked on your calendar and are not counted in your scorecard.',
+    submitLabel: 'Send for approval',
+    fields: [
+      { name: 'from', label: 'From', type: 'date', required: true },
+      { name: 'to', label: 'To', type: 'date', required: true, hint: 'Same day for one day only.' },
+      { name: 'reason', label: 'Reason (optional)', type: 'textarea', full: true, rows: 2 }
+    ],
+    values: { from: t, to: t },
+    onSubmit: v => {
+      if (v.to < v.from) { toast('The end date is before the start date.', 'warning'); return false; }
+      cloud.sb.rpc('leave_request', { p_from: v.from, p_to: v.to, p_reason: v.reason || null }).then(r => {
+        if (r.error) { toast('Not sent: ' + (r.error.message || r.error), 'danger'); return; }
+        toast('Leave request sent to ' + (appr ? appr.name : 'the System Admin') + '.', 'success');
+        ordersLoad(false);
+      });
+    }
+  });
+}
+async function leaveDecide(ids, decision, note) {
+  if (!ids.length) return;
+  const r = await cloud.sb.rpc('leave_decide', { p_ids: ids, p_decision: decision, p_note: note || null });
+  if (r.error) { toast('Not saved: ' + (r.error.message || r.error), 'danger'); return; }
+  toast((r.data || 0) + ' leave request(s) ' + (decision === 'approved' ? 'approved' : 'not approved') + '.', decision === 'approved' ? 'success' : 'info');
+  perf.key = '';
+  await ordersLoad(false);
+}
+function leaveDecideAsk(ids, decision) {
+  if (decision === 'approved') { leaveDecide(ids, 'approved'); return; }
+  openFormModal({ title: 'Do not approve leave', submitLabel: 'Send', fields: [{ name: 'note', label: 'Reason (optional)', type: 'textarea', full: true, rows: 2 }],
+    onSubmit: v => { leaveDecide(ids, 'rejected', v.note); } });
+}
+async function leaveCancel(id) {
+  const r = await cloud.sb.rpc('leave_cancel', { p_id: id });
+  if (r.error || !r.data) { toast('Could not cancel it' + (r.error ? ': ' + r.error.message : ' — leave that has started cannot be cancelled.'), 'warning'); return; }
+  toast('Leave request cancelled.', 'info');
+  await ordersLoad(false);
+}
+function leaveRows(list, mode) {
+  return list.map(l => {
+    const who = mode === 'decide' ? `<div class="cell-title">${esc(nameOfEnroll(l.enroll))}</div><div class="cell-sub">${esc((rosterBy('enroll', l.enroll) || {}).designation || '')}</div>` : '';
+    const act = mode === 'decide' && l.status === 'pending'
+      ? `<button type="button" class="btn sm primary" data-action="leave-decide" data-id="${esc(l.id)}" data-decision="approved">Approve</button> <button type="button" class="btn sm danger-hover" data-action="leave-decide" data-id="${esc(l.id)}" data-decision="rejected">Reject</button>`
+      : leaveCanCancel(l) ? `<button type="button" class="btn sm" data-action="leave-cancel" data-id="${esc(l.id)}">Cancel</button>` : '';
+    return `<tr>${mode === 'decide' ? `<td>${who}</td>` : ''}<td class="nowrap">${esc(leaveRange(l))}</td><td>${esc(l.reason || '—')}${l.decision_note ? `<div class="cell-sub">Note: ${esc(l.decision_note)}</div>` : ''}</td>
+      <td class="nowrap">${leaveBadge(l)}${l.decided_by && l.status !== 'cancelled' ? `<div class="cell-sub">by ${esc(nameOfEnroll(l.decided_by))}</div>` : ''}</td><td class="right nowrap">${act}</td></tr>`;
+  }).join('');
+}
+function leaveTabHtml() {
+  const me = cloud.me.enroll, admin = myRole() === 'admin';
+  const toDo = leaveToDecide();
+  const decided = leave.list.filter(l => l.enroll !== me && l.status !== 'pending' && (l.approver_enroll === me || (admin && !l.approver_enroll) || l.decided_by === me)).slice(0, 20);
+  const mine = leaveMine();
+  const tools = toDo.length > 1 ? `<button type="button" class="btn primary sm" data-action="leave-decide-all" data-decision="approved">Approve all (${toDo.length})</button>` : '';
+  const sec = (title, list, mode, head) => list.length ? `<h3 class="mt-12" style="font-size:14px">${esc(title)}</h3><table class="data-table"><thead><tr>${head}</tr></thead><tbody>${leaveRows(list, mode)}</tbody></table>` : '';
+  const dHead = '<th>Person</th><th>Days</th><th>Reason</th><th>Status</th><th class="right"></th>', mHead = '<th>Days</th><th>Reason</th><th>Status</th><th class="right"></th>';
+  const body = sec('To approve', toDo, 'decide', dHead) + sec('Your leave', mine, 'mine', mHead) + sec('Decided by you', decided, 'decide', dHead);
+  return { tools: tools + `<button type="button" class="btn sm" data-action="leave-new">${icon('calendar', 14)}<span>On leave…</span></button>`,
+    body: body || emptyState('calendar', 'No leave requests', 'Use On leave from your account menu (top right). Requests from people who report to you appear here.') };
 }
 
 /* ---- Task orders: supervisors (and Strategic Planning) send tasks; the recipient receives them ---- */
@@ -26418,19 +26581,23 @@ async function sendOrders(people, v) {
 async function ordersLoad(notify) {
   if (!cloudSignedIn() || isGuest()) return;
   const me = cloud.me.enroll;
-  let r, e;
+  let r, e, lv;
   try {
     [r, e] = await Promise.all([
       cloud.sb.from('task_orders').select('*').or('to_enroll.eq.' + me + ',from_enroll.eq.' + me).order('created_at', { ascending: false }).limit(300),
-      cloud.sb.from('signoff_events').select('*').or('signoff_enroll.eq.' + me + ',owner_enroll.eq.' + me).order('created_at', { ascending: false }).limit(500)
-    ]);
+      cloud.sb.from('signoff_events').select('*').or('signoff_enroll.eq.' + me + ',owner_enroll.eq.' + me).order('created_at', { ascending: false }).limit(500),
+      cloud.sb.from('leave_requests').select('*').order('created_at', { ascending: false }).limit(500)
+    ]).then(x => { lv = x[2]; return x; });
   } catch (err) { return; }
   const before = {};
-  orders.list.concat(orders.so).forEach(o => { before[o.id] = o.decision || o.status || true; });
+  orders.list.concat(orders.so).concat(leave.list).forEach(o => { before[o.id] = o.decision || o.status || true; });
+  const leaveSig = () => leave.list.map(l => l.id + ':' + l.status).join(',');
+  const leaveBefore = leaveSig();
   const sig = () => orders.so.map(x => x.id + ':' + (x.decision || '')).join(',');
   const sigBefore = sig();
   if (r && !r.error) orders.list = r.data || [];
   if (e && !e.error) orders.so = e.data || [];
+  if (lv && !lv.error) leave.list = lv.data || [];
   if (notify && orders.loaded) {
     const msgs = [];
     const newOrders = orders.list.filter(o => o.to_enroll === me && o.status === 'sent' && !before[o.id]);
@@ -26439,13 +26606,18 @@ async function ordersLoad(notify) {
     if (newSo.length) msgs.push(newSo.length > 1 ? newSo.length + ' new sign-off updates' : soLine(newSo[0]));
     const newDec = orders.so.filter(x => x.owner_enroll === me && x.decision && x.decision !== 'pending' && before[x.id] && before[x.id] !== x.decision);
     if (newDec.length) msgs.push(newDec.length > 1 ? newDec.length + ' of your activities were reviewed' : '"' + newDec[0].activity + '" — ' + DECISIONS[newDec[0].decision].label.toLowerCase() + ' by ' + nameOfEnroll(newDec[0].signoff_enroll));
+    const newLeave = leaveToDecide().filter(l => !before[l.id]);
+    if (newLeave.length) msgs.push(newLeave.length > 1 ? newLeave.length + ' leave requests to approve' : 'Leave request from ' + nameOfEnroll(newLeave[0].enroll) + ': ' + leaveRange(newLeave[0]));
+    const leaveDec = leaveMine().filter(l => (l.status === 'approved' || l.status === 'rejected') && before[l.id] && before[l.id] !== l.status);
+    if (leaveDec.length) msgs.push('Your leave ' + leaveRange(leaveDec[0]) + ' was ' + (leaveDec[0].status === 'approved' ? 'approved' : 'not approved') + (leaveDec[0].decided_by ? ' by ' + nameOfEnroll(leaveDec[0].decided_by) : ''));
     if (msgs.length) { toast(msgs.join(' · ') + ' — open the bell to see.', 'info'); desktopNotify(msgs); }
   }
   orders.loaded = true;
   renderOrdersBell();
   if ($('#ordersModal')) renderOrdersModal();
   /* review badges on the calendar: redraw only when a result changed */
-  if (sig() !== sigBefore && (ui.view === 'calendar' || ui.view === 'tasks') && !document.body.classList.contains('modal-open')) renderView();
+  if (leaveSig() !== leaveBefore) { renderCloudUser(); perf.key = ''; }
+  if ((sig() !== sigBefore || leaveSig() !== leaveBefore) && (ui.view === 'calendar' || ui.view === 'tasks' || ui.view === 'people') && !document.body.classList.contains('modal-open')) renderView();
 }
 function ordersStart() {
   if (orders.started || !cloudSignedIn() || isGuest()) return;
@@ -26475,6 +26647,8 @@ function ordersLive() {
       .forEach(([table, col]) => ch.on('postgres_changes', { event: '*', schema: 'public', table, filter: col + '=eq.' + me }, kick));
     /* a withdrawn order arrives as a delete, which cannot be filtered by person */
     ch.on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'task_orders' }, kick);
+    /* leave: row security decides which requests reach this page */
+    ch.on('postgres_changes', { event: '*', schema: 'public', table: 'leave_requests' }, kick);
     ch.subscribe(status => {
       orders.live = status === 'SUBSCRIBED';
       if (status === 'SUBSCRIBED') ordersLoad(false);
@@ -26491,18 +26665,20 @@ function soMineUnseen() { return soMine().filter(x => x.decision !== 'pending' &
 /* the resubmission that answers an item sent back for revision, if any */
 function soResubOf(x) { return orders.so.find(o => o.prev_id === x.id) || null; }
 function notifCounts() {
-  return { orders: ordersWaiting().length, so: soToDecide().length + soUnseen().length, mine: soMineUnseen().length };
+  return { orders: ordersWaiting().length, so: soToDecide().length + soUnseen().length, mine: soMineUnseen().length, leave: leaveToDecide().length + leaveMineUnseen().length };
 }
 function renderOrdersBell() {
   const b = $('#ordersBell');
   if (!b) return;
   if (!cloudSignedIn() || isGuest()) { b.hidden = true; return; }
-  const c = notifCounts(), n = c.orders + c.so + c.mine;
+  const c = notifCounts(), n = c.orders + c.so + c.mine + c.leave;
   const parts = [];
   if (c.orders) parts.push(c.orders + ' task order(s) to receive');
   if (soToDecide().length) parts.push(soToDecide().length + ' activity(ies) to sign off');
   if (soUnseen().length) parts.push(soUnseen().length + ' status update(s)');
   if (c.mine) parts.push(c.mine + ' review result(s)');
+  if (leaveToDecide().length) parts.push(leaveToDecide().length + ' leave request(s) to approve');
+  if (leaveMineUnseen().length) parts.push(leaveMineUnseen().length + ' leave result(s)');
   b.hidden = false;
   b.title = parts.length ? parts.join(' · ') : 'Notifications';
   b.setAttribute('aria-label', b.title);
@@ -26849,7 +27025,7 @@ function renderOrdersModal() {
   const sent = orders.list.filter(o => o.from_enroll === me);
   const soList = soForMe().slice().sort((a, b) => ((b.kind === 'done' && b.decision === 'pending') - (a.kind === 'done' && a.decision === 'pending')) || String(b.created_at).localeCompare(String(a.created_at)));
   const mine = soMine().slice().sort((a, b) => ((b.decision === 'revision' && !soResubOf(b)) - (a.decision === 'revision' && !soResubOf(a))) || String(b.created_at).localeCompare(String(a.created_at)));
-  const tab = ['in', 'so', 'mine', 'out'].indexOf(orders.tab) !== -1 ? orders.tab : 'in';
+  const tab = ['in', 'so', 'mine', 'out', 'leave'].indexOf(orders.tab) !== -1 ? orders.tab : 'in';
   const c = notifCounts();
   const toDecide = soToDecide(), unseen = soUnseen(), mineUnseen = soMineUnseen();
   const tabBtn = (id, label, n) => `<button type="button" class="tab${tab === id ? ' active' : ''}" data-action="orders-tab" data-tab="${id}">${esc(label)}${n ? ' (' + n + ')' : ''}</button>`;
@@ -26857,6 +27033,11 @@ function renderOrdersModal() {
   if (tab === 'in') {
     body = incoming.length ? `<table class="data-table"><thead><tr><th>Task</th><th>When</th><th>Status</th><th class="right"></th></tr></thead><tbody>${orderRows(incoming, 'in')}</tbody></table>`
       : emptyState('send', 'No task orders for you', 'When your supervisor or Strategic Planning sends you a task, it appears here.');
+  } else if (tab === 'leave') {
+    const lt = leaveTabHtml();
+    tools = lt.tools; body = lt.body;
+    const unseenL = leaveMineUnseen();
+    if (unseenL.length) cloud.sb.rpc('leave_mark_seen', { p_ids: unseenL.map(l => l.id) }).then(() => { unseenL.forEach(l => { l.owner_seen_at = new Date().toISOString(); }); renderOrdersBell(); });
   } else if (tab === 'out') {
     body = sent.length ? `<table class="data-table"><thead><tr><th>Task</th><th>When</th><th>Status</th><th class="right"></th></tr></thead><tbody>${orderRows(sent, 'out')}</tbody></table>`
       : emptyState('send', 'You have not sent any task orders', 'Use Assign task on the calendar.');
@@ -26871,14 +27052,14 @@ function renderOrdersModal() {
     body = mine.length ? `<table class="data-table"><thead><tr><th>Activity</th><th>Result</th><th class="right"></th></tr></thead><tbody>${soRows(mine, 'mine')}</tbody></table>`
       : emptyState('check', 'No reviews yet', 'When you mark an activity done, your sign-off person reviews it and the result appears here.');
   }
-  const summary = [c.orders ? c.orders + ' task order(s) to receive' : '', toDecide.length ? toDecide.length + ' to sign off' : '', unseen.length ? unseen.length + ' new update(s)' : '', c.mine ? c.mine + ' new review result(s)' : ''].filter(Boolean).join(' · ') || 'You are all caught up';
+  const summary = [c.orders ? c.orders + ' task order(s) to receive' : '', toDecide.length ? toDecide.length + ' to sign off' : '', unseen.length ? unseen.length + ' new update(s)' : '', leaveToDecide().length ? leaveToDecide().length + ' leave request(s) to approve' : '', leaveMineUnseen().length ? leaveMineUnseen().length + ' leave result(s)' : '', c.mine ? c.mine + ' new review result(s)' : ''].filter(Boolean).join(' · ') || 'You are all caught up';
   box.innerHTML = `
     <div class="modal-head">
       <div><h2>Notifications</h2><p>${esc(summary)}</p></div>
       <button type="button" class="icon-btn" data-action="close-modal" aria-label="Close">${icon('close', 18)}</button>
     </div>
     <div class="modal-body">
-      <div class="tabs">${tabBtn('in', 'Task orders', c.orders)}${tabBtn('so', 'Sign-off', c.so)}${tabBtn('mine', 'My reviews', c.mine)}${tabBtn('out', 'Sent by me', 0)}</div>
+      <div class="tabs">${tabBtn('in', 'Task orders', c.orders)}${tabBtn('so', 'Sign-off', c.so)}${tabBtn('mine', 'My reviews', c.mine)}${tabBtn('leave', 'Leave', c.leave)}${tabBtn('out', 'Sent by me', 0)}</div>
       ${(tools || desktopButton()) ? `<div class="order-actions mt-12" style="justify-content:flex-start">${tools}<span style="flex:1"></span>${desktopButton()}</div>` : ''}
       <div class="table-wrap flat mt-12">${body}</div>
     </div>
