@@ -228,14 +228,14 @@ language sql stable security definer set search_path = public, app as $$
 $$;
 
 -- May the signed-in person send a task order to p_enroll?
--- Strategic Planning: anyone active. Everyone else: only their own subordinates.
+-- Strategic Planning and the CBDO: anyone active. Everyone else: only their own subordinates.
 create or replace function app.can_assign_to(p_enroll text) returns boolean
 language sql stable security definer set search_path = public, app as $$
   select coalesce(
     app.my_enroll() is not null and app.my_enroll() not like 'guest:%'
     and p_enroll <> app.my_enroll()
     and exists (select 1 from public.employees t where t.enroll = p_enroll and t.active)
-    and (app.my_fn() = 'sp' or app.is_supervisor_of(p_enroll)), false)
+    and (app.my_fn() in ('sp', 'cbdo') or app.is_supervisor_of(p_enroll)), false)
 $$;
 
 -- Used by the sign-in page to say "this email is not registered" before sending a link.

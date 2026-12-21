@@ -9960,7 +9960,7 @@ function ownerOptions(current) {
 function signoffOptions(current) {
   const mine = personName(state.profile && state.profile.supervisor);
   const sups = [];
-  Object.keys(EMPLOYEE_DATA).forEach(n => { const s = personName(EMPLOYEE_DATA[n].profile.supervisor); if (s && sups.indexOf(s) === -1) sups.push(s); });
+  Object.keys(EMPLOYEE_DATA).forEach(n => { if (EMPLOYEE_DATA[n].profile.section === 'Office of the CBDO') return; const s = personName(EMPLOYEE_DATA[n].profile.supervisor); if (s && sups.indexOf(s) === -1) sups.push(s); });
   sups.sort((a, b) => a.localeCompare(b));
   const opts = [];
   if (mine) opts.push({ value: mine, label: mine + ' (my supervisor)', group: 'My supervisor' });
@@ -12427,6 +12427,457 @@ function handleChange(el) {
 
 
 const EMPLOYEE_DATA = {
+  "Mohammad Towfique Hasan": {
+    "profile": {
+      "name": "Mohammad Towfique Hasan",
+      "enroll": "565288",
+      "designation": "Chief Business Development Officer (CBDO)",
+      "department": "Marketing & Business Development",
+      "section": "Office of the CBDO",
+      "sbu": "AKIJ Resource",
+      "supervisor": "Sheikh Jasim Uddin (Managing Director & CEO)",
+      "location": "AKIJ Resource Corporate Head Office, Dhaka, Bangladesh",
+      "purpose": "Lead AKIJ Resource's enterprise commercial growth agenda by integrating Marketing, Brand & Portfolio Management and Business Development into one strategic direction across eligible SBUs — setting growth, portfolio, brand, go-to-market, customer, channel and partnership priorities; building new ventures and alliances; advising the MD & CEO, Mancom and the Investment Committee; and holding leaders accountable for performance, reputation and ESG."
+    },
+    "calendar": [
+      {
+        "id": "cal-1",
+        "period": "Daily",
+        "activity": "Review enterprise revenue, pipeline & performance dashboards",
+        "owner": "Mohammad Towfique Hasan",
+        "signoff": "Sheikh Jasim Uddin (Managing Director & CEO)",
+        "status": "not_started",
+        "date": "2026-01-01",
+        "endDate": "",
+        "timeline": "single",
+        "frequency": "daily",
+        "monthlyMode": "day",
+        "lastDays": "",
+        "weekdays": [],
+        "hours": 1.0
+      },
+      {
+        "id": "cal-2",
+        "period": "Daily",
+        "activity": "Direct Marketing & BD division leaders — priorities & decisions",
+        "owner": "Mohammad Towfique Hasan",
+        "signoff": "Sheikh Jasim Uddin (Managing Director & CEO)",
+        "status": "not_started",
+        "date": "2026-01-01",
+        "endDate": "",
+        "timeline": "single",
+        "frequency": "daily",
+        "monthlyMode": "day",
+        "lastDays": "",
+        "weekdays": [],
+        "hours": 1.5
+      },
+      {
+        "id": "cal-3",
+        "period": "Daily",
+        "activity": "Sign off team deliverables & task orders",
+        "owner": "Mohammad Towfique Hasan",
+        "signoff": "Sheikh Jasim Uddin (Managing Director & CEO)",
+        "status": "not_started",
+        "date": "2026-01-01",
+        "endDate": "",
+        "timeline": "single",
+        "frequency": "daily",
+        "monthlyMode": "day",
+        "lastDays": "",
+        "weekdays": [],
+        "hours": 1.0
+      },
+      {
+        "id": "cal-4",
+        "period": "Daily",
+        "activity": "Partner, investor & key-stakeholder engagement",
+        "owner": "Mohammad Towfique Hasan",
+        "signoff": "Sheikh Jasim Uddin (Managing Director & CEO)",
+        "status": "not_started",
+        "date": "2026-01-01",
+        "endDate": "",
+        "timeline": "single",
+        "frequency": "daily",
+        "monthlyMode": "day",
+        "lastDays": "",
+        "weekdays": [],
+        "hours": 1.5
+      },
+      {
+        "id": "cal-5",
+        "period": "Weekly",
+        "activity": "Marketing & BD leadership review & action closure",
+        "owner": "Mohammad Towfique Hasan",
+        "signoff": "Sheikh Jasim Uddin (Managing Director & CEO)",
+        "status": "not_started",
+        "date": "2026-01-01",
+        "endDate": "",
+        "timeline": "single",
+        "frequency": "weekly",
+        "monthlyMode": "day",
+        "lastDays": "",
+        "weekdays": [
+          0
+        ],
+        "hours": 2.0
+      },
+      {
+        "id": "cal-6",
+        "period": "Weekly",
+        "activity": "Brand, category & portfolio performance review",
+        "owner": "Mohammad Towfique Hasan",
+        "signoff": "Sheikh Jasim Uddin (Managing Director & CEO)",
+        "status": "not_started",
+        "date": "2026-01-01",
+        "endDate": "",
+        "timeline": "single",
+        "frequency": "weekly",
+        "monthlyMode": "day",
+        "lastDays": "",
+        "weekdays": [
+          1
+        ],
+        "hours": 2.0
+      },
+      {
+        "id": "cal-7",
+        "period": "Weekly",
+        "activity": "New-business pipeline & stage-gate review",
+        "owner": "Mohammad Towfique Hasan",
+        "signoff": "Sheikh Jasim Uddin (Managing Director & CEO)",
+        "status": "not_started",
+        "date": "2026-01-01",
+        "endDate": "",
+        "timeline": "single",
+        "frequency": "weekly",
+        "monthlyMode": "day",
+        "lastDays": "",
+        "weekdays": [
+          2
+        ],
+        "hours": 2.0
+      },
+      {
+        "id": "cal-8",
+        "period": "Weekly",
+        "activity": "Market, customer & competitor intelligence review",
+        "owner": "Mohammad Towfique Hasan",
+        "signoff": "Sheikh Jasim Uddin (Managing Director & CEO)",
+        "status": "not_started",
+        "date": "2026-01-01",
+        "endDate": "",
+        "timeline": "single",
+        "frequency": "weekly",
+        "monthlyMode": "day",
+        "lastDays": "",
+        "weekdays": [
+          3
+        ],
+        "hours": 1.5
+      },
+      {
+        "id": "cal-9",
+        "period": "Weekly",
+        "activity": "Partnership, JV & key-account relationship review",
+        "owner": "Mohammad Towfique Hasan",
+        "signoff": "Sheikh Jasim Uddin (Managing Director & CEO)",
+        "status": "not_started",
+        "date": "2026-01-01",
+        "endDate": "",
+        "timeline": "single",
+        "frequency": "weekly",
+        "monthlyMode": "day",
+        "lastDays": "",
+        "weekdays": [
+          4
+        ],
+        "hours": 2.0
+      },
+      {
+        "id": "cal-10",
+        "period": "Monthly",
+        "activity": "Commercial performance report & strategic counsel to MD / Mancom",
+        "owner": "Mohammad Towfique Hasan",
+        "signoff": "Sheikh Jasim Uddin (Managing Director & CEO)",
+        "status": "not_started",
+        "date": "2026-01-05",
+        "endDate": "",
+        "timeline": "single",
+        "frequency": "monthly",
+        "monthlyMode": "day",
+        "lastDays": "",
+        "weekdays": [],
+        "hours": 2.0
+      },
+      {
+        "id": "cal-11",
+        "period": "Monthly",
+        "activity": "Investment Committee — P&L, budget & ROMI review",
+        "owner": "Mohammad Towfique Hasan",
+        "signoff": "Sheikh Jasim Uddin (Managing Director & CEO)",
+        "status": "not_started",
+        "date": "2026-01-10",
+        "endDate": "",
+        "timeline": "single",
+        "frequency": "monthly",
+        "monthlyMode": "day",
+        "lastDays": "",
+        "weekdays": [],
+        "hours": 2.0
+      },
+      {
+        "id": "cal-12",
+        "period": "Monthly",
+        "activity": "SBU go-to-market & route-to-market review",
+        "owner": "Mohammad Towfique Hasan",
+        "signoff": "Sheikh Jasim Uddin (Managing Director & CEO)",
+        "status": "not_started",
+        "date": "2026-01-15",
+        "endDate": "",
+        "timeline": "single",
+        "frequency": "monthly",
+        "monthlyMode": "day",
+        "lastDays": "",
+        "weekdays": [],
+        "hours": 2.0
+      },
+      {
+        "id": "cal-13",
+        "period": "Monthly",
+        "activity": "Strategic risk, due-diligence & compliance review",
+        "owner": "Mohammad Towfique Hasan",
+        "signoff": "Sheikh Jasim Uddin (Managing Director & CEO)",
+        "status": "not_started",
+        "date": "2026-01-20",
+        "endDate": "",
+        "timeline": "single",
+        "frequency": "monthly",
+        "monthlyMode": "day",
+        "lastDays": "",
+        "weekdays": [],
+        "hours": 2.0
+      },
+      {
+        "id": "cal-14",
+        "period": "Monthly",
+        "activity": "Corporate & brand reputation, PR & media review",
+        "owner": "Mohammad Towfique Hasan",
+        "signoff": "Sheikh Jasim Uddin (Managing Director & CEO)",
+        "status": "not_started",
+        "date": "2026-01-22",
+        "endDate": "",
+        "timeline": "single",
+        "frequency": "monthly",
+        "monthlyMode": "day",
+        "lastDays": "",
+        "weekdays": [],
+        "hours": 1.5
+      },
+      {
+        "id": "cal-15",
+        "period": "Monthly",
+        "activity": "ESG, sustainability & SDG alignment review",
+        "owner": "Mohammad Towfique Hasan",
+        "signoff": "Sheikh Jasim Uddin (Managing Director & CEO)",
+        "status": "not_started",
+        "date": "2026-01-25",
+        "endDate": "",
+        "timeline": "single",
+        "frequency": "monthly",
+        "monthlyMode": "day",
+        "lastDays": "",
+        "weekdays": [],
+        "hours": 1.5
+      },
+      {
+        "id": "cal-16",
+        "period": "Monthly",
+        "activity": "Leadership capability, succession & team performance review",
+        "owner": "Mohammad Towfique Hasan",
+        "signoff": "Sheikh Jasim Uddin (Managing Director & CEO)",
+        "status": "not_started",
+        "date": "2026-01-27",
+        "endDate": "",
+        "timeline": "single",
+        "frequency": "monthly",
+        "monthlyMode": "day",
+        "lastDays": "",
+        "weekdays": [],
+        "hours": 2.0
+      },
+      {
+        "id": "cal-17",
+        "period": "Innovative",
+        "activity": "Refresh the enterprise commercial growth strategy (FY 2027)",
+        "owner": "Mohammad Towfique Hasan",
+        "signoff": "Sheikh Jasim Uddin (Managing Director & CEO)",
+        "status": "not_started",
+        "date": "2026-12-28",
+        "endDate": "",
+        "timeline": "single",
+        "frequency": "once",
+        "monthlyMode": "day",
+        "lastDays": "",
+        "weekdays": [],
+        "hours": 3.0,
+        "category": "Innovative"
+      },
+      {
+        "id": "cal-18",
+        "period": "Innovative",
+        "activity": "Integrated Marketing & BD growth framework",
+        "owner": "Mohammad Towfique Hasan",
+        "signoff": "Sheikh Jasim Uddin (Managing Director & CEO)",
+        "status": "not_started",
+        "date": "2026-12-30",
+        "endDate": "",
+        "timeline": "single",
+        "frequency": "once",
+        "monthlyMode": "day",
+        "lastDays": "",
+        "weekdays": [],
+        "hours": 3.0,
+        "category": "Innovative"
+      },
+      {
+        "id": "cal-19",
+        "period": "Innovative",
+        "activity": "New-venture screening & investment theses (stage-gates)",
+        "owner": "Mohammad Towfique Hasan",
+        "signoff": "Sheikh Jasim Uddin (Managing Director & CEO)",
+        "status": "not_started",
+        "date": "2027-01-04",
+        "endDate": "",
+        "timeline": "single",
+        "frequency": "once",
+        "monthlyMode": "day",
+        "lastDays": "",
+        "weekdays": [],
+        "hours": 3.0,
+        "category": "Innovative"
+      },
+      {
+        "id": "cal-20",
+        "period": "Innovative",
+        "activity": "Strategic partnership / JV / global-brand alliance development",
+        "owner": "Mohammad Towfique Hasan",
+        "signoff": "Sheikh Jasim Uddin (Managing Director & CEO)",
+        "status": "not_started",
+        "date": "2027-01-07",
+        "endDate": "",
+        "timeline": "single",
+        "frequency": "once",
+        "monthlyMode": "day",
+        "lastDays": "",
+        "weekdays": [],
+        "hours": 3.0,
+        "category": "Innovative"
+      },
+      {
+        "id": "cal-21",
+        "period": "Innovative",
+        "activity": "Digital, data & AI-enabled commercial transformation",
+        "owner": "Mohammad Towfique Hasan",
+        "signoff": "Sheikh Jasim Uddin (Managing Director & CEO)",
+        "status": "not_started",
+        "date": "2027-01-11",
+        "endDate": "",
+        "timeline": "single",
+        "frequency": "once",
+        "monthlyMode": "day",
+        "lastDays": "",
+        "weekdays": [],
+        "hours": 3.0,
+        "category": "Innovative"
+      },
+      {
+        "id": "cal-22",
+        "period": "Innovative",
+        "activity": "Cross-SBU commercial synergy initiative",
+        "owner": "Mohammad Towfique Hasan",
+        "signoff": "Sheikh Jasim Uddin (Managing Director & CEO)",
+        "status": "not_started",
+        "date": "2027-01-14",
+        "endDate": "",
+        "timeline": "single",
+        "frequency": "once",
+        "monthlyMode": "day",
+        "lastDays": "",
+        "weekdays": [],
+        "hours": 3.0,
+        "category": "Innovative"
+      },
+      {
+        "id": "cal-23",
+        "period": "Innovative",
+        "activity": "Customer-experience, dealer & channel development strategy",
+        "owner": "Mohammad Towfique Hasan",
+        "signoff": "Sheikh Jasim Uddin (Managing Director & CEO)",
+        "status": "not_started",
+        "date": "2027-01-18",
+        "endDate": "",
+        "timeline": "single",
+        "frequency": "once",
+        "monthlyMode": "day",
+        "lastDays": "",
+        "weekdays": [],
+        "hours": 3.0,
+        "category": "Innovative"
+      },
+      {
+        "id": "cal-24",
+        "period": "Innovative",
+        "activity": "Marketing & BD operating model & succession plan",
+        "owner": "Mohammad Towfique Hasan",
+        "signoff": "Sheikh Jasim Uddin (Managing Director & CEO)",
+        "status": "not_started",
+        "date": "2027-01-21",
+        "endDate": "",
+        "timeline": "single",
+        "frequency": "once",
+        "monthlyMode": "day",
+        "lastDays": "",
+        "weekdays": [],
+        "hours": 3.0,
+        "category": "Innovative"
+      },
+      {
+        "id": "cal-25",
+        "period": "Innovative",
+        "activity": "Represent AKIJ Resource at a national / international forum",
+        "owner": "Mohammad Towfique Hasan",
+        "signoff": "Sheikh Jasim Uddin (Managing Director & CEO)",
+        "status": "not_started",
+        "date": "2027-01-25",
+        "endDate": "",
+        "timeline": "single",
+        "frequency": "once",
+        "monthlyMode": "day",
+        "lastDays": "",
+        "weekdays": [],
+        "hours": 3.0,
+        "category": "Innovative"
+      },
+      {
+        "id": "cal-26",
+        "period": "Innovative",
+        "activity": "Sponsor a priority growth initiative & benefits realization",
+        "owner": "Mohammad Towfique Hasan",
+        "signoff": "Sheikh Jasim Uddin (Managing Director & CEO)",
+        "status": "not_started",
+        "date": "2027-01-28",
+        "endDate": "",
+        "timeline": "single",
+        "frequency": "once",
+        "monthlyMode": "day",
+        "lastDays": "",
+        "weekdays": [],
+        "hours": 3.0,
+        "category": "Innovative"
+      }
+    ]
+  },
   "Rishat Rohan Rahat": {
     "profile": {
       "name": "Rishat Rohan Rahat",
@@ -27285,13 +27736,16 @@ function mySubordinates() {
   const me = normName(cloud.me.name);
   return cloud.roster.filter(e => e.active !== false && e.enroll !== cloud.me.enroll && normName(e.supervisor) && normName(e.supervisor) === me);
 }
-function canAssignTasks() { return isStrategic() || mySubordinates().length > 0; }
+function isCbdo() { return cloudSignedIn() && !isGuest() && cloud.me.function_key === 'cbdo'; }
+/* Strategic Planning and the CBDO may send a task to any employee or whole function */
+function assignsToAll() { return isStrategic() || isCbdo(); }
+function canAssignTasks() { return assignsToAll() || mySubordinates().length > 0; }
 
 function assignTaskStart() {
-  if (!canAssignTasks()) { toast('Only supervisors and the Strategic Planning team can assign tasks.', 'warning'); return; }
+  if (!canAssignTasks()) { toast('Only supervisors, the CBDO and the Strategic Planning team can assign tasks.', 'warning'); return; }
   const active = cloud.roster.filter(e => e.active !== false && e.enroll !== cloud.me.enroll).sort((a, b) => a.name.localeCompare(b.name));
   let fields;
-  if (isStrategic()) {
+  if (assignsToAll()) {
     fields = [
       { name: 'fns', label: 'Whole function(s)', type: 'multi', full: true, placeholder: 'Type a function name, or open the list…',
         options: Object.keys(FN_KEYS).map(k => ({ name: k, label: FN_KEYS[k], sub: active.filter(e => e.function_key === k).length + ' people' })), hint: 'Everyone in a chosen function gets the task.' },
@@ -27307,12 +27761,12 @@ function assignTaskStart() {
   }
   openFormModal({
     title: 'Assign a task',
-    subtitle: isStrategic() ? 'Strategic Planning can send a task to any employee or whole function at once.' : 'Pick the person, then a task from their task list.',
-    fields, values: {}, size: isStrategic() ? 'lg' : '',
+    subtitle: assignsToAll() ? (isCbdo() ? 'As CBDO you' : 'Strategic Planning') + ' can send a task to any employee or whole function at once.' : 'Pick the person, then a task from their task list.',
+    fields, values: {}, size: assignsToAll() ? 'lg' : '',
     submitLabel: 'Next: choose the task',
     onSubmit(v) {
       let ids = [];
-      if (isStrategic()) {
+      if (assignsToAll()) {
         const fns = Object.keys(v.fns || {}).filter(k => v.fns[k]);
         ids = active.filter(e => fns.indexOf(e.function_key) !== -1 || (v.people && v.people[e.enroll])).map(e => e.enroll);
       } else if (v.to) ids = [v.to];
