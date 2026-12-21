@@ -574,9 +574,11 @@ create policy pb_write on public.perf_baseline for all to authenticated
   using (app.my_role() = 'admin') with check (app.my_role() = 'admin');
 
 -- Sign-off and task-order counts for a period, per person the caller may see.
+drop function if exists public.perf_stats(date, date);
 create or replace function public.perf_stats(p_from date, p_to date)
 returns table (enroll text, approved integer, first_decided integer, first_ok integer,
-               revisions integer, revisions_fast integer, orders integer, orders_fast integer)
+               revisions integer, revisions_fast integer, orders integer, orders_fast integer,
+               orders_open integer)
 language sql stable security definer set search_path = public, app as $$
   with ppl as (select e.enroll from public.employees e where e.active and app.can_see_perf(e.enroll)),
   so as (
@@ -595,7 +597,8 @@ language sql stable security definer set search_path = public, app as $$
                    and r.created_at <= so.decided_at + interval '3 days'))::int,
     (select count(*) from od where od.to_enroll = ppl.enroll)::int,
     (select count(*) from od where od.to_enroll = ppl.enroll and od.received_at is not null
-       and od.received_at <= od.created_at + interval '2 days')::int
+       and od.received_at <= od.created_at + interval '2 days')::int,
+    (select count(*) from od where od.to_enroll = ppl.enroll and od.received_at is null)::int
   from ppl
 $$;
 
