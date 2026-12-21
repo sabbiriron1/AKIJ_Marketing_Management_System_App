@@ -10767,16 +10767,50 @@ function renderFnInsights(key) {
 }
 
 /* ---- Documentation: every document employees attached to their tasks ---- */
+/* Evidence & Docs › Submitted by employees: each person sees their own function's team (teammates'
+   evidence); Strategic Planning, the CBDO and the other see-all roles see every employee. The database
+   rule on calendars (es_read) gives the same reach. */
+function evidenceScope() {
+  if (!cloudSignedIn() || isGuest() || !cloud.me) return null;
+  const act = cloud.roster.filter(e => e.active !== false);
+  if (seesAll() || isStrategic()) return { all: true, people: act };
+  return { all: false, people: act.filter(e => e.function_key === cloud.me.function_key) };
+}
+const evData = { key: '', at: 0, loading: false, error: '', cal: {}, people: [] };
+function evDataKey() { return cloud.me ? cloud.me.enroll + '|' + cloud.me.function_key + '|' + cloud.me.role : ''; }
+function evDataFresh() { return evData.key === evDataKey() && Date.now() - evData.at < 60000; }
+async function evDataLoad(force) {
+  const scope = evidenceScope();
+  if (!scope || evData.loading || (!force && evDataFresh())) return;
+  evData.loading = true;
+  try {
+    const ids = scope.people.map(e => e.enroll);
+    const cs = ids.length ? await cloud.sb.from('employee_state').select('enroll,data').in('enroll', ids) : { data: [] };
+    if (cs.error) throw cs.error;
+    const cal = {};
+    (cs.data || []).forEach(x => { cal[x.enroll] = (x.data && x.data.calendar) || []; });
+    Object.assign(evData, { cal, people: scope.people, error: '' });
+  } catch (e) {
+    evData.error = (e && e.message) || String(e);
+  } finally {
+    evData.key = evDataKey(); evData.at = Date.now(); evData.loading = false;
+  }
+  if (ui.view === 'evidence') renderView();
+}
+/* the calendar on screen is the freshest copy of the person being viewed */
+function evCalOf(enroll) { return enroll && enroll === leaveViewedEnroll() ? (state.calendar || []) : (evData.cal[enroll] || []); }
 function renderSubmittedDocs() {
   const month = todayISO().slice(0, 7);
   if (!cloudSignedIn()) return emptyState('folder', 'Sign in to see submitted documents', 'Documents attached to tasks are kept with each person\'s calendar in the cloud.');
-  if (!teamDataFresh(month) && teamData.key !== teamDataKey(month)) setTimeout(() => teamDataLoad(month), 0);
-  if (teamData.key !== teamDataKey(month)) return `<p class="muted small">Loading submitted documents…</p>`;
-  if (teamData.error) return `<p class="muted small">Could not load: ${esc(teamData.error)}</p>`;
+  const scope = evidenceScope();
+  if (!scope) return emptyState('folder', 'Not available for your account', 'Submitted documents are shown to registered team members.');
+  if (!evDataFresh()) setTimeout(() => evDataLoad(), 0);
+  if (evData.key !== evDataKey()) return `<p class="muted small">Loading submitted documents…</p>`;
+  if (evData.error) return `<p class="muted small">Could not load: ${esc(evData.error)}</p>`;
   const q = F('subdocs.q').toLowerCase(), fe = F('subdocs.emp'), ff = F('subdocs.fn'), fc = F('subdocs.cat');
   const list = [];
-  teamData.people.forEach(e => {
-    teamCalOf(e.enroll).forEach(c => {
+  evData.people.forEach(e => {
+    evCalOf(e.enroll).forEach(c => {
       if (!c || !String(c.evidence || '').trim() || !perfIsOwn(c, e.name)) return;
       const dones = Object.keys(c.doneOn || {}).map(d => (c.doneOn || {})[d]).filter(Boolean).sort();
       list.push({ e, c, taskDate: c.endDate || c.date || '', submitted: dones.length ? dones[dones.length - 1] : '', times: dones.length });
@@ -10799,11 +10833,11 @@ function renderSubmittedDocs() {
     </tr>`;
   }).join('');
   /* Function first; the employee list follows it — team leader first, then by seniority */
-  const fns = Object.keys(FN_KEYS).filter(f => teamData.people.some(e => e.function_key === f));
-  const ppl = [].concat.apply([], fns.filter(f => !ff || f === ff).map(f => fnTeamSort(teamData.people.filter(e => e.function_key === f), f)
+  const fns = Object.keys(FN_KEYS).filter(f => evData.people.some(e => e.function_key === f));
+  const ppl = [].concat.apply([], fns.filter(f => !ff || f === ff).map(f => fnTeamSort(evData.people.filter(e => e.function_key === f), f)
     .map(e => ({ value: e.enroll, label: e.name, group: ff ? '' : FN_KEYS[f] }))));
   return `
-    <div class="callout">${icon('folder', 18)}<div><strong>Documents attached to tasks</strong> — every evidence link or note employees added to their activities, with the task and dates. You see ${perfScope() && perfScope().all ? 'everyone' : (myRole() === 'lead' ? 'your function' : 'your own')} (the database applies the same rule). Links open in a new tab.</div></div>
+    <div class="callout">${icon('folder', 18)}<div><strong>Documents attached to tasks</strong> — every evidence link or note employees added to their activities, with the task and dates. You see ${scope.all ? 'every employee\'s documents' : 'documents from your own team, ' + esc(FN_KEYS[cloud.me.function_key] || 'your function') + ' — other teams cannot see them'}; Strategic Planning and the CBDO see all. Links open in a new tab.</div></div>
     <div class="stat-grid">
       ${statCard('Documents', String(list.length), 'Tasks with evidence attached')}
       ${statCard('People', String(new Set(list.map(x => x.e.enroll)).size), 'who attached at least one')}
@@ -10813,7 +10847,7 @@ function renderSubmittedDocs() {
     <div class="toolbar mt-16">
       ${searchInput('subdocs.q', 'Search tasks, people, documents…')}
       ${fns.length > 1 ? pageCombo('subdocs.fn', fns.map(f => ({ value: f, label: FN_KEYS[f] || f })), 'All functions — type to search') : ''}
-      ${teamData.people.length > 1 ? pageCombo('subdocs.emp', ppl, ff ? 'All in ' + FN_KEYS[ff] + ' — type a name' : 'All employees — type a name') : ''}
+      ${evData.people.length > 1 ? pageCombo('subdocs.emp', ppl, ff ? 'All in ' + FN_KEYS[ff] + ' — type a name' : 'All employees — type a name') : ''}
       ${filterSelect('subdocs.cat', [{ value: 'Innovative', label: 'Innovative' }, { value: 'Repetitive', label: 'Repetitive' }], 'All task categories')}
     </div>
     <div class="table-wrap">
