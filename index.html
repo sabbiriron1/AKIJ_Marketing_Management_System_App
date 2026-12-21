@@ -7265,7 +7265,7 @@ function renderDashboard() {
   const attention = [];
   if (m.openNC) attention.push({ icon: 'flag', tone: 'warning', text: m.openNC + ' open baseline gap(s)', view: 'framework/baseline' });
   if (m.evCounts.stale + m.evCounts.missing) attention.push({ icon: 'folder', tone: 'warning', text: (m.evCounts.stale + m.evCounts.missing) + ' evidence item(s) stale or missing', view: 'evidence' });
-  if (m.signoffOpen) attention.push({ icon: 'shield', tone: 'warning', text: m.signoffOpen + ' sign-off item(s) not yet approved', view: 'governance' });
+  if (m.signoffOpen) attention.push({ icon: 'shield', tone: 'warning', text: m.signoffOpen + ' governing document(s) not yet approved', view: 'governance' });
   if (mk.processTotal - mk.charterSigned > 0) attention.push({ icon: 'clipboard', tone: 'warning', text: (mk.processTotal - mk.charterSigned) + ' process charter(s) not yet signed', view: 'processes' });
   if (mk.sbuTotal - mk.sbuActive > 0) attention.push({ icon: 'building', tone: 'warning', text: (mk.sbuTotal - mk.sbuActive) + ' SBU(s) not yet active in the gateway', view: 'gateway' });
   const withoutId = mk.camps.filter(c => !c.refId).length;
@@ -9531,10 +9531,10 @@ function renderRoleCharter() {
 
 function renderGovernance() {
   const tab = activeTab('governance', 'policy');
-  const tabs = [{ id: 'policy', label: 'Marketing Policy' }, { id: 'roles', label: 'Roles & KPIs' }, { id: 'charter', label: 'Role Charter' }, { id: 'raci', label: 'RACI Matrix' }, { id: 'signoffs', label: 'Sign-off Register' }, { id: 'controls', label: 'Control Library' }];
+  const tabs = [{ id: 'policy', label: 'Marketing Policy' }, { id: 'roles', label: 'Roles & KPIs' }, { id: 'charter', label: 'Role Charter' }, { id: 'raci', label: 'RACI Matrix' }, { id: 'signoffs', label: 'Document Approvals' }, { id: 'controls', label: 'Control Library' }];
   let body = '';
   let actions = '';
-  if (tab === 'signoffs') actions = addBtn('add-signoff', 'Sign-off item');
+  if (tab === 'signoffs') actions = addBtn('add-signoff', 'Document');
 
   if (tab === 'controls') {
     body = controlLibraryBody();
@@ -9665,26 +9665,27 @@ function renderGovernance() {
       <td>${esc(s.approver || '—')}</td>
       <td>${inlineSelect('signoff-status', s.id, selectOptsFromList(SIGNOFF_STATUSES, s.status).map(o => ({ value: o.label, label: o.label })), s.status)}</td>
       <td class="right nowrap">
-        ${iconBtn('edit-signoff', s.id, 'edit', 'Edit sign-off item')}
-        ${iconBtn('delete-signoff', s.id, 'trash', 'Delete sign-off item', 'danger-hover')}
+        ${iconBtn('edit-signoff', s.id, 'edit', 'Edit document')}
+        ${iconBtn('delete-signoff', s.id, 'trash', 'Delete document', 'danger-hover')}
       </td>
     </tr>`).join('');
     body = `
-      <div class="stat-grid">
-        ${statCard('Register items', String(list.length), 'Owner / approver / status')}
+      <div class="callout">${icon('shield', 18)}<div><strong>Approvals of the department's governing documents</strong>: the policy, process charters, crisis plan and similar. Each has an owner who prepares it and an approver who signs it off. This is not the daily task sign-off, where a supervisor approves an employee's activity: that is in the Calendar, My Tasks and the notifications.</div></div>
+      <div class="stat-grid mt-16">
+        ${statCard('Documents', String(list.length), 'Owner / approver / status')}
         ${statCard('Approved', String(approved), 'Signed off', approved ? 'tone-success' : '')}
-        ${statCard('Open', String(list.length - approved), 'Awaiting sign-off', (list.length - approved) ? 'tone-warning' : '')}
+        ${statCard('Open', String(list.length - approved), 'Awaiting approval', (list.length - approved) ? 'tone-warning' : '')}
       </div>
       <div class="table-wrap mt-16">
         <table class="data-table">
-          <thead><tr><th>Item</th><th>Owner</th><th>Approver</th><th>Status</th><th class="right">Actions</th></tr></thead>
-          <tbody>${rows || `<tr><td colspan="5">${emptyState('shield', 'No sign-off items', 'Add items that require owner / approver sign-off.')}</td></tr>`}</tbody>
+          <thead><tr><th>Document</th><th>Owner</th><th>Approver</th><th>Status</th><th class="right">Actions</th></tr></thead>
+          <tbody>${rows || `<tr><td colspan="5">${emptyState('shield', 'No documents yet', 'Add the governing documents that need an owner and an approver.')}</td></tr>`}</tbody>
         </table>
       </div>`;
   }
 
   return `
-    ${pageHead('Governance', 'Governance, Policy & Sign-off', 'Marketing governance policy, roles & KPIs, role charter, RACI matrix, the owner sign-off register and the control library', actions)}
+    ${pageHead('Governance', 'Governance, Policy & Approvals', 'Marketing governance policy, roles & KPIs, role charter, RACI matrix, document approvals and the control library', actions)}
     ${renderTabs('governance', tabs, tab)}
     ${body}
   `;
@@ -12279,13 +12280,13 @@ function signoffForm(so) {
   const isEdit = !!so;
   const base = so || { item: '', owner: '', approver: '', status: 'Pending' };
   openFormModal({
-    title: isEdit ? 'Edit sign-off item' : 'Add sign-off item',
+    title: isEdit ? 'Edit document' : 'Add a document for approval',
     fields: signoffFields(base),
     values: base,
     submitLabel: isEdit ? 'Save changes' : 'Add item',
     onSubmit(v) {
-      if (isEdit) { Object.assign(so, v); toast('Sign-off item updated.'); }
-      else { state.signoffs.push(Object.assign({ id: uid('so') }, v)); toast('Sign-off item added.'); }
+      if (isEdit) { Object.assign(so, v); toast('Document updated.'); }
+      else { state.signoffs.push(Object.assign({ id: uid('so') }, v)); toast('Document added.'); }
       save(); renderView();
     }
   });
@@ -12673,7 +12674,7 @@ function handleAction(action, id, el) {
     /* Governance */
     case 'add-signoff': signoffForm(null); return;
     case 'edit-signoff': { const s = find(state.signoffs); if (s) signoffForm(s); return; }
-    case 'delete-signoff': { const s = find(state.signoffs); if (s) askDelete('sign-off item', s.item, () => { state.signoffs = state.signoffs.filter(x => x.id !== id); }); return; }
+    case 'delete-signoff': { const s = find(state.signoffs); if (s) askDelete('document', s.item, () => { state.signoffs = state.signoffs.filter(x => x.id !== id); }); return; }
 
     /* Performance */
     case 'add-audit': auditForm(null); return;
