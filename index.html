@@ -1549,6 +1549,8 @@ html, body { overscroll-behavior-y: contain; }
 .arch-out .t1 { font-size: 15px; font-weight: 700; fill: var(--text); } .arch-out .t2 { font-size: 11px; fill: var(--text-2); }
 .arch-out.on rect, .arch-out:hover rect { stroke-width: 3.4; filter: drop-shadow(0 6px 14px rgba(15,23,42,.18)); }
 .arch-out:focus { outline: none; } .arch-out:focus-visible rect { stroke-width: 4; }
+.arch-pop-live { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px; margin-bottom: 16px; font-size: 13.5px; background: var(--neutral-soft); }
+.arch-pop-live.success { background: var(--success-soft); } .arch-pop-live.info { background: var(--info-soft); } .arch-pop-live.purple { background: var(--purple-soft); }
 .arch-obj-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .arch-obj { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; text-align: left; font: inherit; color: inherit; cursor: pointer; border: 2px solid transparent; transition: transform .2s, border-color .2s; }
 .arch-obj:hover { transform: translateY(-2px); }
@@ -11171,6 +11173,14 @@ function archHeadline(k) {
   }
   return '';
 }
+/* live count of calendar activities tagged to one objective, for its pop-up */
+function archPopCount(o) {
+  const live = archLiveCounts(), n = live && live[o.tag];
+  const txt = !live ? 'Counting the activities tagged to this objective…'
+    : n && n.all ? `<strong>${n.all}</strong> ${n.all === 1 ? 'activity' : 'activities'} in everyone's calendars ${n.all === 1 ? 'is' : 'are'} tagged ${esc(o.tag)} · <strong>${n.done}</strong> done`
+    : `No activities in the calendars are tagged ${esc(o.tag)} yet.`;
+  return `<div class="arch-pop-live ${o.tone}">${icon('activity', 16)}<span>Live: ${txt}</span></div>`;
+}
 /* an objective's explanation, shown in a pop-up so the presenter never has to scroll */
 function archPick(k) {
   const o = ARCH_OBJ[k], root = $('#modalRoot');
@@ -11185,6 +11195,7 @@ function archPick(k) {
           <button type="button" class="icon-btn" data-action="close-modal" aria-label="Close">${icon('close', 18)}</button>
         </div>
         <div class="modal-body">
+          ${archPopCount(o)}
           <div class="arch-detail-grid">
             <div><h4>What it means</h4><p>${esc(o.what)}</p></div>
             <div><h4>How daily work links to it</h4><p>${esc(o.how)}</p></div>
@@ -11204,19 +11215,10 @@ function archPick(k) {
 }
 function archOverviewTab() {
   const live = archLiveCounts();
-  const card = k => {
-    const x = ARCH_OBJ[k], n = live && live[x.tag];
-    return `<button type="button" class="card arch-obj ${x.tone}${ARCH.pick === k ? ' on' : ''}" data-action="arch-pick" data-key="${k}">
-      <span class="kpi-icon ${x.tone}">${icon(x.icon, 18)}</span>
-      <span class="arch-obj-t">${esc(x.label)}</span>
-      <span class="arch-obj-n">${n ? n.all + ' activities · ' + n.done + ' done' : (live ? 'No activities tagged yet' : 'Counting activities…')}</span>
-    </button>`;
-  };
   return `
     <div class="callout">${icon('target', 18)}<div><strong>Why this system exists.</strong> Marketing work is only worth doing if it builds revenue, market share or brand equity. In this system every activity, task order and sign-off is tagged to one of these three objectives, so the department can show exactly which work moved which result.</div></div>
     <div class="card arch-stage-card mt-16">${archEngineSvg()}</div>
-    <div class="arch-obj-grid mt-16">${['revenue', 'share', 'equity'].map(card).join('')}</div>
-    ${live ? `<p class="muted small mt-16">Live from everyone's calendars: ${live.Revenue.all + live['Market Share'].all + live['Brand Equity'].all} activities tagged to an objective${live.untagged ? ', ' + live.untagged + ' not tagged yet' : ''}. Untagged work counts only half in the scorecard's objective linkage.</p>` : ''}`;
+    ${live ? `<p class="muted small mt-16">Live from everyone's calendars: ${live.Revenue.all + live['Market Share'].all + live['Brand Equity'].all} activities tagged to an objective${live.untagged ? ', ' + live.untagged + ' not tagged yet' : ''}. Untagged work counts only half in the scorecard's objective linkage. Tap an objective in the diagram for its explanation and its own count.</p>` : ''}`;
 }
 
 /* ---- tab 2: the operating cycle, animated step by step ---- */
