@@ -1514,6 +1514,128 @@ html, body { overscroll-behavior-y: contain; }
     #topbarTitle { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
     @media (max-width: 1100px) { .cu-name { display: none; } }
     @media (max-width: 720px) { .cu-role { display: none; } }
+/* ---- System Architecture ---- */
+.kpi-icon.success { background: var(--success-soft); color: var(--success); }
+.kpi-icon.info { background: var(--info-soft); color: var(--info); }
+.callout.success-soft .icon { color: var(--success); }
+.callout.info-soft .icon { color: var(--info); }
+.callout.purple-soft .icon { color: var(--purple); }
+.arch-keys { margin: 6px 0 0; }
+.arch-enter > * { animation: arch-in .45s ease both; }
+@keyframes arch-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.arch-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.arch-chip { border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 999px; padding: 7px 14px; font: inherit; font-size: 13px; cursor: pointer; transition: all .2s; }
+.arch-chip:hover { border-color: var(--primary); color: var(--primary); }
+.arch-chip.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+.arch-stage-card { padding: 14px; overflow: hidden; }
+.arch-engine { width: 100%; height: auto; display: block; }
+.arch-engine text { font-family: var(--font); }
+.arch-col { font-size: 12px; fill: var(--text-2); letter-spacing: .06em; text-transform: uppercase; font-weight: 600; }
+.arch-link { fill: none; stroke: var(--border-strong); stroke-width: 1.4; stroke-dasharray: 4 5; animation: arch-dash 1.6s linear infinite; }
+.arch-link.success { stroke: var(--success); opacity: .55; } .arch-link.info { stroke: var(--info); opacity: .55; } .arch-link.purple { stroke: var(--purple); opacity: .55; }
+@keyframes arch-dash { to { stroke-dashoffset: -18; } }
+.arch-dot { fill: var(--primary); } .arch-dot.success { fill: var(--success); } .arch-dot.info { fill: var(--info); } .arch-dot.purple { fill: var(--purple); }
+.arch-fn rect { fill: var(--surface); stroke: var(--border-strong); }
+.arch-fn text { font-size: 12.5px; fill: var(--text); }
+.arch-core circle { fill: var(--primary); }
+.arch-core circle.pulse { fill: var(--primary); opacity: .25; transform-origin: center; transform-box: fill-box; animation: arch-pulse 2.6s ease-out infinite; }
+@keyframes arch-pulse { 0% { transform: scale(1); opacity: .35; } 100% { transform: scale(1.32); opacity: 0; } }
+.arch-core .t1, .arch-md .t1 { font-size: 26px; font-weight: 700; fill: #fff; }
+.arch-core .t2, .arch-md .t2 { font-size: 11.5px; fill: rgba(255,255,255,.85); }
+.arch-md rect { fill: var(--sidebar-bg); }
+.arch-out { cursor: pointer; }
+.arch-out rect { stroke-width: 2; transition: all .25s; }
+.arch-out.success rect { fill: var(--success-soft); stroke: var(--success); } .arch-out.info rect { fill: var(--info-soft); stroke: var(--info); } .arch-out.purple rect { fill: var(--purple-soft); stroke: var(--purple); }
+.arch-out .t1 { font-size: 15px; font-weight: 700; fill: var(--text); } .arch-out .t2 { font-size: 11px; fill: var(--text-2); }
+.arch-out.on rect, .arch-out:hover rect { stroke-width: 3.4; filter: drop-shadow(0 6px 14px rgba(15,23,42,.18)); }
+.arch-out:focus { outline: none; } .arch-out:focus-visible rect { stroke-width: 4; }
+.arch-obj-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.arch-obj { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; text-align: left; font: inherit; color: inherit; cursor: pointer; border: 2px solid transparent; transition: transform .2s, border-color .2s; }
+.arch-obj:hover { transform: translateY(-2px); }
+.arch-obj.on.success { border-color: var(--success); } .arch-obj.on.info { border-color: var(--info); } .arch-obj.on.purple { border-color: var(--purple); }
+.arch-obj-t { font-weight: 700; font-size: 15px; } .arch-obj-n { font-size: 12.5px; color: var(--text-2); }
+.arch-detail { border-left: 5px solid var(--primary); animation: arch-in .4s ease both; }
+.arch-detail.success { border-left-color: var(--success); } .arch-detail.info { border-left-color: var(--info); } .arch-detail.purple { border-left-color: var(--purple); }
+.arch-detail-head { display: flex; align-items: center; gap: 12px; } .arch-detail-head h2 { margin: 0; font-size: 20px; }
+.arch-detail-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-top: 12px; }
+.arch-detail-grid h4 { margin: 0 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-2); }
+.arch-detail-grid p { margin: 0; line-height: 1.55; }
+.arch-big { font-size: 26px; font-weight: 800; margin-top: 10px; }
+.arch-big.success { color: var(--success); } .arch-big.info { color: var(--info); } .arch-big.purple { color: var(--purple); }
+.arch-flow-card { padding: 20px 22px; }
+.arch-flow-tools { display: flex; gap: 8px; justify-content: flex-end; }
+.arch-track { position: relative; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); margin: 22px 0 8px; }
+.arch-track::before, .arch-track-fill { content: ''; position: absolute; left: 6%; right: 6%; top: 25px; height: 4px; border-radius: 4px; background: var(--border); }
+.arch-track-fill { right: auto; width: calc(88% * var(--p) / 100); background: linear-gradient(90deg, var(--primary), var(--accent)); transition: width .7s ease; }
+.arch-stage { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; background: none; border: 0; font: inherit; color: inherit; cursor: pointer; padding: 0 2px; }
+.arch-enter .arch-stage { animation: arch-in .4s ease both; animation-delay: calc(var(--i) * 60ms); }
+.arch-stage-dot { width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; background: var(--surface); border: 2px solid var(--border-strong); color: var(--text-2); transition: all .35s; z-index: 1; }
+.arch-stage.past .arch-stage-dot { border-color: var(--primary); color: var(--primary); }
+.arch-stage.on .arch-stage-dot { background: var(--primary); border-color: var(--primary); color: #fff; transform: scale(1.12); box-shadow: 0 0 0 7px var(--primary-soft); }
+.arch-stage-n { font-size: 11px; color: var(--text-2); } .arch-stage-t { font-weight: 700; font-size: 13.5px; }
+.arch-flow-detail { margin-top: 14px; padding: 16px 18px; border-radius: var(--radius-sm); background: var(--neutral-soft); }
+.arch-fd { animation: arch-in .4s ease both; } .arch-fd h2 { margin: 4px 0 6px; font-size: 20px; } .arch-fd p { margin: 0 0 12px; line-height: 1.6; max-width: 900px; }
+.arch-journey { list-style: none; padding: 0; margin: 0; position: relative; }
+.arch-journey::before { content: ''; position: absolute; left: 17px; top: 10px; bottom: 10px; width: 3px; background: linear-gradient(var(--primary), var(--accent)); border-radius: 3px; }
+.arch-journey li { position: relative; display: flex; gap: 16px; align-items: flex-start; margin-bottom: 12px; animation: arch-in .45s ease both; animation-delay: calc(var(--i) * 120ms); }
+.arch-j-n { flex: none; width: 37px; height: 37px; border-radius: 50%; display: grid; place-items: center; background: var(--primary); color: #fff; font-weight: 700; z-index: 1; box-shadow: 0 0 0 5px var(--surface); }
+.arch-journey .card { flex: 1; padding: 12px 16px; } .arch-journey h4 { margin: 0 0 4px; } .arch-journey p { margin: 0; line-height: 1.5; color: var(--text-2); }
+.arch-stack { display: flex; border-radius: 10px; overflow: hidden; margin-top: 8px; font-size: 11.5px; }
+.arch-stack span { padding: 10px 8px; color: #fff; border-right: 2px solid var(--surface); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.arch-stack span.success { background: var(--success); } .arch-stack span.info { background: var(--info); }
+.arch-stack span:nth-child(even) { filter: brightness(1.12); }
+.arch-score { display: flex; align-items: center; gap: 18px; margin-top: 10px; }
+.arch-ring { --v: 0; flex: none; width: 112px; height: 112px; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--primary) calc(var(--v) * 1%), var(--neutral-soft) 0); transition: background .3s; }
+.arch-ring.success { background: conic-gradient(var(--success) calc(var(--v) * 1%), var(--neutral-soft) 0); }
+.arch-ring span { width: 84px; height: 84px; border-radius: 50%; background: var(--surface); display: grid; place-items: center; font-size: 22px; font-weight: 800; }
+.arch-score-band { margin-bottom: 6px; }
+.arch-sliders { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 24px; }
+.arch-slider { display: grid; grid-template-columns: 1fr 52px; gap: 4px 10px; align-items: center; }
+.arch-slider label { grid-column: 1 / -1; font-size: 13px; }
+.arch-slider label .cell-sub { display: block; margin-top: 2px; }
+.arch-slider input { width: 100%; accent-color: var(--primary); } .arch-slider output { font-weight: 700; text-align: right; }
+.arch-bars { padding: 10px 18px; }
+.arch-bar-row { display: grid; grid-template-columns: minmax(180px, 1.3fr) 2fr 130px; gap: 14px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.arch-bar-row:last-child { border-bottom: 0; }
+.arch-bar { height: 14px; background: var(--neutral-soft); border-radius: 8px; overflow: hidden; }
+.arch-bar span { display: block; height: 100%; width: var(--w); border-radius: 8px; animation: arch-grow .9s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i, 0) * 70ms); transform-origin: left; }
+.arch-bar span.success { background: linear-gradient(90deg, var(--success), #22c55e); } .arch-bar span.info { background: var(--info); } .arch-bar span.warning { background: var(--warning); } .arch-bar span.danger { background: var(--danger); }
+@keyframes arch-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.arch-bar-v { text-align: right; font-variant-numeric: tabular-nums; }
+.arch-share-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; }
+.arch-share { animation: arch-in .45s ease both; animation-delay: calc(var(--i) * 50ms); }
+.arch-share-v { font-size: 30px; font-weight: 800; color: var(--info); margin: 6px 0 2px; } .arch-share-v small { font-size: 16px; }
+.arch-spark { width: 100%; height: 44px; margin: 8px 0 4px; overflow: visible; }
+.arch-spark .ln { fill: none; stroke-width: 2.2; stroke-dasharray: 1; stroke-dashoffset: 1; animation: arch-draw 1.2s ease forwards; }
+.arch-spark circle { stroke: none; }
+.arch-spark.success .ln { stroke: var(--success); } .arch-spark.success circle { fill: var(--success); }
+.arch-spark.danger .ln { stroke: var(--danger); } .arch-spark.danger circle { fill: var(--danger); }
+.arch-spark.neutral .ln { stroke: var(--info); } .arch-spark.neutral circle { fill: var(--info); }
+@keyframes arch-draw { to { stroke-dashoffset: 0; } }
+.arch-lanes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.arch-lane h3 { display: flex; align-items: center; gap: 8px; margin-top: 0; }
+.arch-mt { padding: 8px 0; border-bottom: 1px solid var(--border); animation: arch-in .4s ease both; animation-delay: calc(var(--i) * 40ms); } .arch-mt:last-child { border-bottom: 0; }
+.arch-flowline { display: flex; flex-direction: column; gap: 0; }
+.arch-pipe { position: relative; padding: 12px 16px 12px 20px; margin-left: 14px; border-left: 3px solid var(--primary); }
+.arch-pipe::before { content: ''; position: absolute; left: -9px; top: 16px; width: 15px; height: 15px; border-radius: 50%; background: var(--surface); border: 3px solid var(--primary); animation: arch-blink 2.5s ease-in-out infinite; }
+.arch-pipe:nth-child(2)::before { animation-delay: .5s; } .arch-pipe:nth-child(3)::before { animation-delay: 1s; } .arch-pipe:nth-child(4)::before { animation-delay: 1.5s; } .arch-pipe:nth-child(5)::before { animation-delay: 2s; }
+@keyframes arch-blink { 0%, 100% { background: var(--surface); } 50% { background: var(--primary); } }
+.arch-pipe.last { border-left-color: transparent; }
+.arch-pipe span { display: block; font-weight: 700; } .arch-pipe small { color: var(--text-2); }
+body.arch-present .sidebar, body.arch-present .topbar, body.arch-present .pager, body.arch-present .pager-top { display: none !important; }
+body.arch-present .main { margin-left: 0 !important; }
+body.arch-present .content { max-width: 1500px; margin: 0 auto; padding-top: 24px; }
+body.arch-present .arch-body { font-size: 1.06em; }
+@media (max-width: 900px) {
+  .arch-detail-grid, .arch-lanes, .arch-sliders { grid-template-columns: 1fr; }
+  .arch-track { grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 18px; } .arch-track::before, .arch-track-fill { display: none; }
+  .arch-bar-row { grid-template-columns: 1fr 90px; } .arch-bar-row .arch-bar { grid-column: 1 / -1; grid-row: 2; }
+}
+@media (max-width: 640px) { .arch-obj-grid { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) {
+  .arch-dot { display: none; } .arch-link, .arch-core circle.pulse, .arch-pipe::before { animation: none; }
+  .arch-body *, .arch-body > * { animation-duration: .01ms !important; animation-delay: 0s !important; }
+}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:wght@700&family=Pinyon+Script&display=swap&text=ARMS1.0">
@@ -10795,7 +10917,7 @@ async function evDataLoad(force) {
   } finally {
     evData.key = evDataKey(); evData.at = Date.now(); evData.loading = false;
   }
-  if (ui.view === 'evidence') renderView();
+  if (ui.view === 'evidence' || ui.view === 'architecture') renderView();
 }
 /* the calendar on screen is the freshest copy of the person being viewed */
 function evCalOf(enroll) { return enroll && enroll === leaveViewedEnroll() ? (state.calendar || []) : (evData.cal[enroll] || []); }
@@ -10857,6 +10979,450 @@ function renderSubmittedDocs() {
       </table>
     </div>`;
 }
+
+/* ---------------- System Architecture: how the MMS runs, for the CBDO's presentation to the MD ----------------
+   Every activity is tagged to one of three objectives (Marketing Led Revenue, Market Share, Brand Equity).
+   The business figures (revenue targets, market share, brand health) live in the database document
+   'architecture' (Strategic Planning document), so only Strategic Planning and the see-all roles
+   (oversight, leadership including the CBDO, admin) can read them; they are never in this public page. */
+const ARCH_TABS = [
+  { id: 'overview', label: 'Objectives' }, { id: 'flow', label: 'How it runs' }, { id: 'journey', label: 'User journey' },
+  { id: 'evaluation', label: 'How people are evaluated' }, { id: 'figures', label: 'Revenue · Share · Equity' }, { id: 'martech', label: 'MarTech' }];
+const ARCH_OBJ = {
+  revenue: { label: 'Marketing Led Revenue', tag: 'Revenue', tone: 'success', icon: 'chart',
+    what: 'Sales that marketing activity creates or speeds up: campaigns, trade schemes, digital leads, CRM follow-ups and events that move an SBU towards its monthly revenue target.',
+    how: 'Each SBU has one monthly revenue target owned by the Brand supervisor of that SBU. Activities tagged "Revenue" are the work done to reach it.',
+    measure: 'Revenue target by SBU and month (BDT crore), owned by the Brand team supervisor.' },
+  share: { label: 'Market Share', tag: 'Market Share', tone: 'info', icon: 'target',
+    what: 'AKIJ\'s share of each industry it competes in: cement, steel, ready-mix, feed, bitumen, electrical, pharmacy retail and more.',
+    how: 'Activities tagged "Market Share" are the work that wins customers from competitors: dealer and retailer programmes, visibility, launches and competitive campaigns.',
+    measure: 'Monthly share of industry sales by brand, from the market share tracker.' },
+  equity: { label: 'Brand Equity', tag: 'Brand Equity', tone: 'purple', icon: 'sparkle',
+    what: 'How strong, trusted and well-run each brand is: its health score, digital maturity and brand-management maturity.',
+    how: 'Activities tagged "Brand Equity" build the brand for the long term: brand guidelines, creative quality, PR, awards, content and customer experience.',
+    measure: 'Brand Health composite (0-100) with digital and brand maturity levels, from the Brand Marketing Pack.' }
+};
+const ARCH_FLOW = [
+  { key: 'plan', title: 'Plan', icon: 'calendar', where: 'Calendar', view: 'calendar',
+    text: 'Every employee plans their work in their own calendar, starting from their JD task list. Each activity records its objective (Revenue, Market Share or Brand Equity), its category (Innovative or Repetitive), the hours, the owner and the sign-off person.' },
+  { key: 'assign', title: 'Assign', icon: 'send', where: 'Task orders', view: 'tasks',
+    text: 'Team leads, Strategic Planning and the CBDO assign tasks to a person or a whole function. The receiver accepts the order and it lands in their calendar with the same objective and deadline.' },
+  { key: 'do', title: 'Execute', icon: 'activity', where: 'Calendar · My Tasks', view: 'tasks',
+    text: 'People do the work, mark it done and attach evidence: a link or a note that proves the outcome. Teammates can see each other\'s evidence; other teams cannot.' },
+  { key: 'verify', title: 'Verify', icon: 'check', where: 'Sign-off panel', view: 'calendar',
+    text: 'The sign-off person approves the work, asks for a revision, or asks for evidence. The owner is notified, resubmits, and the reviewer sees exactly what changed.' },
+  { key: 'measure', title: 'Measure', icon: 'users', where: 'People Scorecard', view: 'people',
+    text: 'The scorecard turns the logged work into an effectiveness and efficiency score for each person every month: linkage to the three objectives, verified outcomes, innovation, completion, timeliness, quality and evidence.' },
+  { key: 'rollup', title: 'Roll up', icon: 'chart', where: 'Function dashboards · Functions Overview', view: 'overall',
+    text: 'Scores and activity roll up to each function\'s dashboard (sortable by employee, date and category) and to the Functions Overview, so every team\'s contribution to each objective is visible.' },
+  { key: 'govern', title: 'Govern', icon: 'shield', where: 'Governance & RACI · Evidence & Docs', view: 'governance',
+    text: 'Policy, RACI, the control library and the evidence register keep the work auditable: who is accountable, which controls apply and where the proof is kept.' },
+  { key: 'decide', title: 'Decide', icon: 'trophy', where: 'Control Tower · Office of the CBDO', view: 'dashboard',
+    text: 'The Control Tower and the Office of the CBDO show where the department stands against the three objectives, so the CBDO can brief the MD and redirect effort where results lag.' }
+];
+const ARCH_JOURNEY = {
+  employee: { label: 'Employee', steps: [
+    ['Sign in', 'Signs in with the company Google account or email. The first sign-in day is their start day in the system.'],
+    ['Plan the month', 'Adds activities to My Calendar, each tagged to Revenue, Market Share or Brand Equity, Innovative or Repetitive, with hours and a sign-off person.'],
+    ['Receive tasks', 'Gets a notification when a task is assigned, accepts it, and it appears in the calendar.'],
+    ['Deliver with proof', 'Marks the work done and attaches evidence. Teammates in the same function can see it.'],
+    ['Get signed off', 'The sign-off person approves or asks for a revision or evidence; the employee resubmits.'],
+    ['See the score', 'Sees their own effectiveness and efficiency in the People Scorecard every month.']] },
+  lead: { label: 'Team lead', steps: [
+    ['Open the function', 'Starts on the function dashboard: every team member\'s activities, sortable by employee, date, time and category.'],
+    ['Assign work', 'Assigns tasks to one person or the whole function, with objective and deadline.'],
+    ['Review and sign off', 'Approves, asks for revisions or evidence, or approves all at once.'],
+    ['Track the team', 'Watches the function\'s effectiveness and efficiency and who is falling behind.'],
+    ['Report up', 'The function\'s results feed the Functions Overview and the Control Tower automatically.']] },
+  sp: { label: 'Strategic Planner', steps: [
+    ['Watch the department', 'Uses the Control Tower and Functions Overview to see every function\'s health, overdue work and attention items.'],
+    ['Check every person', 'Reviews the People Scorecard and everyone\'s submitted evidence.'],
+    ['Keep the system honest', 'Maintains Governance & RACI, the control library, the audit baseline, objectives, risks and the MarTech register.'],
+    ['Keep the figures current', 'Updates the revenue targets, market share and brand health used on this page.'],
+    ['Prepare the review', 'Prepares the monthly objective review for the CBDO.']] },
+  cbdo: { label: 'CBDO', steps: [
+    ['Open the Office', 'Starts in the Office of the CBDO: profile, JD task calendar and the team\'s sign-off queue.'],
+    ['Direct the work', 'Assigns tasks to anyone or to whole functions and signs off direct reports.'],
+    ['Judge performance', 'Compares scorecards and function dashboards to see which teams drive each objective.'],
+    ['Present to the MD', 'Uses this page to show the MD how daily work connects to revenue, market share and brand equity.']] },
+  md: { label: 'MD', steps: [
+    ['One story', 'Sees how every marketing activity is tagged to one of three business objectives.'],
+    ['The numbers', 'Sees revenue targets by SBU, AKIJ\'s market share by industry and each brand\'s health.'],
+    ['The people', 'Sees how people and functions are scored on effectiveness and efficiency.'],
+    ['The decisions', 'Asks where effort should move: which SBUs, brands and teams need support.']] }
+};
+const ARCH = { data: null, loading: false, error: '', at: 0, pick: 'revenue', step: 0, timer: null, role: 'employee', sub: 'revenue', month: 'all', calc: {} };
+
+async function archLoad(force) {
+  if (!cloudSignedIn() || ARCH.loading || (!force && ARCH.at && Date.now() - ARCH.at < 300000)) return;
+  ARCH.loading = true;
+  try {
+    const r = await cloud.sb.from('docs').select('data').eq('key', 'architecture').maybeSingle();
+    if (r.error) throw r.error;
+    ARCH.data = r.data ? r.data.data : null;
+    ARCH.error = '';
+  } catch (e) {
+    ARCH.error = (e && e.message) || String(e);
+  } finally {
+    ARCH.at = Date.now(); ARCH.loading = false;
+  }
+  if (ui.view === 'architecture') renderView();
+}
+function archFmt(n) { return n == null ? '—' : (Math.round(n * 100) / 100).toLocaleString('en-US', { maximumFractionDigits: 2 }); }
+function archMonthLabel(m) { const d = new Date(m + '-01T00:00:00'); return isNaN(d) ? m : d.toLocaleString('en-US', { month: 'short', year: 'numeric' }); }
+
+/* how many activities in everyone's calendars are tagged to each objective (same reach as Evidence & Docs) */
+function archLiveCounts() {
+  if (!evidenceScope()) return null;
+  if (!evDataFresh()) setTimeout(() => evDataLoad(), 0);
+  if (evData.key !== evDataKey()) return null;
+  const out = { Revenue: { all: 0, done: 0 }, 'Market Share': { all: 0, done: 0 }, 'Brand Equity': { all: 0, done: 0 }, untagged: 0 };
+  evData.people.forEach(e => evCalOf(e.enroll).forEach(c => {
+    if (out[c.objective]) { out[c.objective].all++; if (c.status === 'done') out[c.objective].done++; } else out.untagged++;
+  }));
+  return out;
+}
+
+function renderArchitecture() {
+  const tab = activeTab('architecture', 'overview');
+  if (!ARCH.at && !ARCH.loading) setTimeout(() => archLoad(), 0);
+  if (tab !== 'flow') archStop();
+  const present = document.body.classList.contains('arch-present');
+  const head = pageHead('Strategic Planning', 'System Architecture',
+    'How the Marketing Management System turns everyday marketing work into three business outcomes: Marketing Led Revenue, Market Share and Brand Equity.',
+    `<button type="button" class="btn${present ? ' primary' : ''}" data-action="arch-present">${icon(present ? 'close' : 'dashboard', 16)}<span>${present ? 'Exit presentation' : 'Present'}</span></button>`);
+  const body = tab === 'flow' ? archFlowTab() : tab === 'journey' ? archJourneyTab() : tab === 'evaluation' ? archEvalTab()
+    : tab === 'figures' ? archFiguresTab() : tab === 'martech' ? archMartechTab() : archOverviewTab();
+  const idx = ARCH_TABS.findIndex(t => t.id === tab);
+  const hint = present ? `<p class="muted small arch-keys">Use ← and → to move between sections · Esc to leave the presentation · ${idx + 1} / ${ARCH_TABS.length}</p>` : '';
+  const enter = ARCH.lastTab !== tab;
+  ARCH.lastTab = tab;
+  return head + renderTabs('architecture', ARCH_TABS, tab) + hint + `<div class="arch-body${enter ? ' arch-enter' : ''}" data-arch-tab="${esc(tab)}">${body}</div>`;
+}
+
+/* ---- tab 1: the three objectives, with the animated engine diagram ---- */
+function archEngineSvg() {
+  const fns = Object.keys(FN_KEYS).map(k => FN_KEYS[k]);
+  const H = 450, top = 40, gap = (H - 2 * top) / Math.max(1, fns.length - 1);
+  const core = { x: 540, y: H / 2 };
+  const outs = [['revenue', 110], ['share', 220], ['equity', 330]];
+  const short = s => s.length > 30 ? s.slice(0, 29) + '…' : s;
+  let paths = '', dots = '', nodes = '';
+  fns.forEach((f, i) => {
+    const y = top + i * gap;
+    const d = `M214 ${y} C 330 ${y}, 360 ${core.y}, ${core.x - 92} ${core.y}`;
+    paths += `<path class="arch-link" d="${d}"/>`;
+    dots += `<circle class="arch-dot" r="3.6"><animateMotion dur="3.2s" begin="-${(i * 0.37).toFixed(2)}s" repeatCount="indefinite" path="${d}"/></circle>`;
+    nodes += `<g class="arch-fn"><rect x="18" y="${y - 15}" width="196" height="30" rx="15"/><text x="116" y="${y + 4.5}" text-anchor="middle">${esc(short(f))}</text></g>`;
+  });
+  outs.forEach(([k, y], i) => {
+    const o = ARCH_OBJ[k];
+    const d1 = `M${core.x + 92} ${core.y} C 690 ${core.y}, 700 ${y}, 770 ${y}`;
+    const d2 = `M990 ${y} C 1030 ${y}, 1040 ${core.y}, 1070 ${core.y}`;
+    paths += `<path class="arch-link ${o.tone}" d="${d1}"/><path class="arch-link ${o.tone}" d="${d2}"/>`;
+    dots += `<circle class="arch-dot ${o.tone}" r="4.4"><animateMotion dur="2.4s" begin="-${(i * 0.8).toFixed(2)}s" repeatCount="indefinite" path="${d1}"/></circle>` +
+      `<circle class="arch-dot ${o.tone}" r="4"><animateMotion dur="1.8s" begin="-${(i * 0.6).toFixed(2)}s" repeatCount="indefinite" path="${d2}"/></circle>`;
+    nodes += `<g class="arch-out ${o.tone}${ARCH.pick === k ? ' on' : ''}" data-action="arch-pick" data-key="${k}" role="button" tabindex="0" aria-label="${esc(o.label)}">
+      <rect x="770" y="${y - 34}" width="220" height="68" rx="16"/>
+      <text x="880" y="${y - 4}" text-anchor="middle" class="t1">${esc(o.label)}</text>
+      <text x="880" y="${y + 17}" text-anchor="middle" class="t2">Tap to explain</text></g>`;
+  });
+  return `<svg class="arch-engine" viewBox="0 0 1180 ${H}" role="img" aria-label="Nine marketing functions feed the Marketing Management System, which drives Marketing Led Revenue, Market Share and Brand Equity, reported to the MD">
+    ${paths}${dots}${nodes}
+    <g class="arch-core"><circle class="pulse" cx="${core.x}" cy="${core.y}" r="92"/><circle cx="${core.x}" cy="${core.y}" r="92"/>
+      <text x="${core.x}" y="${core.y - 18}" text-anchor="middle" class="t1">MMS</text>
+      <text x="${core.x}" y="${core.y + 6}" text-anchor="middle" class="t2">Plan · Assign · Execute</text>
+      <text x="${core.x}" y="${core.y + 26}" text-anchor="middle" class="t2">Verify · Measure</text></g>
+    <g class="arch-md"><rect x="1070" y="${core.y - 40}" width="96" height="80" rx="18"/>
+      <text x="1118" y="${core.y - 4}" text-anchor="middle" class="t1">MD</text><text x="1118" y="${core.y + 18}" text-anchor="middle" class="t2">decisions</text></g>
+    <text x="116" y="12" text-anchor="middle" class="arch-col">9 marketing functions</text>
+    <text x="${core.x}" y="12" text-anchor="middle" class="arch-col">One system</text>
+    <text x="880" y="12" text-anchor="middle" class="arch-col">Three objectives</text>
+  </svg>`;
+}
+function archHeadline(k) {
+  const d = ARCH.data;
+  if (!d) return '';
+  if (k === 'revenue' && d.revenue) {
+    const ms = d.revenue.months || [];
+    const tot = (d.revenue.rows || []).reduce((a, r) => a + (r.targets ? r.targets.reduce((x, y) => x + y, 0) : 0), 0);
+    return `<div class="arch-big success">BDT ${archFmt(tot)} Cr</div><div class="muted small">Revenue target, ${esc(archMonthLabel(ms[0]))} – ${esc(archMonthLabel(ms[ms.length - 1]))}, across ${(d.revenue.rows || []).length} SBU groups</div>`;
+  }
+  if (k === 'share' && d.share) {
+    const best = d.share.slice().sort((a, b) => b.series[b.series.length - 1][1] - a.series[a.series.length - 1][1])[0];
+    return best ? `<div class="arch-big info">${archFmt(best.series[best.series.length - 1][1])}%</div><div class="muted small">Highest current share: ${esc(best.brand)} in ${esc(best.industry.toLowerCase())} · ${d.share.length} brands tracked</div>` : '';
+  }
+  if (k === 'equity' && d.equity) {
+    const b = d.equity.brands || [];
+    const avg = b.length ? b.reduce((a, x) => a + x.health, 0) / b.length : 0;
+    return `<div class="arch-big purple">${Math.round(avg)}/100</div><div class="muted small">Average brand health across ${b.length} brands · group maturity ${archFmt(d.equity.group.score)}/5 (${esc(d.equity.group.level)})</div>`;
+  }
+  return '';
+}
+function archOverviewTab() {
+  const o = ARCH_OBJ[ARCH.pick] || ARCH_OBJ.revenue;
+  const live = archLiveCounts();
+  const card = k => {
+    const x = ARCH_OBJ[k], n = live && live[x.tag];
+    return `<button type="button" class="card arch-obj ${x.tone}${ARCH.pick === k ? ' on' : ''}" data-action="arch-pick" data-key="${k}">
+      <span class="kpi-icon ${x.tone}">${icon(x.icon, 18)}</span>
+      <span class="arch-obj-t">${esc(x.label)}</span>
+      <span class="arch-obj-n">${n ? n.all + ' activities · ' + n.done + ' done' : (live ? 'No activities tagged yet' : 'Counting activities…')}</span>
+    </button>`;
+  };
+  return `
+    <div class="callout">${icon('target', 18)}<div><strong>Why this system exists.</strong> Marketing work is only worth doing if it builds revenue, market share or brand equity. In this system every activity, task order and sign-off is tagged to one of these three objectives, so the department can show exactly which work moved which result.</div></div>
+    <div class="card arch-stage-card mt-16">${archEngineSvg()}</div>
+    <div class="arch-obj-grid mt-16">${['revenue', 'share', 'equity'].map(card).join('')}</div>
+    <div class="card arch-detail mt-16 ${o.tone}">
+      <div class="arch-detail-head"><span class="kpi-icon ${o.tone}">${icon(o.icon, 20)}</span><h2>${esc(o.label)}</h2></div>
+      <div class="arch-detail-grid">
+        <div><h4>What it means</h4><p>${esc(o.what)}</p></div>
+        <div><h4>How daily work links to it</h4><p>${esc(o.how)}</p></div>
+        <div><h4>How it is measured</h4><p>${esc(o.measure)}</p>${archHeadline(ARCH.pick)}</div>
+      </div>
+      <div class="mt-16"><button type="button" class="btn sm" data-action="switch-tab" data-view="architecture" data-tab="figures">${icon('chart', 15)}<span>See the figures</span></button></div>
+    </div>
+    ${live ? `<p class="muted small mt-16">Live from everyone's calendars: ${live.Revenue.all + live['Market Share'].all + live['Brand Equity'].all} activities tagged to an objective${live.untagged ? ', ' + live.untagged + ' not tagged yet' : ''}. Untagged work counts only half in the scorecard's objective linkage.</p>` : ''}`;
+}
+
+/* ---- tab 2: the operating cycle, animated step by step ---- */
+function archFlowTab() {
+  const s = ARCH_FLOW[ARCH.step] || ARCH_FLOW[0];
+  const playing = !!ARCH.timer;
+  const stages = ARCH_FLOW.map((f, i) => `<button type="button" class="arch-stage${i === ARCH.step ? ' on' : ''}${i < ARCH.step ? ' past' : ''}" data-action="arch-step" data-step="${i}" style="--i:${i}">
+      <span class="arch-stage-dot">${icon(f.icon, 18)}</span><span class="arch-stage-n">${i + 1}</span><span class="arch-stage-t">${esc(f.title)}</span></button>`).join('');
+  return `
+    <div class="callout">${icon('activity', 18)}<div><strong>The monthly operating cycle.</strong> Work moves through eight steps, from planning in the calendar to the MD's decisions. Press Play to walk through it, or pick a step.</div></div>
+    <div class="card mt-16 arch-flow-card">
+      <div class="arch-flow-tools">
+        <button type="button" class="btn sm" data-action="arch-prev" aria-label="Previous step">&larr;</button>
+        <button type="button" class="btn sm primary" data-action="arch-play">${archPlayLabel(playing)}</button>
+        <button type="button" class="btn sm" data-action="arch-next" aria-label="Next step">&rarr;</button>
+      </div>
+      <div class="arch-track" style="--p:${(ARCH.step / (ARCH_FLOW.length - 1) * 100).toFixed(1)}"><div class="arch-track-fill"></div>${stages}</div>
+      <div class="arch-flow-detail" id="arch-flow-detail">${archFlowDetail(s)}</div>
+    </div>`;
+}
+function archFlowDetail(s) {
+  return `<div class="arch-fd" key="${esc(s.key)}">
+    <div class="eyebrow">Step ${ARCH_FLOW.indexOf(s) + 1} of ${ARCH_FLOW.length} · ${esc(s.where)}</div>
+    <h2>${esc(s.title)}</h2><p>${esc(s.text)}</p>
+    <button type="button" class="btn sm" data-action="goto" data-view="${esc(s.view)}">${icon('external', 14)}<span>Open ${esc(s.where.split(' · ')[0])}</span></button></div>`;
+}
+function archStop() { if (ARCH.timer) { clearInterval(ARCH.timer); ARCH.timer = null; } }
+function archPlayLabel(playing) { return `${icon(playing ? 'close' : 'activity', 15)}<span>${playing ? 'Pause' : 'Play'}</span>`; }
+/* move the cycle on without redrawing the page */
+function archFlowPaint() {
+  const det = document.getElementById('arch-flow-detail');
+  if (!det) return false;
+  document.querySelectorAll('.arch-stage').forEach((b, i) => { b.classList.toggle('on', i === ARCH.step); b.classList.toggle('past', i < ARCH.step); });
+  const tr = document.querySelector('.arch-track');
+  if (tr) tr.style.setProperty('--p', (ARCH.step / (ARCH_FLOW.length - 1) * 100).toFixed(1));
+  det.innerHTML = archFlowDetail(ARCH_FLOW[ARCH.step]);
+  det.querySelectorAll('[data-action="goto"][data-view]').forEach(b => { if (!viewAllowed(String(b.dataset.view).split('/')[0])) b.remove(); });
+  const pb = document.querySelector('[data-action="arch-play"]');
+  if (pb) pb.innerHTML = archPlayLabel(!!ARCH.timer);
+  return true;
+}
+function archGo(i) { ARCH.step = (i + ARCH_FLOW.length) % ARCH_FLOW.length; if (!archFlowPaint()) renderView(); }
+function archPlay() {
+  if (ARCH.timer) { archStop(); archFlowPaint(); return; }
+  ARCH.timer = setInterval(() => {
+    if (ui.view !== 'architecture' || activeTab('architecture', 'overview') !== 'flow' || document.body.classList.contains('modal-open')) { archStop(); return; }
+    archGo(ARCH.step + 1);
+  }, 3400);
+  if (!archFlowPaint()) renderView();
+}
+
+/* ---- tab 3: the journey of each role ---- */
+function archJourneyTab() {
+  const j = ARCH_JOURNEY[ARCH.role] || ARCH_JOURNEY.employee;
+  const chips = Object.keys(ARCH_JOURNEY).map(k => `<button type="button" class="arch-chip${k === ARCH.role ? ' active' : ''}" data-action="arch-role" data-key="${k}">${esc(ARCH_JOURNEY[k].label)}</button>`).join('');
+  return `
+    <div class="callout">${icon('users', 18)}<div><strong>Who does what.</strong> Each person sees only what their role needs. Pick a role to follow its journey through the system.</div></div>
+    <div class="arch-chips mt-16">${chips}</div>
+    <ol class="arch-journey mt-16" data-role="${esc(ARCH.role)}">${j.steps.map((s, i) => `<li style="--i:${i}"><span class="arch-j-n">${i + 1}</span><div class="card"><h4>${esc(s[0])}</h4><p>${esc(s[1])}</p></div></li>`).join('')}</ol>`;
+}
+
+/* ---- tab 4: the scorecard rubric, with a calculator ---- */
+function archCalcScore() {
+  const part = p => (ARCH.calc[p.key] != null ? ARCH.calc[p.key] : 70) / 100 * p.max;
+  const eff = PERF_PARTS.eff.reduce((a, p) => a + part(p), 0), effi = PERF_PARTS.effi.reduce((a, p) => a + part(p), 0);
+  const comp = perfComposite(eff, effi);
+  return { eff, effi, comp, band: perfBand(comp) };
+}
+function archCalcResult() {
+  const r = archCalcScore();
+  return `<div class="arch-score">
+    <div class="arch-ring" style="--v:${r.comp}"><span>${archFmt(r.comp)}</span></div>
+    <div><div class="arch-score-band">${badge(r.band.label, r.band.tone)}</div>
+      <div class="muted small">Effectiveness ${archFmt(r.eff)}/50 · Efficiency ${archFmt(r.effi)}/50</div>
+      <div class="muted small">Composite = 70% × effectiveness + 30% × efficiency (each on 100)</div></div></div>`;
+}
+function archEvalTab() {
+  const bar = (parts, tone) => `<div class="arch-stack">${parts.map(p => `<span class="${tone}" style="flex:${p.max}" title="${esc(p.label)}: ${p.max} points">${esc(p.label)} <b>${p.max}</b></span>`).join('')}</div>`;
+  const rows = (parts, group) => parts.map(p => {
+    const v = ARCH.calc[p.key] != null ? ARCH.calc[p.key] : 70;
+    return `<div class="arch-slider"><label for="arch-c-${p.key}"><strong>${esc(p.label)}</strong> <span class="muted">(${p.max} pts · ${group})</span><span class="cell-sub">${esc(p.how)}</span></label>
+      <input id="arch-c-${p.key}" type="range" min="0" max="100" step="5" value="${v}" data-arch-calc="${p.key}"><output id="arch-o-${p.key}">${v}%</output></div>`;
+  }).join('');
+  const bands = PERF_BANDS.map(b => `<span>${badge(b.label, b.tone)} ${b.min}+</span>`).join(' ');
+  return `
+    <div class="callout">${icon('users', 18)}<div><strong>How each employee is evaluated.</strong> Every month the People Scorecard scores each person out of 100 from what they log here, never from opinion. Effectiveness asks "did the work matter?"; efficiency asks "was it done well and on time?".</div></div>
+    <div class="grid-2 mt-16">
+      <div class="card"><h3>Effectiveness · 50 points · weight 70%</h3>${bar(PERF_PARTS.eff, 'success')}
+        <h3 class="mt-16">Efficiency · 50 points · weight 30%</h3>${bar(PERF_PARTS.effi, 'info')}
+        <p class="muted small mt-16">Bands: ${bands}</p>
+        <p class="muted small">Objective linkage is the largest single part: hours on done work tagged Revenue, Market Share or Brand Equity, divided by all done hours. Work not tagged to an objective counts only half.</p></div>
+      <div class="card"><h3>Try it: score a sample employee</h3><p class="muted small">Move the sliders to see how each part changes the score.</p>
+        <div id="arch-calc-result">${archCalcResult()}</div></div>
+    </div>
+    <div class="card mt-16"><h3>The parts, one by one</h3><div class="arch-sliders">${rows(PERF_PARTS.eff, 'effectiveness')}${rows(PERF_PARTS.effi, 'efficiency')}</div></div>`;
+}
+
+/* ---- tab 5: the figures behind the three objectives ---- */
+function archFiguresTab() {
+  if (!cloudSignedIn()) return emptyState('shield', 'Sign in to see the figures', 'The revenue, market share and brand equity figures are kept in the database and shown only after sign-in.');
+  if (!ARCH.at || (ARCH.loading && !ARCH.data)) return `<p class="muted small">Loading the figures…</p>`;
+  if (ARCH.error) return `<p class="muted small">Could not load the figures: ${esc(ARCH.error)}</p>`;
+  const d = ARCH.data;
+  if (!d) return emptyState('chart', 'No figures yet', 'Strategic Planning has not loaded the revenue targets, market share and brand health figures yet.');
+  const subs = [['revenue', 'Marketing Led Revenue'], ['share', 'Market Share'], ['equity', 'Brand Equity']];
+  const sub = ARCH.sub;
+  const subBar = `<div class="tabs subtabs">${subs.map(s => `<button type="button" class="tab${s[0] === sub ? ' active' : ''}" data-action="arch-sub" data-key="${s[0]}">${esc(s[1])}</button>`).join('')}</div>`;
+  const body = sub === 'share' ? archShare(d) : sub === 'equity' ? archEquity(d) : archRevenue(d);
+  return subBar + body + `<p class="muted small mt-16">Figures as of ${esc(fmtDate(d.asOf))}. Only Strategic Planning, leadership (including the CBDO) and the System Admin can see them.</p>`;
+}
+function archRevenue(d) {
+  const R = d.revenue || { months: [], rows: [] }, ms = R.months || [];
+  const m = ARCH.month === 'all' || ms.indexOf(ARCH.month) === -1 ? 'all' : ARCH.month;
+  const val = r => !r.targets ? null : m === 'all' ? r.targets.reduce((a, b) => a + b, 0) : r.targets[ms.indexOf(m)];
+  const rows = R.rows.slice().sort((a, b) => (val(b) || 0) - (val(a) || 0));
+  const max = Math.max.apply(null, rows.map(r => val(r) || 0).concat([1]));
+  const tot = rows.reduce((a, r) => a + (val(r) || 0), 0);
+  const chips = [['all', 'All ' + ms.length + ' months']].concat(ms.map(x => [x, archMonthLabel(x)]))
+    .map(c => `<button type="button" class="arch-chip${c[0] === m ? ' active' : ''}" data-action="arch-month" data-key="${esc(c[0])}">${esc(c[1])}</button>`).join('');
+  const bars = rows.map((r, i) => {
+    const v = val(r);
+    return `<div class="arch-bar-row" style="--i:${i}"><div class="arch-bar-l"><div class="cell-title">${esc(r.sbu)}</div><div class="cell-sub">${esc(r.owner)} · ${esc(r.role)}</div></div>
+      <div class="arch-bar"><span class="success" style="--w:${v == null ? 0 : (v / max * 100).toFixed(1)}%"></span></div>
+      <div class="arch-bar-v">${v == null ? '<span class="muted">No target set</span>' : 'BDT ' + archFmt(v) + ' Cr'}</div></div>`;
+  }).join('');
+  return `
+    <div class="callout success-soft">${icon('chart', 18)}<div><strong>Revenue targets by SBU.</strong> One target per SBU, taken from the supervisor on the Brand team who owns it. Cement, Ispat and Ready Mix share one supervisor and one combined target. Source: ${esc(d.sources && d.sources.revenue || '')}.</div></div>
+    <div class="stat-grid mt-16">
+      ${statCard(m === 'all' ? 'Total target' : 'Target ' + archMonthLabel(m), 'BDT ' + archFmt(tot) + ' Cr', m === 'all' ? archMonthLabel(ms[0]) + ' – ' + archMonthLabel(ms[ms.length - 1]) : 'All SBUs', 'success')}
+      ${statCard('SBU groups', String(rows.length), rows.filter(r => !r.targets).length + ' without a target yet')}
+      ${statCard('Largest', rows[0] ? rows[0].sbu.split(' (')[0] : '—', rows[0] && tot ? Math.round((val(rows[0]) || 0) / tot * 100) + '% of the total' : '')}
+    </div>
+    <div class="arch-chips mt-16">${chips}</div>
+    <div class="card mt-16 arch-bars">${bars}</div>`;
+}
+function archSpark(series, tone) {
+  const v = series.map(x => x[1]);
+  const lo = Math.min.apply(null, v), hi = Math.max.apply(null, v), span = hi - lo || 1, W = 160, H = 40;
+  const pts = v.map((y, i) => [(v.length === 1 ? W / 2 : i / (v.length - 1) * W), H - 4 - (y - lo) / span * (H - 8)]);
+  const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+  return `<svg class="arch-spark ${tone}" viewBox="0 0 ${W} ${H}" aria-hidden="true"><path class="ln" d="${d}" pathLength="1"/>${pts.map((p, i) => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${i === pts.length - 1 ? 3.4 : 1.8}"><title>${esc(series[i][0])}: ${archFmt(series[i][1])}%</title></circle>`).join('')}</svg>`;
+}
+function archShare(d) {
+  const list = (d.share || []).slice().sort((a, b) => b.series[b.series.length - 1][1] - a.series[a.series.length - 1][1]);
+  const cards = list.map((s, i) => {
+    const last = s.series[s.series.length - 1], first = s.series[0];
+    const ch = last[1] - first[1];
+    const fy = s.fy && s.fy.length ? s.fy[s.fy.length - 1] : null;
+    const tone = ch > 0.05 ? 'success' : ch < -0.05 ? 'danger' : 'neutral';
+    return `<div class="card arch-share" style="--i:${i}">
+      <div class="cell-sub">${esc(s.industry)}</div><div class="cell-title">${esc(s.brand)}</div>
+      <div class="arch-share-v">${archFmt(last[1])}<small>%</small></div>
+      <div class="cell-sub">${esc(last[0])} · ${ch >= 0 ? '+' : ''}${archFmt(ch)} pts since ${esc(first[0])}</div>
+      ${archSpark(s.series, tone)}
+      ${fy ? `<div class="cell-sub">${esc(fy[0])}: ${archFmt(fy[1])}%</div>` : ''}</div>`;
+  }).join('');
+  return `
+    <div class="callout info-soft">${icon('target', 18)}<div><strong>AKIJ's share of each industry.</strong> The latest month with data for each brand, its trend over up to 12 months, and the full-year share where the tracker has one. Source: ${esc(d.sources && d.sources.share || '')}.</div></div>
+    <div class="arch-share-grid mt-16">${cards}</div>`;
+}
+function archEquity(d) {
+  const E = d.equity || { brands: [], group: {} };
+  const list = E.brands.slice().sort((a, b) => b.health - a.health);
+  const tone = h => h >= 65 ? 'success' : h >= 50 ? 'info' : h >= 35 ? 'warning' : 'danger';
+  const rows = list.map((b, i) => `<div class="arch-bar-row" style="--i:${i}"><div class="arch-bar-l"><div class="cell-title">${esc(b.brand)}</div>
+      <div class="cell-sub">Digital: ${esc(b.digital)} · Brand: ${esc(b.maturity)}</div></div>
+      <div class="arch-bar"><span class="${tone(b.health)}" style="--w:${b.health}%"></span></div><div class="arch-bar-v"><strong>${b.health}</strong>/100</div></div>`).join('');
+  const g = E.group || {};
+  return `
+    <div class="callout purple-soft">${icon('sparkle', 18)}<div><strong>Brand health by brand.</strong> A composite score out of 100 with each brand's digital maturity and brand-management maturity. Source: ${esc(d.sources && d.sources.equity || '')}.</div></div>
+    <div class="stat-grid mt-16">
+      ${statCard('Group brand maturity', archFmt(g.score) + ' / 5', (g.level || '') + (g.gap != null ? ' · gap to L5 ' + archFmt(g.gap) : ''), 'purple')}
+      ${statCard('Brands scored', String(list.length), list.filter(b => b.health >= 65).length + ' at 65 or more')}
+      ${statCard('Need attention', String(list.filter(b => b.health < 50).length), 'brands below 50')}
+    </div>
+    <div class="card mt-16 arch-bars">${rows}</div>
+    ${g.note ? `<p class="muted small">${esc(g.note)}</p>` : ''}`;
+}
+
+/* ---- tab 6: the MarTech stack behind it ---- */
+function archMartechTab() {
+  const all = martechList();
+  const by = { Live: [], Pilot: [], Planned: [], Retired: [] };
+  all.forEach(m => (by[m.adopt] || (by[m.adopt] = [])).push(m));
+  const live = all.length ? Math.round(by.Live.length / all.length * 100) : 0;
+  const tone = { Live: 'success', Pilot: 'info', Planned: 'warning', Retired: 'neutral' };
+  const lanes = ['Live', 'Pilot', 'Planned'].map(k => `<div class="card arch-lane"><h3>${badge(k, tone[k])} <span class="muted small">${by[k].length}</span></h3>
+      ${by[k].map((m, i) => `<div class="arch-mt" style="--i:${i}"><div class="cell-title">${esc(m.cat)}</div><div class="cell-sub">${esc((m.fn || []).join(', '))}${m.kpi ? ' · KPI: ' + esc(m.kpi) : ''}</div></div>`).join('') || '<p class="muted small">None</p>'}</div>`).join('');
+  return `
+    <div class="callout">${icon('sparkle', 18)}<div><strong>The technology underneath.</strong> The MarTech stack collects the data the three objectives are measured with: sales and CRM data for revenue, market and channel data for share, brand, social and customer data for equity. This page reads the same register as MarTech Stack.</div></div>
+    <div class="grid-2 mt-16">
+      <div class="card arch-flowline">
+        <div class="arch-pipe"><span>Data sources</span><small>ERP / DWH · CRM · web · social · market tracker</small></div>
+        <div class="arch-pipe"><span>Customer data platform</span><small>one view of customers and channels</small></div>
+        <div class="arch-pipe"><span>AI &amp; analytics</span><small>generative and agentic AI, dashboards, scoring</small></div>
+        <div class="arch-pipe"><span>This system</span><small>activities, sign-off, scorecards, Control Tower</small></div>
+        <div class="arch-pipe last"><span>Three objectives</span><small>revenue · market share · brand equity</small></div>
+      </div>
+      <div class="card"><h3>Adoption</h3><div class="arch-score"><div class="arch-ring success" style="--v:${live}"><span>${live}%</span></div>
+        <div><div><strong>${by.Live.length}</strong> of ${all.length} categories live</div><div class="muted small">${by.Pilot.length} in pilot · ${by.Planned.length} planned${by.Retired.length ? ' · ' + by.Retired.length + ' retired' : ''}</div>
+        <button type="button" class="btn sm mt-16" data-action="goto" data-view="martech">${icon('external', 14)}<span>Open MarTech Stack</span></button></div></div></div>
+    </div>
+    <div class="arch-lanes mt-16">${lanes}</div>`;
+}
+
+/* sliders and presentation keys */
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (!t || !t.dataset || !t.dataset.archCalc) return;
+  ARCH.calc[t.dataset.archCalc] = +t.value;
+  const o = document.getElementById('arch-o-' + t.dataset.archCalc);
+  if (o) o.textContent = t.value + '%';
+  const r = document.getElementById('arch-calc-result');
+  if (r) r.innerHTML = archCalcResult();
+});
+function archPresent(on) {
+  const want = on == null ? !document.body.classList.contains('arch-present') : on;
+  document.body.classList.toggle('arch-present', want);
+  try {
+    if (want && document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+    if (!want && document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+  } catch (e) { /* fullscreen is optional */ }
+  renderView();
+}
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && document.body.classList.contains('arch-present')) { document.body.classList.remove('arch-present'); if (ui.view === 'architecture') renderView(); } });
+document.addEventListener('keydown', e => {
+  if (ui.view !== 'architecture' || document.body.classList.contains('modal-open')) return;
+  const t = e.target;
+  if (t && (t.isContentEditable || /^(input|textarea|select)$/i.test(t.tagName) && t.type !== 'range')) return;
+  if (e.key === 'Escape' && document.body.classList.contains('arch-present')) { archPresent(false); return; }
+  if (!document.body.classList.contains('arch-present') || (t && t.type === 'range')) return;
+  if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+  const i = ARCH_TABS.findIndex(x => x.id === activeTab('architecture', 'overview'));
+  const n = ARCH_TABS[(i + (e.key === 'ArrowRight' ? 1 : -1) + ARCH_TABS.length) % ARCH_TABS.length];
+  ui.tabs.architecture = n.id;
+  try { history.replaceState(null, '', '#/architecture/' + n.id); } catch (err) { /* file:// */ }
+  e.preventDefault();
+  renderView();
+});
 
 function renderMyFunction() {
   if (cloudSignedIn() && cloud.me && isCbdoEntry(cloud.me)) return renderCbdoOffice();
@@ -11088,6 +11654,7 @@ function initPager() {
 }
 
 const VIEWS = {
+  architecture: { title: 'System Architecture', render: renderArchitecture },
   tasks: { title: 'My Tasks', render: renderTasks },
   overall: { title: 'Functions Overview', render: renderOverall },
   martech: { title: 'MarTech Stack', render: renderMartech },
@@ -11118,6 +11685,7 @@ Object.keys(FN_KEYS).forEach(k => { VIEWS['fn-' + k] = { title: FN_KEYS[k], rend
 
 const NAV = [
   { section: 'Home', items: [
+    { view: 'architecture', label: 'System Architecture', icon: 'sparkle' },
     { view: 'dashboard', label: 'Control Tower', icon: 'dashboard' },
     { view: 'people', label: 'People Scorecard', icon: 'users' },
     { view: 'cbdo', label: 'Office of the CBDO', icon: 'shield' },
@@ -11896,6 +12464,15 @@ function handleAction(action, id, el) {
     case 'withdraw-order': withdrawOrder(id); return;
     case 'toggle-sidebar': $('#app').classList.toggle('sidebar-open'); return;
     case 'goto': goto(el.dataset.view); return;
+    case 'arch-pick': ARCH.pick = el.dataset.key; renderView(); return;
+    case 'arch-step': archStop(); archGo(+el.dataset.step); return;
+    case 'arch-prev': archStop(); archGo(ARCH.step - 1); return;
+    case 'arch-next': archStop(); archGo(ARCH.step + 1); return;
+    case 'arch-play': archPlay(); return;
+    case 'arch-role': ARCH.role = el.dataset.key; renderView(); return;
+    case 'arch-sub': ARCH.sub = el.dataset.key; renderView(); return;
+    case 'arch-month': ARCH.month = el.dataset.key; renderView(); return;
+    case 'arch-present': archPresent(); return;
     case 'fnx-sort': {
       const fk = el.dataset.fn, sk = el.dataset.key, cur = F('fnx.sort.' + fk) || 'date', dir = F('fnx.dir.' + fk) || 'desc';
       ui.filters['fnx.sort.' + fk] = sk;
@@ -26589,6 +27166,7 @@ function canWriteOp(op) {
 /* Shown in the sidebar / pager: allowed, and Users & Roles only once signed in. */
 function navVisible(view) { return viewAllowed(view) && (view !== 'users' || cloudSignedIn()); }
 function viewAllowed(view) {
+  if (view === 'architecture') return cloudSignedIn() && !isGuest() && (seesAll() || isStrategic());
   if (view === 'cbdo') return cloudSignedIn() && !isGuest() && (seesAll() || isStrategic());
   if (view === 'users') return !cloudSignedIn() || myRole() === 'admin';
   if (!cloudSignedIn()) return true;
