@@ -51,90 +51,198 @@
   function nextWorking(ds) { let x = addDays(ds, 1), g = 0; while (!workingDay(x) && g++ < 40) x = addDays(x, 1); return x; }
 
   /* =====================================================================
-     1. Avatar — an animated SVG character in a round window, with poses:
+     1. Avatar — MAYA's own photo brought to life in a round window.
+        One canvas renderer (no video, no API): the head sways and nods on
+        the neck, she breathes, blinks with her real eyelid skin, moves her
+        eyes, and her jaw opens while she talks. Poses steer the motion:
         idle · talk · wave · think · point · happy · concern · listen
      ===================================================================== */
-  let avUid = 0;
-  function avatarSVG() {
-    const u = 'mv' + (++avUid);
-    return `<svg class="maya-av" data-pose="idle" viewBox="0 0 200 200" aria-hidden="true" focusable="false">
-  <defs>
-    <radialGradient id="${u}bg" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="#8fd3e0"/><stop offset=".55" stop-color="#5aa6c2"/><stop offset="1" stop-color="#3f7fa6"/></radialGradient>
-    <linearGradient id="${u}hair" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b1a12"/><stop offset=".7" stop-color="#3d2416"/><stop offset="1" stop-color="#7a4a26"/></linearGradient>
-    <linearGradient id="${u}suit" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#26355c"/><stop offset="1" stop-color="#18223d"/></linearGradient>
-    <clipPath id="${u}clip"><circle cx="100" cy="100" r="100"/></clipPath>
-  </defs>
-  <g clip-path="url(#${u}clip)">
-    <rect width="200" height="200" fill="url(#${u}bg)"/>
-    <g class="m-bokeh" fill="#e8fbff">
-      <circle cx="30" cy="40" r="9" opacity=".25"/><circle cx="170" cy="30" r="12" opacity=".2"/>
-      <circle cx="178" cy="110" r="7" opacity=".3"/><circle cx="22" cy="120" r="6" opacity=".25"/><circle cx="150" cy="70" r="3" opacity=".5"/>
-    </g>
-    <circle class="m-ring" cx="100" cy="100" r="84" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="2" stroke-dasharray="60 18 8 18"/>
-    <g class="m-body">
-      <path d="M100 38C70 38 54 60 54 92c0 20-8 32-4 50 3 16-6 24 4 36h92c10-12 1-20 4-36 4-18-4-30-4-50 0-32-16-54-46-54z" fill="url(#${u}hair)"/>
-      <path d="M90 118v32q10 8 20 0v-32z" fill="#d9a07c"/>
-      <path d="M34 200c2-30 22-44 46-50l20 18 20-18c24 6 44 20 46 50z" fill="url(#${u}suit)"/>
-      <path d="M80 150l20 18 20-18-4 50H84z" fill="#f7f2ea"/>
-      <path d="M86 152l14 16 14-16" fill="none" stroke="#e2d9cc" stroke-width="2"/>
-      <path d="M80 150l-6 22 16 10M120 150l6 22-16 10" fill="none" stroke="#111a30" stroke-width="2" stroke-linejoin="round"/>
-      <circle cx="132" cy="184" r="3.2" fill="#c9cfd8" stroke="#8a93a3" stroke-width=".8"/>
-      <g class="m-head">
-        <ellipse cx="71" cy="96" rx="4.5" ry="7" fill="#e4ab88"/><ellipse cx="129" cy="96" rx="4.5" ry="7" fill="#e4ab88"/>
-        <ellipse cx="100" cy="92" rx="29" ry="35" fill="#eab896"/>
-        <circle cx="84" cy="101" r="5.5" fill="#f08c86" opacity=".32"/><circle cx="116" cy="101" r="5.5" fill="#f08c86" opacity=".32"/>
-        <g class="m-brows" fill="none" stroke="#3a2418" stroke-width="2.3" stroke-linecap="round">
-          <path class="m-brow-l" d="M83 81q6-5 13-1"/><path class="m-brow-r" d="M104 80q7-4 13 1"/>
-        </g>
-        <g class="m-eyes">
-          <g class="m-eye"><ellipse cx="90" cy="89" rx="5.4" ry="3.8" fill="#fff"/><g class="m-iris"><circle cx="90" cy="89" r="3.1" fill="#6b3a1e"/><circle cx="90" cy="89" r="1.5" fill="#1a0d07"/><circle cx="91.2" cy="87.8" r=".9" fill="#fff"/></g>
-            <path d="M84 88q6-5.5 12 0" fill="none" stroke="#1d110b" stroke-width="1.6" stroke-linecap="round"/></g>
-          <g class="m-eye"><ellipse cx="110" cy="89" rx="5.4" ry="3.8" fill="#fff"/><g class="m-iris"><circle cx="110" cy="89" r="3.1" fill="#6b3a1e"/><circle cx="110" cy="89" r="1.5" fill="#1a0d07"/><circle cx="111.2" cy="87.8" r=".9" fill="#fff"/></g>
-            <path d="M104 88q6-5.5 12 0" fill="none" stroke="#1d110b" stroke-width="1.6" stroke-linecap="round"/></g>
-        </g>
-        <g class="m-eyes-happy" fill="none" stroke="#1d110b" stroke-width="2" stroke-linecap="round"><path d="M85 90q5-5 10 0"/><path d="M105 90q5-5 10 0"/></g>
-        <path d="M100 92q-2.5 7 1 10" fill="none" stroke="#c98d6c" stroke-width="1.5" stroke-linecap="round"/>
-        <g class="m-mouth">
-          <path class="mo-smile" d="M91 107q9 11 18 0q-9 4-18 0z" fill="#fff" stroke="#c45c66" stroke-width="1.7" stroke-linejoin="round"/>
-          <ellipse class="mo-talk" cx="100" cy="109" rx="5" ry="3.4" fill="#7a2e35"/>
-          <path class="mo-open" d="M90 106q10 16 20 0z" fill="#7a2e35"/><path class="mo-open" d="M91.5 106.5h17l-1 2.5h-15z" fill="#fff"/>
-          <ellipse class="mo-o" cx="103" cy="109" rx="2.6" ry="2.4" fill="#7a2e35"/>
-          <path class="mo-flat" d="M94 110q6-3 12 0" fill="none" stroke="#a84a55" stroke-width="2" stroke-linecap="round"/>
-        </g>
-        <path d="M100 46c-20 0-34 14-30 46 4-14 12-24 28-32 10 10 22 14 34 26 4-26-10-40-32-40z" fill="#2e1c13"/>
-        <path d="M72 80c-8 20-6 44-12 60 10-8 14-28 16-44zM128 80c8 20 6 44 12 60-10-8-14-28-16-44z" fill="#34200f"/>
-        <path d="M78 62c8-8 22-10 32-6M116 58c8 4 12 12 13 20" fill="none" stroke="#8a5a32" stroke-width="1.6" stroke-linecap="round" opacity=".7"/>
-        <path d="M70 86c0-40 60-40 60 0" fill="none" stroke="#2b2b2b" stroke-width="3.2" stroke-linecap="round"/>
-        <rect x="125" y="86" width="9" height="17" rx="4.5" fill="#222"/>
-        <path d="M131 101q-2 14-22 13" fill="none" stroke="#333" stroke-width="2.2" stroke-linecap="round"/>
-        <circle cx="108" cy="114" r="2.8" fill="#111"/>
-      </g>
-      <g class="m-hand m-hand-wave">
-        <path d="M30 200l-6-48 16-4 14 52z" fill="url(#${u}suit)"/>
-        <g class="m-wave"><rect x="22" y="122" width="18" height="26" rx="8" fill="#eab896"/>
-          <rect x="22" y="112" width="4.5" height="14" rx="2.2" fill="#eab896"/><rect x="27" y="109" width="4.5" height="16" rx="2.2" fill="#eab896"/>
-          <rect x="32" y="110" width="4.5" height="15" rx="2.2" fill="#eab896"/><rect x="37" y="114" width="4.2" height="13" rx="2.1" fill="#eab896"/>
-          <rect x="15" y="128" width="11" height="5" rx="2.5" transform="rotate(-30 20 130)" fill="#eab896"/></g>
-      </g>
-      <g class="m-hand m-hand-chin">
-        <path d="M106 200l-2-62 18-2 10 64z" fill="url(#${u}suit)"/>
-        <rect x="96" y="122" width="22" height="16" rx="7" fill="#e7b190"/><rect x="94" y="118" width="12" height="6" rx="3" fill="#e7b190"/>
-      </g>
-      <g class="m-hand m-hand-point">
-        <path d="M170 200l6-50-16-4-14 52z" fill="url(#${u}suit)"/>
-        <rect x="158" y="128" width="18" height="20" rx="7" fill="#eab896"/><rect x="167" y="104" width="5" height="28" rx="2.5" fill="#eab896"/>
-      </g>
-    </g>
-    <g class="m-dots" fill="#fff"><circle cx="146" cy="58" r="3"/><circle cx="156" cy="46" r="4.2"/><circle cx="168" cy="32" r="5.6"/></g>
-    <g class="m-spark" fill="#fff6c8">
-      <path d="M38 52l3 8 8 3-8 3-3 8-3-8-8-3 8-3z"/><path d="M162 40l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/><path d="M168 132l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/>
-    </g>
-  </g>
-</svg>`;
+  const PHOTO = (function () {
+    const cs = document.currentScript && document.currentScript.src;
+    try { return new URL('maya/maya.jpg', cs || location.href).href; } catch (e) { return 'maya/maya.jpg'; }
+  })();
+  const LIVE = (function () {
+    const N = 256;                                   /* internal canvas size */
+    const C0 = { x: 160, y: 90, s: 680 };            /* square crop of the 1024 px photo */
+    const k = N / C0.s;
+    const P = (x, y) => ({ x: (x - C0.x) * k, y: (y - C0.y) * k });
+    /* landmarks measured on maya.jpg (head tilted ~9°) */
+    const EYES = [
+      { c: P(428, 358), rx: 46 * k, ry: 20 * k },
+      { c: P(593, 384), rx: 50 * k, ry: 19 * k }
+    ];
+    const TILT = 9 * Math.PI / 180;
+    const ML = P(412, 508), MR = P(560, 532), MC = P(488, 545), CHIN = (660 - C0.y) * k;
+    const PIV = P(495, 790), HEAD = { c: P(495, 410), rx: 320 * k, ry: 410 * k };
+    let img = null, B, H, W, M, hd = null, ready = false, raf = 0, last = 0;
+    const cur = { tilt: 0, dx: 0, dy: 0, gx: 0, gy: 0, lid: 0, talk: 0, sc: 0 };
+    const sac = { gx: 0, gy: 0, next: 0 };
+    let blinkAt = 0, blinkT = -1, poseNow = 'idle', poseSince = 0, force = null;   /* force: test hook, e.g. { lid: 1 } */
+    const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const mk = () => { const c = document.createElement('canvas'); c.width = c.height = N; return c; };
+
+    function load() {
+      img = new Image();
+      img.onload = () => {
+        B = mk(); B.getContext('2d').drawImage(img, C0.x, C0.y, C0.s, C0.s, 0, 0, N, N);
+        H = mk(); const h = H.getContext('2d');
+        h.drawImage(B, 0, 0);
+        h.globalCompositeOperation = 'destination-in';
+        h.save(); h.translate(HEAD.c.x, HEAD.c.y); h.scale(HEAD.rx / HEAD.ry, 1);
+        const g = h.createRadialGradient(0, 0, HEAD.ry * .62, 0, 0, HEAD.ry);
+        g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+        h.fillStyle = g; h.fillRect(-HEAD.ry, -HEAD.ry, HEAD.ry * 2, HEAD.ry * 2); h.restore();
+        try { hd = h.getImageData(0, 0, N, N); } catch (e) { hd = null; }   /* opened from file:// — no pixel warps */
+        W = mk(); M = mk();
+        ready = true; qsa('.maya-av').forEach(a => a.classList.add('live'));
+        start();
+      };
+      img.onerror = () => { qsa('.maya-av').forEach(a => a.classList.add('nolive')); };
+      img.src = PHOTO;
+    }
+    const sm = (a, b, f) => a + (b - a) * f;
+    const wob = (t, s) => Math.sin(t * .9 + s) * .6 + Math.sin(t * .37 + s * 2.3) * .4;
+
+    function targets(t, p) {
+      const T = { tilt: wob(t, 1) * 1.1, dx: wob(t * .7, 4) * .6, dy: 0, gx: sac.gx, gy: sac.gy, lid: 0, talk: 0, sc: 0 };
+      const rx = EYES[0].rx, ry = EYES[0].ry;
+      if (t > sac.next) { const away = Math.random() < .35; sac.gx = away ? (Math.random() - .5) * rx * .45 : 0; sac.gy = away ? (Math.random() - .5) * ry * .35 : 0; sac.next = t + 1.4 + Math.random() * 3; }
+      switch (p) {
+        case 'talk': T.talk = 1; T.dy = Math.sin(t * 5.2) * .7; T.tilt += Math.sin(t * 2.6) * .8; T.gx = 0; T.gy = 0; break;
+        case 'listen': T.tilt = -2.6 + wob(t, 2) * .4; T.dx = -1.2; T.gx = rx * .04; T.gy = 0; break;
+        case 'think': T.tilt = 3.2; T.dx = .8; T.dy = -.6; T.gx = -rx * .3; T.gy = -ry * .5; break;
+        case 'point': T.tilt = -2.2; T.dx = -1.6; T.gx = -rx * .36; T.gy = ry * .08; break;
+        case 'happy': T.lid = .34; T.dy = -Math.abs(Math.sin(t * 6)) * 2.2; T.sc = .015; T.gx = 0; T.gy = 0; break;
+        case 'concern': T.tilt = 3.6; T.gy = ry * .3; T.gx = rx * .05; T.lid = .2; break;
+        case 'wave': T.tilt = -3 + Math.sin(t * 4) * 1.2; T.lid = .16; T.dy = -Math.abs(Math.sin(t * 4)) * 1.2; T.gx = 0; T.gy = 0; break;
+      }
+      return T;
+    }
+    function blinkAmt(t) {
+      if (blinkT < 0 && t > blinkAt) { blinkT = t; blinkAt = t + 2.2 + Math.random() * 4.2 + (Math.random() < .18 ? -1.9 : 0); }
+      if (blinkT < 0) return 0;
+      const u = (t - blinkT) / .17;
+      if (u >= 1) { blinkT = -1; return 0; }
+      return Math.sin(u * Math.PI);
+    }
+    /* move the iris inside each eye */
+    function gaze(ctx, gx, gy) {
+      if (!hd || (Math.abs(gx) < .15 && Math.abs(gy) < .15)) return;
+      EYES.forEach(e => {
+        const x0 = Math.floor(e.c.x - e.rx - 1), y0 = Math.floor(e.c.y - e.ry * 1.6), w = Math.ceil(e.rx * 2 + 2), h = Math.ceil(e.ry * 3.2);
+        const out = ctx.getImageData(x0, y0, w, h), o = out.data, s = hd.data;
+        for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+          const X = x0 + i, Y = y0 + j, ux = (X - e.c.x) / (e.rx * .9), uy = (Y - e.c.y) / (e.ry * .95), r2 = ux * ux + uy * uy;
+          if (r2 >= 1) continue;
+          const f = Math.pow(1 - r2, 1.4), sx = Math.round(X - gx * f), sy = Math.round(Y - gy * f);
+          const si = (sy * N + sx) * 4, di = (j * w + i) * 4;
+          o[di] = s[si]; o[di + 1] = s[si + 1]; o[di + 2] = s[si + 2];
+        }
+        ctx.putImageData(out, x0, y0);
+      });
+    }
+    /* close the lids: a lid shaded in her own skin tone (sampled under each eye) slides down, lashes at its edge */
+    function skinOf(e) {
+      if (e.skin) return e.skin;
+      let r = 0, g = 0, b = 0, n = 0;
+      if (hd) for (let y = Math.round(e.c.y + e.ry * 1.7); y < e.c.y + e.ry * 2.4; y++) for (let x = Math.round(e.c.x - e.rx * .45); x < e.c.x + e.rx * .45; x++) {
+        const i = (y * N + x) * 4; r += hd.data[i]; g += hd.data[i + 1]; b += hd.data[i + 2]; n++;
+      }
+      e.skin = n ? [r / n, g / n, b / n] : [222, 168, 140];
+      return e.skin;
+    }
+    function lids(ctx, amt) {
+      if (amt < .02) return;
+      EYES.forEach(e => {
+        const [r, g, b] = skinOf(e), c = (f, a) => `rgba(${Math.round(r * f)},${Math.round(g * f)},${Math.round(b * f)},${a})`;
+        const top = e.c.y - e.ry * 1.25, cover = amt * e.ry * 2.45, yb = top + cover;
+        ctx.save();
+        ctx.beginPath(); ctx.ellipse(e.c.x, e.c.y, e.rx * 1.06, e.ry * 1.25, TILT, 0, Math.PI * 2); ctx.clip();
+        ctx.filter = 'blur(.6px)';
+        const gr = ctx.createLinearGradient(0, top, 0, yb);
+        gr.addColorStop(0, c(.86, 1)); gr.addColorStop(.55, c(.97, 1)); gr.addColorStop(1, c(.9, 1));
+        ctx.fillStyle = gr;
+        ctx.beginPath(); ctx.moveTo(e.c.x - e.rx * 1.2, top - 4);
+        ctx.lineTo(e.c.x + e.rx * 1.2, top - 4);
+        ctx.lineTo(e.c.x + e.rx * 1.2, yb + Math.tan(TILT) * e.rx);
+        ctx.quadraticCurveTo(e.c.x, yb + e.ry * .35 * amt, e.c.x - e.rx * 1.2, yb - Math.tan(TILT) * e.rx);
+        ctx.closePath(); ctx.fill();
+        ctx.filter = 'none';
+        if (amt > .25) {
+          const sk = Math.tan(TILT) * e.rx;
+          ctx.strokeStyle = `rgba(30,15,10,${Math.min(.85, amt)})`; ctx.lineWidth = Math.max(1, e.ry * .2); ctx.lineCap = 'round';
+          ctx.beginPath(); ctx.moveTo(e.c.x - e.rx * .95, yb - sk * .95); ctx.quadraticCurveTo(e.c.x, yb + e.ry * .32 * amt, e.c.x + e.rx * .95, yb + sk * .95); ctx.stroke();
+        }
+        ctx.restore();
+      });
+    }
+    /* open the jaw: the lower lip and chin slide down, the mouth shows dark inside */
+    function jaw(ctx, open) {
+      if (!hd || open < .15) return;
+      const x0 = Math.floor(ML.x - 3), x1 = Math.ceil(MR.x + 3), mid = (ML.x + MR.x) / 2, half = (MR.x - ML.x) / 2;
+      const midY = (ML.y + MR.y) / 2, sag = MC.y - midY;
+      const lineAt = x => { const u = (x - mid) / half; return ML.y + (x - ML.x) / (MR.x - ML.x) * (MR.y - ML.y) + sag * Math.max(0, 1 - u * u); };
+      const y0 = Math.floor(Math.min(ML.y, MR.y)) - 1, y1 = Math.ceil(CHIN), w = x1 - x0, h = y1 - y0;
+      const out = ctx.getImageData(x0, y0, w, h), o = out.data, s = hd.data;
+      for (let i = 0; i < w; i++) {
+        const X = x0 + i, u = (X - mid) / (half * .92), wx = Math.max(0, 1 - u * u), g = open * wx, ln = lineAt(X), span = CHIN - ln;
+        for (let j = 0; j < h; j++) {
+          const Y = y0 + j;
+          if (Y < ln) continue;
+          const di = (j * w + i) * 4;
+          if (Y < ln + g) {
+            const v = (Y - ln) / Math.max(1, g), shade = 1 - Math.sin(v * Math.PI) * .45;
+            o[di] = 92 * shade * (1 - wx * .35); o[di + 1] = 30 * shade; o[di + 2] = 36 * shade;
+          } else {
+            const sy = Math.round(Y - g * (1 - (Y - ln) / span)), si = (sy * N + X) * 4;
+            o[di] = s[si]; o[di + 1] = s[si + 1]; o[di + 2] = s[si + 2];
+          }
+        }
+      }
+      ctx.putImageData(out, x0, y0);
+    }
+    function render(t) {
+      const p = poseNow;
+      const T = targets(t, p), f = reduce ? 1 : .11;
+      Object.keys(cur).forEach(key => { cur[key] = sm(cur[key], T[key], key === 'talk' ? .25 : f); });
+      if (force) Object.keys(force).forEach(key => { if (key in cur) cur[key] = force[key]; });
+      const w = W.getContext('2d');
+      w.clearRect(0, 0, N, N); w.drawImage(H, 0, 0);
+      gaze(w, cur.gx, cur.gy);
+      const syll = Math.max(0, Math.sin(t * 13) * .6 + Math.sin(t * 21 + 1) * .4 + .15);
+      jaw(w, force && force.jaw != null ? force.jaw : cur.talk * syll * 6.2);
+      lids(w, Math.min(1, Math.max(cur.lid, reduce || force ? 0 : blinkAmt(t))));
+      const m = M.getContext('2d'), br = reduce ? 0 : Math.sin(t * 1.5) * .006;
+      m.setTransform(1, 0, 0, 1, 0, 0); m.clearRect(0, 0, N, N);
+      m.translate(N / 2, N); m.scale(1 + br * .6 + cur.sc, 1 + br + cur.sc); m.translate(-N / 2, -N);
+      m.drawImage(B, 0, 0);
+      m.translate(PIV.x + cur.dx, PIV.y + cur.dy); m.rotate(cur.tilt * Math.PI / 180); m.translate(-PIV.x, -PIV.y);
+      m.drawImage(W, 0, 0);
+      qsa('canvas.mv-c').forEach(c => { if (c.getClientRects().length) { const x = c.getContext('2d'); x.clearRect(0, 0, N, N); x.drawImage(M, 0, 0); } });
+    }
+    function loop(ms) {
+      raf = requestAnimationFrame(loop);
+      if (ms - last < 33) return;                     /* ~30 frames a second is plenty */
+      last = ms;
+      if (document.hidden) return;
+      render(ms / 1000);
+    }
+    function start() { if (!ready || raf) return; if (reduce) { render(0); setInterval(() => render(performance.now() / 1000), 400); return; } raf = requestAnimationFrame(loop); }
+    return {
+      init: load,
+      force(o) { force = o || null; },
+      setPose(p) { if (p !== poseNow) { poseNow = p; poseSince = performance.now(); } },
+      canvas() { return `<canvas class="mv-c" width="${N}" height="${N}"></canvas>`; }
+    };
+  })();
+  function avatarSVG() {   /* kept name: the markup for one round live avatar */
+    return `<span class="maya-av${LIVE ? '' : ''}" data-pose="idle" aria-hidden="true">${LIVE.canvas()}
+      <span class="mv-fx"><i class="fx-wave">👋</i><i class="fx-point">👈</i><i class="fx-think"><b></b><b></b><b></b></i><i class="fx-happy">✨</i><i class="fx-happy2">✨</i><i class="fx-talk"><b></b><b></b><b></b></i></span></span>`;
   }
   let poseTimer = null;
   function pose(p, holdMs) {
     qsa('.maya-av').forEach(s => s.setAttribute('data-pose', p));
+    LIVE.setPose(p);
     clearTimeout(poseTimer);
     if (p !== 'idle' && holdMs !== 0) poseTimer = setTimeout(() => pose('idle'), holdMs || 3800);
   }
@@ -211,53 +319,36 @@
   .maya-panel { right: 8px; left: 8px; width: auto; bottom: 92px; height: calc(100vh - 110px); }
   .maya-bubble { right: 92px; max-width: calc(100vw - 110px); }
 }
-/* ---- avatar animation ---- */
-.maya-av .m-ring { transform-origin: 100px 100px; animation: mSpin 24s linear infinite; }
-.maya-av .m-bokeh circle { animation: mFloat 6s ease-in-out infinite; } .maya-av .m-bokeh circle:nth-child(2n) { animation-duration: 8s; animation-delay: -2s; }
-.maya-av .m-body { animation: mBreath 4.2s ease-in-out infinite; }
-.maya-av .m-head { transform-origin: 100px 125px; animation: mSway 6s ease-in-out infinite; transition: transform .4s ease; }
-.maya-av .m-eyes { transform-origin: 100px 89px; animation: mBlink 5s infinite; }
-.maya-av .m-iris { transition: transform .35s ease; }
-.maya-av .m-brow-l { transform-origin: 90px 80px; transition: transform .3s ease; } .maya-av .m-brow-r { transform-origin: 110px 80px; transition: transform .3s ease; }
-.maya-av .m-eyes-happy, .maya-av .m-hand, .maya-av .m-dots, .maya-av .m-spark,
-.maya-av .mo-talk, .maya-av .mo-open, .maya-av .mo-o, .maya-av .mo-flat { display: none; }
-.maya-av[data-pose="talk"] .mo-smile { display: none; }
-.maya-av[data-pose="talk"] .mo-talk { display: inline; transform-origin: 100px 109px; animation: mTalk .32s ease-in-out infinite alternate; }
-.maya-av[data-pose="talk"] .m-head { animation: mNod 1.1s ease-in-out infinite; }
-.maya-av[data-pose="wave"] .m-hand-wave { display: inline; }
-.maya-av[data-pose="wave"] .m-wave { transform-origin: 34px 148px; animation: mWave .55s ease-in-out infinite alternate; }
-.maya-av[data-pose="wave"] .m-head { animation: none; transform: rotate(-4deg); }
-.maya-av[data-pose="think"] .m-hand-chin, .maya-av[data-pose="think"] .m-dots { display: inline; }
-.maya-av[data-pose="think"] .m-dots circle { animation: mDots 1.4s ease-in-out infinite; } .maya-av[data-pose="think"] .m-dots circle:nth-child(2) { animation-delay: .2s; } .maya-av[data-pose="think"] .m-dots circle:nth-child(3) { animation-delay: .4s; }
-.maya-av[data-pose="think"] .m-iris { transform: translate(1.6px, -1.6px); }
-.maya-av[data-pose="think"] .mo-smile { display: none; } .maya-av[data-pose="think"] .mo-o { display: inline; }
-.maya-av[data-pose="think"] .m-head { animation: none; transform: rotate(-6deg); }
-.maya-av[data-pose="think"] .m-brow-l { transform: translateY(-2px); }
-.maya-av[data-pose="point"] .m-hand-point { display: inline; animation: mPoint .6s ease-in-out infinite alternate; }
-.maya-av[data-pose="point"] .m-iris { transform: translate(2px, -.6px); }
-.maya-av[data-pose="point"] .m-head { animation: none; transform: rotate(4deg); }
-.maya-av[data-pose="happy"] .m-eyes { display: none; } .maya-av[data-pose="happy"] .m-eyes-happy { display: inline; }
-.maya-av[data-pose="happy"] .mo-smile { display: none; } .maya-av[data-pose="happy"] .mo-open { display: inline; }
-.maya-av[data-pose="happy"] .m-spark { display: inline; } .maya-av[data-pose="happy"] .m-spark path { transform-box: fill-box; transform-origin: center; animation: mTwinkle .9s ease-in-out infinite alternate; }
-.maya-av[data-pose="happy"] .m-body { animation: mBounce .5s ease-in-out infinite alternate; }
-.maya-av[data-pose="happy"] .m-hand-wave { display: inline; }
-.maya-av[data-pose="concern"] .mo-smile { display: none; } .maya-av[data-pose="concern"] .mo-flat { display: inline; }
-.maya-av[data-pose="concern"] .m-brow-l { transform: rotate(12deg) translateY(-1px); } .maya-av[data-pose="concern"] .m-brow-r { transform: rotate(-12deg) translateY(-1px); }
-.maya-av[data-pose="concern"] .m-head { animation: none; transform: rotate(5deg); }
-.maya-av[data-pose="listen"] .m-head { animation: none; transform: rotate(-7deg) translateX(-2px); }
-.maya-av[data-pose="listen"] .m-iris { transform: translate(-1px, 0); }
-@keyframes mSpin { to { transform: rotate(360deg); } }
-@keyframes mFloat { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
-@keyframes mBreath { 0%,100% { transform: translateY(0); } 50% { transform: translateY(1.6px); } }
-@keyframes mSway { 0%,100% { transform: rotate(-1.5deg); } 50% { transform: rotate(1.5deg); } }
-@keyframes mNod { 0%,100% { transform: rotate(0) translateY(0); } 50% { transform: rotate(1.5deg) translateY(1.5px); } }
-@keyframes mBlink { 0%,92%,100% { transform: scaleY(1); } 95% { transform: scaleY(.08); } }
-@keyframes mTalk { from { transform: scaleY(.35); } to { transform: scaleY(1.05); } }
-@keyframes mWave { from { transform: rotate(-14deg); } to { transform: rotate(16deg); } }
+/* ---- live avatar ---- */
+.maya-av { position: relative; display: block; width: 100%; height: 100%; border-radius: 50%; overflow: hidden; container-type: size;
+  background: radial-gradient(circle at 35% 30%, #a9dfe6, #5aa6c2 55%, #3f7fa6); }
+.maya-av .mv-c { width: 100%; height: 100%; display: block; opacity: 0; transition: opacity .5s ease; }
+.maya-av.live .mv-c { opacity: 1; }
+.maya-av.nolive::after { content: "M"; position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font: 800 40cqw/1 system-ui, sans-serif; }
+.maya-av .mv-fx { position: absolute; inset: 0; pointer-events: none; }
+.maya-av .mv-fx > i { position: absolute; display: none; font-style: normal; line-height: 1; filter: drop-shadow(0 1px 2px rgba(0,0,0,.35)); }
+.maya-av .fx-wave { left: 4%; bottom: 8%; font-size: 30cqw; transform-origin: 70% 90%; }
+.maya-av .fx-point { left: 3%; top: 40%; font-size: 26cqw; }
+.maya-av .fx-happy { right: 8%; top: 8%; font-size: 22cqw; } .maya-av .fx-happy2 { left: 10%; top: 18%; font-size: 15cqw; }
+.maya-av .fx-think { right: 10%; top: 9%; width: 30cqw; height: 22cqw; }
+.maya-av .fx-think b, .maya-av .fx-talk b { position: absolute; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+.maya-av .fx-think b:nth-child(1) { width: 6cqw; height: 6cqw; left: 0; bottom: 0; } .maya-av .fx-think b:nth-child(2) { width: 9cqw; height: 9cqw; left: 8cqw; bottom: 6cqw; } .maya-av .fx-think b:nth-child(3) { width: 12cqw; height: 12cqw; left: 18cqw; bottom: 12cqw; }
+.maya-av .fx-talk { left: 50%; bottom: 5%; transform: translateX(-50%); width: 24cqw; height: 6cqw; }
+.maya-av .fx-talk b { width: 5cqw; height: 5cqw; top: 0; background: rgba(255,255,255,.9); }
+.maya-av .fx-talk b:nth-child(1) { left: 0; } .maya-av .fx-talk b:nth-child(2) { left: 9cqw; } .maya-av .fx-talk b:nth-child(3) { left: 18cqw; }
+.maya-av[data-pose="wave"] .fx-wave { display: block; animation: mWave .45s ease-in-out infinite alternate; }
+.maya-av[data-pose="point"] .fx-point { display: block; animation: mPoint .6s ease-in-out infinite alternate; }
+.maya-av[data-pose="think"] .fx-think { display: block; } .maya-av[data-pose="think"] .fx-think b { animation: mDots 1.4s ease-in-out infinite; }
+.maya-av[data-pose="think"] .fx-think b:nth-child(2) { animation-delay: .2s; } .maya-av[data-pose="think"] .fx-think b:nth-child(3) { animation-delay: .4s; }
+.maya-av[data-pose="happy"] .fx-happy, .maya-av[data-pose="happy"] .fx-happy2 { display: block; animation: mTwinkle .8s ease-in-out infinite alternate; }
+.maya-av[data-pose="happy"] .fx-happy2 { animation-delay: .4s; }
+.mh-av .maya-av[data-pose="talk"] .fx-talk { display: none; }
+.maya-launch .maya-av[data-pose="talk"] .fx-talk { display: block; } .maya-launch .maya-av[data-pose="talk"] .fx-talk b { animation: mDot 1s infinite; }
+.maya-launch .maya-av[data-pose="talk"] .fx-talk b:nth-child(2) { animation-delay: .15s; } .maya-launch .maya-av[data-pose="talk"] .fx-talk b:nth-child(3) { animation-delay: .3s; }
+@keyframes mWave { from { transform: rotate(-18deg); } to { transform: rotate(18deg); } }
 @keyframes mDots { 0%,100% { opacity: .35; } 50% { opacity: 1; } }
-@keyframes mPoint { from { transform: translateY(0); } to { transform: translateY(-4px); } }
+@keyframes mPoint { from { transform: translateX(0); } to { transform: translateX(-3cqw); } }
 @keyframes mTwinkle { from { transform: scale(.55); opacity: .5; } to { transform: scale(1.15); opacity: 1; } }
-@keyframes mBounce { from { transform: translateY(0); } to { transform: translateY(-4px); } }
 @keyframes mPulse { 0% { box-shadow: 0 10px 28px rgba(15,35,80,.35), 0 0 0 0 rgba(90,166,194,.65); } 100% { box-shadow: 0 10px 28px rgba(15,35,80,.35), 0 0 0 18px rgba(90,166,194,0); } }
 @keyframes mPop { from { opacity: 0; transform: translateY(12px) scale(.96); } to { opacity: 1; transform: none; } }
 @keyframes mIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
@@ -1005,10 +1096,11 @@
   }
   function boot() {
     build();
+    LIVE.init();
     watchGate(); setInterval(watchGate, 1200);
     setTimeout(nudge, 3500);
     document.addEventListener('keydown', e => { if (e.altKey && (e.key === 'm' || e.key === 'M')) { e.preventDefault(); toggle(); } });
   }
-  window.MAYA = { open: openPanel, close: closePanel, ask: t => { openPanel(); addMe(t); respond(t); }, pose, report: startReport };
+  window.MAYA = { live: LIVE, open: openPanel, close: closePanel, ask: t => { openPanel(); addMe(t); respond(t); }, pose, report: startReport };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
