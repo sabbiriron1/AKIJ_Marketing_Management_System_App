@@ -12813,6 +12813,9 @@ function atPageTop() { return window.scrollY <= 2; }
 function pagerBlocked(target) {
   if (!scrollNextOn()) return true;
   if (document.body.classList.contains('modal-open')) return true;
+  /* full screen (organogram full size, System Architecture presentation) is locked to its page; scrolling inside the organogram never turns the page */
+  if (document.body.classList.contains('org-full') || document.body.classList.contains('arch-present')) return true;
+  if (target && target.closest && target.closest('[data-org-canvas], .org-wrap.is-full')) return true;
   if ($('#empList') && !$('#empList').hidden) return true;
   if (target && target.closest && target.closest('.sidebar, .modal, .emp-list, textarea, select')) return true;
   return Date.now() < pagerScroll.cooldownUntil;
@@ -12829,6 +12832,7 @@ function setPagerFill(ratio, dir) {
 }
 function resetPager() { pagerScroll.acc = 0; pagerScroll.dir = ''; setPagerFill(0, ''); }
 function goSection(dir) {
+  if (document.body.classList.contains('org-full') || document.body.classList.contains('arch-present')) return;
   const n = pagerNeighbours(ui.view)[dir];
   if (!n) return;
   pagerScroll.cooldownUntil = Date.now() + 1200;   /* swallow trackpad inertia that would skip a section */
