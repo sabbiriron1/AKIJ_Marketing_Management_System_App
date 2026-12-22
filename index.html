@@ -1901,8 +1901,8 @@ body.arch-present .arch-body { font-size: 1.06em; }
 .wr-pill:hover .wr-ico, .wr-pill.on .wr-ico { transform: translateY(-1px) rotate(-4deg); }
 .wr-toolbar .wr-count { margin-left: auto; }
 
-.wr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 18px; perspective: 1100px; }
-.wr-card { --rx: 0deg; --ry: 0deg; --lift: 0px; position: relative; display: flex; flex-direction: column; gap: 10px; min-height: 236px; padding: 18px 18px 14px; border-radius: 18px;
+.wr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; perspective: 1100px; }
+.wr-card { --rx: 0deg; --ry: 0deg; --lift: 0px; position: relative; display: flex; flex-direction: column; gap: 6px; min-height: 168px; padding: 13px 14px 11px; border-radius: 15px; cursor: pointer;
   background: linear-gradient(160deg, var(--ws), transparent 46%), var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow);
   transform: rotateX(var(--rx)) rotateY(var(--ry)) translateY(var(--lift)); transform-style: preserve-3d;
   transition: transform .45s cubic-bezier(.2, .8, .2, 1), box-shadow .3s, border-color .3s; animation: wr-in .5s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--i, 0) * 28ms); }
@@ -1911,24 +1911,27 @@ body.arch-present .arch-body { font-size: 1.06em; }
   background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 0%), var(--ws), transparent 45%); }
 .wr-card:hover, .wr-card:focus-within { --lift: -4px; border-color: var(--wt); box-shadow: 0 2px 4px rgba(15, 23, 42, .06), 0 22px 40px -22px var(--wt); }
 .wr-card:hover::before, .wr-card:focus-within::before { opacity: 1; }
-.wr-card:hover .wr-ico, .wr-card:focus-within .wr-ico { transform: translateZ(46px) translateY(-3px) scale(1.06); }
+.wr-card:hover .wr-ico, .wr-card:focus-within .wr-ico { transform: translateZ(40px) translateY(-2px) scale(1.06); }
+.wr-card .wr-card-top .wr-ico { width: 42px; height: 42px; border-radius: 13px; }
+.wr-card .wr-card-top .wr-ico::before { border-radius: 10px 10px 40% 40%; }
+.wr-card .wr-card-top .wr-ico::after { bottom: -7px; height: 6px; }
 .wr-card:hover .wr-ico::after { transform: scale(.8); opacity: .6; }
 .wr-card:not(:hover):not(:focus-within) .wr-card-top .wr-ico { animation: wr-float 5s ease-in-out infinite; animation-delay: calc(var(--i, 0) * -370ms); }
 .wr-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; transform-style: preserve-3d; }
 .wr-cat { max-width: 66%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: opacity .2s; padding: 4px 9px; border-radius: 99px; background: var(--ws); color: var(--wt); font-size: 11px; font-weight: 700; letter-spacing: .01em; line-height: 1.3; text-align: right; transform: translateZ(14px); }
-.wr-title { margin: 6px 0 0; font-size: 15.5px; line-height: 1.35; font-weight: 700; color: var(--text); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; transform: translateZ(18px); }
+.wr-title { margin: 4px 0 0; font-size: 13.5px; line-height: 1.35; font-weight: 700; color: var(--text); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .wr-link { color: inherit; text-decoration: none; }
-.wr-link::after { content: ''; position: absolute; inset: 0; border-radius: 18px; z-index: 1; }
+.wr-link::after { content: ''; position: absolute; inset: 0; border-radius: 15px; z-index: 1; }
 .wr-link:focus-visible { outline: none; }
 .wr-card:has(.wr-link:focus-visible) { outline: 2px solid var(--primary); outline-offset: 3px; }
-.wr-obj { margin: 0; color: var(--text-2); font-size: 13px; line-height: 1.55; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; transform: translateZ(10px); }
-.wr-foot { display: flex; align-items: center; gap: 8px; margin-top: auto; padding-top: 12px; border-top: 1px dashed var(--border); font-size: 12px; color: var(--text-3); }
+.wr-obj { margin: 0; color: var(--text-2); font-size: 12px; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; transform: translateZ(10px); }
+.wr-foot { display: flex; justify-content: flex-end; margin-top: auto; padding-top: 4px; }
+.wr-app { display: inline-flex; width: 22px; height: 22px; filter: drop-shadow(0 1px 1px rgba(15, 23, 42, .18)); transition: transform .3s; transform: translateZ(12px); }
+.wr-app svg { width: 100%; height: 100%; }
+.wr-card:hover .wr-app { transform: translateZ(20px) scale(1.12); }
 .wr-tag { padding: 2px 8px; border-radius: 99px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-2); font-weight: 600; }
-.wr-host { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wr-open { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; color: var(--wt); font-weight: 700; white-space: nowrap; transition: gap .25s; }
-.wr-card:hover .wr-open { gap: 7px; }
 .wr-card:has(.wr-tools):hover .wr-cat, .wr-card:has(.wr-tools):focus-within .wr-cat { opacity: 0; }
-.wr-tools { position: absolute; top: 12px; right: 12px; z-index: 2; display: flex; gap: 4px; opacity: 0; transition: opacity .2s; }
+.wr-tools { position: absolute; top: 9px; right: 9px; z-index: 2; display: flex; gap: 4px; opacity: 0; transition: opacity .2s; }
 .wr-card:hover .wr-tools, .wr-card:focus-within .wr-tools { opacity: 1; }
 .wr-tools .icon-btn { background: var(--surface); box-shadow: var(--shadow); }
 @media (hover: none) { .wr-tools { position: static; opacity: 1; justify-content: flex-end; margin-top: -4px; } }
@@ -11957,6 +11960,23 @@ function wrCat(id) { return wrData().cats.find(c => c.id === id) || null; }
 function wrCanEdit() { return canWriteDoc('workregister') && !isGuest(); }
 function wrSafeUrl(u) { const s = String(u || '').trim(); return /^https?:\/\/[^\s"'<>]+$/i.test(s) ? s : ''; }
 /* where the link goes, in words */
+/* a small mark for the app the link opens (Sheets, Docs, Drive…) */
+function wrAppIcon(u) {
+  const name = wrHost(u);
+  const page = (c, inner) => `<path d="M6 2h8.5L20 7.5V20.5A1.5 1.5 0 0 1 18.5 22h-12A1.5 1.5 0 0 1 5 20.5v-17A1.5 1.5 0 0 1 6 2z" fill="${c}"/><path d="M14.5 2v4a1.5 1.5 0 0 0 1.5 1.5h4z" fill="#fff" opacity=".45"/>${inner}`;
+  const art = {
+    'Google Sheets': page('#0F9D58', '<rect x="8" y="10.5" width="9" height="8" rx=".6" fill="none" stroke="#fff" stroke-width="1.3"/><path d="M8 13.2h9M8 15.9h9M11.5 10.5v8" stroke="#fff" stroke-width="1.3"/>'),
+    'Google Docs': page('#4285F4', '<path d="M8.5 11.5h8M8.5 14.3h8M8.5 17.1h5.5" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/>'),
+    'Google Slides': page('#F4B400', '<rect x="8" y="11" width="9" height="6.5" rx="1" fill="none" stroke="#fff" stroke-width="1.4"/>'),
+    'Google Forms': page('#7248B9', '<circle cx="9.3" cy="12" r="1" fill="#fff"/><circle cx="9.3" cy="16" r="1" fill="#fff"/><path d="M11.8 12h5M11.8 16h5" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/>'),
+    'Google Drive': '<path d="M8 3L1 15l3.5 6 7-12z" fill="#0F9D58"/><path d="M4.5 21h15l3.5-6H8z" fill="#4285F4"/><path d="M8 3h8l7 12h-7z" fill="#F4B400"/>',
+    'Looker Studio': '<circle cx="9" cy="15" r="6" fill="#4285F4"/><circle cx="17" cy="7.5" r="4" fill="#AECBFA"/><circle cx="18" cy="17.5" r="2.6" fill="#1967D2"/>',
+    'OneDrive': '<path d="M6.5 19a4.5 4.5 0 0 1-.6-9A6.5 6.5 0 0 1 18.2 9 4.6 4.6 0 0 1 18 19z" fill="#0A66D8"/><path d="M9.5 19a3.5 3.5 0 0 1 .3-7 5 5 0 0 1 9.2 1.2A3 3 0 0 1 18.5 19z" fill="#28A8EA"/>',
+    'Claude': '<rect x="2" y="2" width="20" height="20" rx="6" fill="#D97757"/><path d="M12 6v12M6 12h12M7.8 7.8l8.4 8.4M16.2 7.8l-8.4 8.4" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>',
+    'Web app': '<circle cx="12" cy="12" r="10" fill="#0EA5E9"/><path d="M2 12h20M12 2c2.8 2.7 4.2 6 4.2 10s-1.4 7.3-4.2 10c-2.8-2.7-4.2-6-4.2-10S9.2 4.7 12 2z" fill="none" stroke="#fff" stroke-width="1.4"/>'
+  }[name] || '<circle cx="12" cy="12" r="10" fill="#64748B"/><path d="M10 14a3.5 3.5 0 0 0 5 0l2.5-2.5a3.5 3.5 0 0 0-5-5l-1 1M14 10a3.5 3.5 0 0 0-5 0l-2.5 2.5a3.5 3.5 0 0 0 5 5l1-1" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/>';
+  return `<span class="wr-app" role="img" aria-label="${esc(name)}" title="${esc(name)}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${art}</svg></span>`;
+}
 function wrHost(u) {
   let h = '', p = '';
   try { const x = new URL(u); h = x.hostname.replace(/^www\./, ''); p = x.pathname; } catch (e) { return 'Link'; }
@@ -11964,8 +11984,8 @@ function wrHost(u) {
   if (h === 'drive.google.com') return 'Google Drive';
   if (/(^|\.)(lookerstudio|datastudio)\.google\.com$/.test(h)) return 'Looker Studio';
   if (h === 'claude.ai') return 'Claude';
-  if (/\.(vercel\.app|pages\.dev|netlify\.app|github\.io)$/.test(h)) return 'Web app';
-  return h || 'Link';
+  if (/(^|\.)onedrive\.live\.com$|sharepoint\.com$/.test(h)) return 'OneDrive';
+  return h ? 'Web app' : 'Link';
 }
 
 /* ---- icons ---- */
@@ -11992,7 +12012,7 @@ function wrIconSvg(key, size) {
 }
 function wrIconTile(key, tone, size) {
   const d = WR_ICONS[key] || WR_ICONS.target;
-  return `<span class="wr-ico wr-t-${tone || WR_THEMES[d[1]].tone} wr-a-${d[2]}${size === 'sm' ? ' sm' : ''}">${wrIconSvg(key, size === 'sm' ? 18 : 28)}</span>`;
+  return `<span class="wr-ico wr-t-${tone || WR_THEMES[d[1]].tone} wr-a-${d[2]}${size === 'sm' ? ' sm' : ''}">${wrIconSvg(key, size === 'sm' ? 18 : 22)}</span>`;
 }
 /* the icon that fits a work best: its own pick, else the closest match by words, else its category's */
 function wrAutoIcon(text, catId) {
@@ -12061,10 +12081,7 @@ function wrCardHtml(x, edit, i) {
       ${head}
       <h3 class="wr-title">${title}</h3>
       <p class="wr-obj">${esc(x.objective || 'No objective written yet.')}</p>
-      <div class="wr-foot">
-        <span class="wr-host">${url ? esc(wrHost(url)) : 'No link'}</span>
-        <span class="wr-open" aria-hidden="true">Open work ${icon('external', 13)}</span>
-      </div>
+      ${url ? `<div class="wr-foot">${wrAppIcon(url)}</div>` : ''}
       ${edit ? `<div class="wr-tools">${iconBtn('wr-edit', x.id, 'edit', 'Edit')}${iconBtn('wr-del', x.id, 'trash', 'Delete', 'danger-hover')}</div>` : ''}
     </article>`;
 }
@@ -31124,5 +31141,6 @@ if (document.readyState === 'loading') {
 
   </script>
   <script src="mlr.js"></script>
+  <script src="maya.js"></script>
 </body>
 </html>
