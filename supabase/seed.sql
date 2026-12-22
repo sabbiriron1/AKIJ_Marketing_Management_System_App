@@ -37,7 +37,7 @@ insert into public.employees (enroll, name, email, role, function_key, designati
   ('568857', 'Md. Mobassher Hasan', null, 'employee', 'brand', 'Officer, Marketing', 'Mohammad Towfique Hasan (CBDO)'),
   ('567150', 'Md. Moinuddin Pavel', null, 'employee', 'brand', 'Assistant Manager — Brand Marketing', 'Mohammad Towfique Hasan (CBDO)'),
   ('563614', 'Md. Nasim Uddin', null, 'employee', 'brand', 'Senior Officer — Brand (Building Material Cluster)', 'Subrata Kumar Singha (CMO — BMC)'),
-  ('566332', 'Md. Sabbir Ahmed', null, 'oversight', 'sp', 'Manager — Strategic Planner', 'Mohammad Towfique Hasan (CBDO)'),
+  ('566332', 'Md. Sabbir Ahmed', 'sabbir04@akijresource.com', 'admin', 'sp', 'Manager — Strategic Planner', 'Mohammad Towfique Hasan (CBDO)'),
   ('567461', 'Md. Saidul Islam', null, 'employee', 'creative', 'Senior Officer — Creative Management', 'Md. Fuad Hasan (Manager, Creative)'),
   ('571909', 'Md. Saiful Azam', null, 'employee', 'digital', 'Deputy Manager — Digital Management', 'Head of Digital Management'),
   ('568616', 'Md. Saimon Bhuiyan', null, 'employee', 'crm', 'Senior Officer — CRM', 'Md. Shahriar Alam (Senior Manager, CRM)'),
@@ -67,3 +67,4 @@ on conflict (enroll) do update set name = excluded.name, function_key = excluded
   designation = excluded.designation, supervisor = excluded.supervisor;
 -- Make sure the System Admin keeps admin rights and email on re-runs.
 update public.employees set role = 'admin', email = 'abirul.islam@akijresource.com' where name = 'Md. Abir Ul Islam';
+update public.employees set role = 'admin', email = 'sabbir04@akijresource.com' where enroll = '566332';

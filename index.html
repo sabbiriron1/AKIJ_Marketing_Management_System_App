@@ -1616,6 +1616,10 @@ body.arch-present .arch-calc-side { top: 16px; }
 @media (prefers-reduced-motion: reduce) { .arch-sys-link { animation: none; } .arch-sys circle { display: none; } }
 .arch-sys-app { cursor: pointer; } .arch-sys-app:hover > rect { stroke-width: 3; } .arch-sys-app:focus { outline: none; } .arch-sys-app:focus-visible > rect { stroke-width: 4; }
 .arch-sys-app .s4 { font-size: 12px; font-weight: 700; fill: var(--c); text-decoration: underline; }
+.admin-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.admin-link { display: flex; gap: 12px; align-items: center; padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface, #fff); color: inherit; text-decoration: none; }
+.admin-link:hover { border-color: var(--primary, #2563eb); }
+.admin-link span { display: flex; flex-direction: column; } .admin-link small { color: var(--muted, #64748b); font-size: 12.5px; }
 .arch-swatch { display: inline-block; width: 12px; height: 12px; border-radius: 4px; vertical-align: -1px; }
 .arch-flow-num { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; color: #fff; font-weight: 700; font-size: 12px; }
 .arch-flow-preview { margin-top: 12px; padding: 8px; border: 1px solid var(--border); border-radius: 12px; }
@@ -8002,9 +8006,24 @@ function renderProcesses(embedded) {
   `;
 }
 
-/* ---------------- Strategic Planning · Process Architecture tab ---------------- */
-function renderSpProcessTab() {
-  const f = archFlow(), can = canWriteDoc('strategy');
+/* ---------------- Admin panel (System Admins only) ---------------- */
+function renderAdminPanel() {
+  const tab = activeTab('admin', 'process');
+  const admins = ((typeof cloud !== 'undefined' && cloud.roster) || []).filter(e => e.role === 'admin' && e.active !== false);
+  const link = (view, ic, t, d) => `<a class="admin-link" href="#/${view}">${icon(ic, 18)}<span><strong>${esc(t)}</strong><small>${esc(d)}</small></span></a>`;
+  return `
+    ${pageHead('Admin', 'Admin Panel', 'For System Admins only' + (admins.length ? ': ' + admins.map(e => e.name).join(' and ') : '') + '. Admins can add, change and remove anything in every register and every function.')}
+    <div class="admin-links">
+      ${link('users', 'users', 'Users & Roles', 'who can sign in, roles, audit log')}
+      ${link('settings', 'settings', 'Settings', 'account and appearance')}
+      ${link('architecture', 'chart', 'System Architecture', 'objectives and the animated system')}
+    </div>
+    ${renderTabs('admin', [{ id: 'process', label: 'Process Architecture' }], tab)}
+    ${renderAdminProcessTab()}`;
+}
+/* Process Architecture: the system flow (drives the System Architecture animation) and the process register */
+function renderAdminProcessTab() {
+  const f = archFlow(), can = flowEditor();
   const nodeName = id => { const n = archFlowNodeOf(f, id); return n ? n.t : '(removed box)'; };
   const used = id => f.steps.filter(st => (st.paths || []).some(pr => pr.includes(id))).length;
   const move = (id, dir, label) => `<button type="button" class="icon-btn sm" data-action="flow-step-move" data-id="${esc(id)}" data-dir="${dir}" title="${label}" aria-label="${label}">${dir < 0 ? '↑' : '↓'}</button>`;
@@ -8029,7 +8048,7 @@ function renderSpProcessTab() {
     <div class="card mt-16">
       <div class="card-head"><div><h3>System flow</h3><p class="card-sub">The processes and boxes behind the animated flow in System Architecture → MMS system architecture. Every change shows there straight away.</p></div>${actions}</div>
       <div class="arch-sys-wrap arch-flow-preview">${archFlowSvg()}</div>
-      ${can ? '' : `<div class="callout mt-16">${icon('shield', 18)}<div>Only Strategic Planning can change the system flow.</div></div>`}
+      ${can ? '' : `<div class="callout mt-16">${icon('shield', 18)}<div>Only the System Admin can change the system flow.</div></div>`}
       <h4 class="arch-flow-h4">Processes <span class="muted">(${f.steps.length}) · the order here is the order of the steps</span></h4>
       <div class="table-wrap"><table class="data-table">
         <thead><tr><th scope="col">#</th><th scope="col">Process</th><th scope="col">Connections (direction)</th>${can ? '<th scope="col" class="right">Actions</th>' : ''}</tr></thead>
@@ -8051,9 +8070,10 @@ function archFlowEditable() {
   if (!state.sysFlow || !Array.isArray(state.sysFlow.nodes) || !state.sysFlow.nodes.length || !Array.isArray(state.sysFlow.steps)) state.sysFlow = archFlowDefault();
   return state.sysFlow;
 }
+function flowEditor() { return !cloudSignedIn() || isAdmin(); }
 function flowCanEdit() {
-  if (canWriteDoc('strategy')) return true;
-  toast('Only Strategic Planning can change the system flow.', 'warning');
+  if (flowEditor()) return true;
+  toast('Only the System Admin can change the system flow.', 'warning');
   return false;
 }
 function flowStepForm(id) {
@@ -10914,10 +10934,6 @@ function renderFnWorkspace(key) {
   const regs = FN_REGISTERS[key] || [];
   const view = 'fn-' + key;
   const tab = activeTab(view, regs[0] ? regs[0].id : '');
-  const pageTabs = key === 'sp' && regs[0] ? renderTabs(view, [{ id: regs[0].id, label: 'Workspace' }, { id: 'process', label: 'Process Architecture' }], tab === 'process' ? 'process' : regs[0].id) : '';
-  if (key === 'sp' && tab === 'process') {
-    return `${pageHead('Function workspace' + (myFnKey() === key ? ' · your function' : ''), fnName, 'Process Architecture: the processes that drive the system flow, and the marketing process register.')}${pageTabs}${renderSpProcessTab()}`;
-  }
   const reg = regs.find(r => r.id === tab) || regs[0];
   const st = fnOpsStats(key);
   const team = teamOf(fnName);
@@ -10951,7 +10967,6 @@ function renderFnWorkspace(key) {
 
   return `
     ${pageHead('Function workspace' + (mine ? ' · your function' : ''), fnName, esc(fn.owner) + ' · ' + fn.proc.join(' · ') + ' — log this function\'s operations here; daily JD tasks live in My Tasks.', addHtml)}
-    ${pageTabs}
     <div class="kpi-grid">
       ${kpiCard('clipboard', 'blue', 'Open items', st.open, st.list.length + ' logged in total')}
       ${kpiCard('alert', st.overdue ? 'red' : 'green', 'Overdue', st.overdue, st.overdue ? 'past due date and not done' : 'nothing overdue')}
@@ -12268,7 +12283,7 @@ const VIEWS = {
   dashboard: { title: 'Control Tower', render: renderDashboard },
   people: { title: 'People Scorecard', render: renderPeople },
   framework: { title: 'System Overview', render: renderFramework },
-  processes: { title: 'Process Architecture', render: () => { ui.tabs['fn-sp'] = 'process'; return renderFnWorkspace('sp'); } },
+  processes: { title: 'Process Architecture', render: () => { ui.tabs.admin = 'process'; return renderAdminPanel(); } },
   gateway: { title: 'Brand Custodian Gateway', render: renderGateway },
   campaigns: { title: 'Campaign & Scheme Register', render: renderCampaigns },
   pipeline: { title: 'PR Pipeline', render: renderPipeline },
@@ -12283,6 +12298,7 @@ const VIEWS = {
   calendar: { title: 'Calendar', render: renderCalendar },
   reference: { title: 'Reference & Glossary', render: renderReference },
   settings: { title: 'Settings', render: renderSettings },
+  admin: { title: 'Admin Panel', render: renderAdminPanel },
   users: { title: 'Users & Roles', render: renderUsers },
   myfn: { title: 'My Function', render: renderMyFunction },
   cbdo: { title: 'Office of the CBDO', render: renderCbdoOffice }
@@ -12310,9 +12326,12 @@ const NAV = [
     { view: 'evidence', label: 'Evidence & Docs', icon: 'folder' }
   ] },
   { section: 'System', items: [
-    { view: 'reference', label: 'Reference & Glossary', icon: 'search' },
-    { view: 'settings', label: 'Settings', icon: 'settings' },
-    { view: 'users', label: 'Users & Roles', icon: 'users' }
+    { view: 'reference', label: 'Reference & Glossary', icon: 'search' }
+  ] },
+  { section: 'Admin', items: [
+    { view: 'admin', label: 'Admin Panel', icon: 'shield' },
+    { view: 'users', label: 'Users & Roles', icon: 'users' },
+    { view: 'settings', label: 'Settings', icon: 'settings' }
   ] }
 ];
 
@@ -12463,7 +12482,7 @@ function parseHash() {
   const h = (location.hash || '#/dashboard').replace(/^#\/?/, '');
   const parts = h.split('/');
   if (parts[0] === 'controls') { ui.view = 'governance'; ui.tabs.governance = 'policy'; return; }
-  if (parts[0] === 'processes') { ui.view = 'fn-sp'; ui.tabs['fn-sp'] = 'process'; return; }
+  if (parts[0] === 'processes') { ui.view = 'admin'; ui.tabs.admin = 'process'; return; }
   if (VIEWS[parts[0]]) {
     ui.view = parts[0];
     if (parts[1]) ui.tabs[parts[0]] = parts[1];
@@ -27758,8 +27777,9 @@ function canReadDoc(key) {
   const d = CLOUD_DOCS[key];
   return !d || !d.fn || d.fn === cloud.me.function_key || seesAll();
 }
+function isAdmin() { return myRole() === 'admin'; }
 function canWriteDoc(key) {
-  if (!cloudSignedIn()) return true;
+  if (!cloudSignedIn() || isAdmin()) return true;   /* the System Admin can change every register */
   const d = CLOUD_DOCS[key];
   if (!d) return true;
   if (!d.fn) return isSteward() || (key === 'martech' && myRole() === 'lead');
@@ -27779,7 +27799,7 @@ function canWriteCalOf(name) {
   return myRole() === 'lead' && fnOfName(name) === cloud.me.function_key;
 }
 function canWriteOp(op) {
-  if (!cloudSignedIn()) return true;
+  if (!cloudSignedIn() || (op && isAdmin())) return true;   /* the System Admin: every function */
   if (op && cloud.me.function_key === 'sp' && myRole() !== 'leadership') return true;   /* Strategic Planning: every function */
   if (!op || op.fn !== cloud.me.function_key || myRole() === 'leadership') return false;
   return !op._by || op._by === cloud.me.enroll || myRole() === 'lead';
@@ -27789,7 +27809,7 @@ function navVisible(view) { return viewAllowed(view) && (view !== 'users' || clo
 function viewAllowed(view) {
   if (view === 'architecture') return cloudSignedIn() && !isGuest() && (seesAll() || isStrategic());
   if (view === 'cbdo') return cloudSignedIn() && !isGuest() && (seesAll() || isStrategic());
-  if (view === 'users') return !cloudSignedIn() || myRole() === 'admin';
+  if (view === 'users' || view === 'admin' || view === 'processes' || view === 'settings') return !cloudSignedIn() || isAdmin();
   if (!cloudSignedIn()) return true;
   const m = /^fn-(\w+)$/.exec(view);
   if (m) return m[1] === cloud.me.function_key || seesAll();

@@ -379,13 +379,16 @@ drop policy if exists docs_delete on public.docs;
 create policy docs_read on public.docs for select to authenticated using (
   app.my_enroll() is not null and (function_key is null or function_key = app.my_fn() or app.sees_all()));
 create policy docs_insert on public.docs for insert to authenticated with check (
+  app.my_role() = 'admin' or
   (function_key is null and (app.is_steward() or (key = 'martech' and app.my_role() = 'lead')))
   or (function_key is not null and function_key = app.my_fn() and app.my_role() <> 'leadership'));
 create policy docs_update on public.docs for update to authenticated
   using (
+    app.my_role() = 'admin' or
     (function_key is null and (app.is_steward() or (key = 'martech' and app.my_role() = 'lead')))
     or (function_key is not null and function_key = app.my_fn() and app.my_role() <> 'leadership'))
   with check (
+    app.my_role() = 'admin' or
     (function_key is null and (app.is_steward() or (key = 'martech' and app.my_role() = 'lead')))
     or (function_key is not null and function_key = app.my_fn() and app.my_role() <> 'leadership'));
 create policy docs_delete on public.docs for delete to authenticated using (app.my_role() = 'admin');
@@ -394,6 +397,7 @@ create policy docs_delete on public.docs for delete to authenticated using (app.
 --   read   — that function + oversight / leadership / admin
 --   add    — members of that function (recorded as the creator); Strategic Planning for any function
 --   change — the creator, or the lead of that function; Strategic Planning for any function
+-- The System Admin can add, change and remove any function's operations and any register (docs).
 -- (leadership is view-only throughout)
 drop policy if exists ops_read   on public.fn_ops;
 drop policy if exists ops_insert on public.fn_ops;
@@ -402,15 +406,15 @@ drop policy if exists ops_delete on public.fn_ops;
 create policy ops_read on public.fn_ops for select to authenticated using (
   app.my_enroll() is not null and (fn = app.my_fn() or app.sees_all()));
 create policy ops_insert on public.fn_ops for insert to authenticated with check (
-  (fn = app.my_fn() or app.my_fn() = 'sp') and created_by = app.my_enroll() and app.my_role() <> 'leadership');
+  (fn = app.my_fn() or app.my_fn() = 'sp' or app.my_role() = 'admin') and created_by = app.my_enroll() and app.my_role() <> 'leadership');
 create policy ops_update on public.fn_ops for update to authenticated
   using      ((fn = app.my_fn() and (created_by = app.my_enroll() or app.my_role() = 'lead'))
-              or (app.my_fn() = 'sp' and app.my_role() <> 'leadership'))
+              or (app.my_fn() = 'sp' and app.my_role() <> 'leadership') or app.my_role() = 'admin')
   with check ((fn = app.my_fn() and (created_by = app.my_enroll() or app.my_role() = 'lead'))
-              or (app.my_fn() = 'sp' and app.my_role() <> 'leadership'));
+              or (app.my_fn() = 'sp' and app.my_role() <> 'leadership') or app.my_role() = 'admin');
 create policy ops_delete on public.fn_ops for delete to authenticated using (
   (fn = app.my_fn() and (created_by = app.my_enroll() or app.my_role() = 'lead'))
-  or (app.my_fn() = 'sp' and app.my_role() <> 'leadership'));
+  or (app.my_fn() = 'sp' and app.my_role() <> 'leadership') or app.my_role() = 'admin');
 
 -- audit_log: oversight and admin read; nobody writes directly.
 drop policy if exists audit_read on public.audit_log;
