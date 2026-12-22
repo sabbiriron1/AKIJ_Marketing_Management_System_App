@@ -7267,7 +7267,6 @@ function renderDashboard() {
   const attention = [];
   if (m.openNC) attention.push({ icon: 'flag', tone: 'warning', text: m.openNC + ' open baseline gap(s)', view: 'framework/baseline' });
   if (m.evCounts.stale + m.evCounts.missing) attention.push({ icon: 'folder', tone: 'warning', text: (m.evCounts.stale + m.evCounts.missing) + ' evidence item(s) stale or missing', view: 'evidence' });
-  if (m.signoffOpen) attention.push({ icon: 'shield', tone: 'warning', text: m.signoffOpen + ' governing document(s) not yet approved', view: 'governance' });
   if (mk.processTotal - mk.charterSigned > 0) attention.push({ icon: 'clipboard', tone: 'warning', text: (mk.processTotal - mk.charterSigned) + ' process charter(s) not yet signed', view: 'processes' });
   if (mk.sbuTotal - mk.sbuActive > 0) attention.push({ icon: 'building', tone: 'warning', text: (mk.sbuTotal - mk.sbuActive) + ' SBU(s) not yet active in the gateway', view: 'gateway' });
   const withoutId = mk.camps.filter(c => !c.refId).length;
@@ -9532,8 +9531,10 @@ function renderRoleCharter() {
 }
 
 function renderGovernance() {
-  const tab = activeTab('governance', 'policy');
-  const tabs = [{ id: 'policy', label: 'Marketing Policy' }, { id: 'roles', label: 'Roles & KPIs' }, { id: 'charter', label: 'Role Charter' }, { id: 'raci', label: 'RACI Matrix' }, { id: 'signoffs', label: 'Document Approvals' }, { id: 'controls', label: 'Control Library' }];
+  /* Document Approvals and Control Library are hidden for now (their code is kept below) */
+  const tabs = [{ id: 'policy', label: 'Marketing Policy' }, { id: 'roles', label: 'Roles & KPIs' }, { id: 'charter', label: 'Role Charter' }, { id: 'raci', label: 'RACI Matrix' }];
+  let tab = activeTab('governance', 'policy');
+  if (!tabs.some(t => t.id === tab)) { tab = 'policy'; ui.tabs.governance = 'policy'; }
   let body = '';
   let actions = '';
   if (tab === 'signoffs') actions = addBtn('add-signoff', 'Document');
@@ -9687,7 +9688,7 @@ function renderGovernance() {
   }
 
   return `
-    ${pageHead('Governance', 'Governance, Policy & Approvals', 'Marketing governance policy, roles & KPIs, role charter, RACI matrix, document approvals and the control library', actions)}
+    ${pageHead('Governance', 'Governance, Policy & RACI', 'Marketing governance policy, roles & KPIs, role charter and the RACI matrix', actions)}
     ${renderTabs('governance', tabs, tab)}
     ${body}
   `;
@@ -11895,7 +11896,7 @@ function bindSettings() {
 function parseHash() {
   const h = (location.hash || '#/dashboard').replace(/^#\/?/, '');
   const parts = h.split('/');
-  if (parts[0] === 'controls') { ui.view = 'governance'; ui.tabs.governance = 'controls'; if (parts[1]) ui.tabs.controls = parts[1]; return; }
+  if (parts[0] === 'controls') { ui.view = 'governance'; ui.tabs.governance = 'policy'; return; }
   if (VIEWS[parts[0]]) {
     ui.view = parts[0];
     if (parts[1]) ui.tabs[parts[0]] = parts[1];

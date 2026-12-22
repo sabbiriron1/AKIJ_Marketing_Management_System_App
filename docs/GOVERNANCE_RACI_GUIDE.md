@@ -26,7 +26,9 @@ Most people only **read** this tab. The CBDO, Strategic Planning and the System 
 | Strategic Planning (oversight) and the System Admin | Add, edit and delete Document Approvals items and change their status; maintain the tables |
 | CBDO (leadership) | Read everything; he is the **approver** for most items, but approval is recorded by changing the status in the register |
 
-## The six sub-tabs
+## The sub-tabs
+
+> **Hidden since 22 Dec 2026:** **Document Approvals** (5) and **Control Library** (6) no longer show on the page. Their data is kept in the database, and the Control Tower no longer shows the "documents not yet approved" alert. They are described below in case they are switched back on.
 
 The sub-tabs run along the top of the page, in this order:
 
@@ -36,8 +38,8 @@ The sub-tabs run along the top of the page, in this order:
 | 2 | Roles & KPIs | Which role is responsible for what, and how is each role measured? | Read |
 | 3 | Role Charter | What does one role look like in full? (a sample job profile) | Read |
 | 4 | RACI Matrix | For each step of each process: who does it, who owns it, who is asked, who is told? | Read, interactive |
-| 5 | Document Approvals | Which governing documents are approved, and which are still waiting? | Read and edit |
-| 6 | Control Library | What do we monitor, what counts as a failure, and how do we fix it? | Read, six inner tabs |
+| 5 | Document Approvals *(hidden)* | Which governing documents are approved, and which are still waiting? | Read and edit |
+| 6 | Control Library *(hidden)* | What do we monitor, what counts as a failure, and how do we fix it? | Read, six inner tabs |
 
 ### 1. Marketing Policy
 
@@ -189,7 +191,7 @@ Each table's header shows who is Accountable in it and its R/A/C/I counts. A dot
 >
 > A few of these have **no Responsible role** either. By the system's own rule (one accountable owner per process), each step should have exactly one **A**. Strategic Planning should fill these in.
 
-### 5. Document Approvals
+### 5. Document Approvals *(hidden)*
 
 **Purpose:** tracks the department's **governing documents**: who owns each one, who must approve it, and whether it's approved yet.
 
@@ -225,7 +227,7 @@ The **+ Document** button (top right) adds a new item. Open items also show on t
 
 **When to use it:** at the monthly management review, go down the list with the CBDO and set each item to **Approved** once it's signed.
 
-### 6. Control Library
+### 6. Control Library *(hidden)*
 
 **Purpose:** the **control tables**: what is monitored, what counts as a failure, and the standard way to respond. It has its own six inner tabs:
 
