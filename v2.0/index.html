@@ -1542,7 +1542,7 @@ html, body { overscroll-behavior-y: contain; }
 .arch-link.success { stroke: var(--success); opacity: .55; } .arch-link.info { stroke: var(--info); opacity: .55; } .arch-link.purple { stroke: var(--purple); opacity: .55; }
 @keyframes arch-dash { to { stroke-dashoffset: -18; } }
 .arch-dot { fill: var(--primary); } .arch-dot.success { fill: var(--success); } .arch-dot.info { fill: var(--info); } .arch-dot.purple { fill: var(--purple); }
-.arch-fn rect { fill: var(--surface); stroke: var(--border-strong); }
+.arch-fn rect { fill: var(--surface); stroke: var(--c, var(--border-strong)); stroke-width: 1.4; } .arch-fn circle { fill: var(--c, var(--primary)); }
 .arch-fn text { font-size: 12.5px; fill: var(--text); }
 .arch-core circle { fill: var(--primary); }
 .arch-core circle.pulse { fill: var(--primary); opacity: .25; transform-origin: center; transform-box: fill-box; animation: arch-pulse 2.6s ease-out infinite; }
@@ -1600,6 +1600,23 @@ html, body { overscroll-behavior-y: contain; }
 .arch-calc-side { position: sticky; top: 78px; padding: 18px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); box-shadow: 0 8px 24px rgba(15, 23, 42, .08); }
 body.arch-present .arch-calc-side { top: 16px; }
 .arch-calc-side .arch-score { flex-direction: column; text-align: center; }
+.arch-core { cursor: pointer; } .arch-core:hover circle:not(.pulse) { filter: brightness(1.12); } .arch-core:focus { outline: none; } .arch-core:focus-visible circle:not(.pulse) { stroke: #fff; stroke-width: 4; }
+.arch-core .t4 { font-size: 12px; font-weight: 700; fill: #fff; text-decoration: underline; }
+.arch-stage-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 10px; padding-top: 12px; border-top: 1px dashed var(--border); }
+.modal.arch-sys-pop { width: min(1180px, 100%); }
+.arch-sys-wrap { overflow-x: auto; } .arch-sys { width: 100%; min-width: 760px; height: auto; display: block; }
+.arch-sys-legend { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 8px; font-size: 12.5px; }
+.arch-sys-key { display: inline-flex; align-items: center; gap: 6px; } .arch-sys-key i { width: 12px; height: 12px; border-radius: 4px; }
+.arch-sys-link { fill: none; stroke-width: 1.8; stroke-dasharray: 5 6; opacity: .6; animation: arch-dash 1.4s linear infinite; }
+.arch-sys-box rect { fill: var(--surface); stroke: var(--c); stroke-width: 2; }
+.arch-sys-box .s1 { font-size: 14px; font-weight: 700; fill: var(--c); } .arch-sys-box .s2 { font-size: 11px; fill: var(--text-2); } .arch-sys-box .s3 { font-size: 11px; font-weight: 600; fill: var(--text); }
+.arch-sys-app > rect { fill: color-mix(in srgb, var(--c) 6%, var(--surface)); stroke: var(--c); stroke-width: 2; }
+.arch-sys-app .s1 { font-size: 16px; font-weight: 700; fill: var(--c); } .arch-sys-app .s2 { font-size: 11px; fill: var(--text-2); }
+.arch-sys-mod rect { fill: var(--surface); stroke: color-mix(in srgb, var(--c) 45%, var(--border)); } .arch-sys-mod text { font-size: 10px; font-weight: 600; fill: var(--text); }
+.arch-sys-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin-top: 14px; }
+.arch-sys-card { border: 1px solid var(--border); border-left: 4px solid var(--c); border-radius: 12px; padding: 12px 14px; }
+.arch-sys-card h4 { margin: 0 0 6px; font-size: 13.5px; color: var(--c); } .arch-sys-card p { margin: 0; font-size: 13px; line-height: 1.5; }
+@media (prefers-reduced-motion: reduce) { .arch-sys-link { animation: none; } .arch-sys circle { display: none; } }
 .arch-pop .modal-head { align-items: center; } .arch-pop.success { border-top: 5px solid var(--success); } .arch-pop.info { border-top: 5px solid var(--info); } .arch-pop.purple { border-top: 5px solid var(--purple); }
 .arch-stack span.success { background: var(--success); } .arch-stack span.info { background: var(--info); }
 .arch-stack span:nth-child(even) { filter: brightness(1.12); }
@@ -11187,9 +11204,10 @@ function archEngineSvg() {
   fns.forEach((f, i) => {
     const y = top + i * gap;
     const d = `M214 ${y} C 330 ${y}, 360 ${core.y}, ${core.x - 92} ${core.y}`;
-    paths += `<path class="arch-link" d="${d}"/>`;
-    dots += `<circle class="arch-dot" r="3.6"><animateMotion dur="3.2s" begin="-${(i * 0.37).toFixed(2)}s" repeatCount="indefinite" path="${d}"/></circle>`;
-    nodes += `<g class="arch-fn"><rect x="18" y="${y - 15}" width="196" height="30" rx="15"/><text x="116" y="${y + 4.5}" text-anchor="middle">${esc(short(f))}</text></g>`;
+    const c = ARCH_FN_COLORS[i % ARCH_FN_COLORS.length];
+    paths += `<path class="arch-link" style="stroke:${c};opacity:.5" d="${d}"/>`;
+    dots += `<circle class="arch-dot" style="fill:${c}" r="3.8"><animateMotion dur="3.2s" begin="-${(i * 0.37).toFixed(2)}s" repeatCount="indefinite" path="${d}"/></circle>`;
+    nodes += `<g class="arch-fn" style="--c:${c}"><rect x="18" y="${y - 15}" width="196" height="30" rx="15"/><circle cx="9" cy="${y}" r="5"/><text x="116" y="${y + 4.5}" text-anchor="middle">${esc(short(f))}</text></g>`;
   });
   outs.forEach(([k, y], i) => {
     const o = ARCH_OBJ[k];
@@ -11206,14 +11224,15 @@ function archEngineSvg() {
   });
   return `<svg class="arch-engine" viewBox="0 0 1180 ${H}" role="img" aria-label="Nine marketing functions feed the Marketing Management System, which drives Marketing Led Revenue, Market Share and Brand Equity, reported to the MD">
     ${paths}${dots}${nodes}
-    <g class="arch-core"><circle class="pulse" cx="${core.x}" cy="${core.y}" r="92"/><circle cx="${core.x}" cy="${core.y}" r="92"/>
+    <g class="arch-core" data-action="arch-system" role="button" tabindex="0" aria-label="Open the MMS system architecture"><title>Tap to see how the MMS itself is built</title><circle class="pulse" cx="${core.x}" cy="${core.y}" r="92"/><circle cx="${core.x}" cy="${core.y}" r="92"/>
       <text x="${core.x}" y="${core.y - 18}" text-anchor="middle" class="t1">MMS</text>
       <text x="${core.x}" y="${core.y + 6}" text-anchor="middle" class="t2">Plan · Assign · Execute</text>
-      <text x="${core.x}" y="${core.y + 26}" text-anchor="middle" class="t2">Verify · Measure</text></g>
+      <text x="${core.x}" y="${core.y + 26}" text-anchor="middle" class="t2">Verify · Measure</text>
+      <text x="${core.x}" y="${core.y + 54}" text-anchor="middle" class="t4">How it is built ›</text></g>
     <g class="arch-md"><rect x="1070" y="${core.y - 40}" width="96" height="80" rx="18"/>
       <text x="1118" y="${core.y - 4}" text-anchor="middle" class="t1">MD</text><text x="1118" y="${core.y + 18}" text-anchor="middle" class="t2">decisions</text></g>
     <text x="116" y="12" text-anchor="middle" class="arch-col">9 marketing functions</text>
-    <text x="${core.x}" y="12" text-anchor="middle" class="arch-col">One system</text>
+    <text x="${core.x}" y="12" text-anchor="middle" class="arch-col">One system · tap to see how it is built</text>
     <text x="880" y="12" text-anchor="middle" class="arch-col">Three objectives · tap to explain</text>
   </svg>`;
 }
@@ -11263,6 +11282,102 @@ function archPopCount(o) {
     : `No activities in the calendars are tagged ${esc(o.tag)} yet.`;
   return `<div class="arch-pop-live ${o.tone}">${icon('activity', 16)}<span>Live: ${txt}</span></div>`;
 }
+/* one colour per marketing function (Objectives diagram) and per layer (system architecture) */
+const ARCH_FN_COLORS = ['#2563eb', '#7c3aed', '#db2777', '#ea580c', '#0891b2', '#ca8a04', '#dc2626', '#059669', '#4f46e5'];
+const ARCH_LAYERS = {
+  people: { c: '#475569', label: 'People who use it' },
+  app: { c: '#2563eb', label: 'The MMS app' },
+  auth: { c: '#d97706', label: 'Sign-in' },
+  db: { c: '#059669', label: 'Database and access rules' },
+  live: { c: '#db2777', label: 'Live updates and notifications' },
+  host: { c: '#7c3aed', label: 'Hosting and publishing' },
+  data: { c: '#0891b2', label: 'Business figures' }
+};
+function archSystemSvg() {
+  const L = ARCH_LAYERS;
+  const box = (x, y, w, h, layer, t1, t2, extra) => `<g class="arch-sys-box" style="--c:${L[layer].c}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="14"/>
+    <text x="${x + w / 2}" y="${y + (extra ? 28 : t2 ? h / 2 - 3 : h / 2 + 5)}" text-anchor="middle" class="s1">${esc(t1)}</text>${t2 ? `<text x="${x + w / 2}" y="${y + h / 2 + 15}" text-anchor="middle" class="s2">${esc(t2)}</text>` : ''}${extra || ''}</g>`;
+  let links = '', dots = '', n = 0;
+  const flow = (d, layer, dur) => {
+    const c = L[layer].c;
+    links += `<path class="arch-sys-link" style="stroke:${c}" d="${d}"/>`;
+    dots += `<circle r="4.2" style="fill:${c}"><animateMotion dur="${dur || 2.6}s" begin="-${(n++ * 0.45).toFixed(2)}s" repeatCount="indefinite" path="${d}"/></circle>`;
+  };
+  /* people -> app */
+  const ppl = [['Employees', 'own calendar and tasks'], ['Team leads', 'assign and sign off'], ['Strategic Planning', 'runs and audits it'], ['CBDO and leadership', 'see every team'], ['System Admin', 'people and access']];
+  let people = '';
+  ppl.forEach((p, i) => {
+    const y = 70 + i * 78;
+    people += box(16, y, 178, 54, 'people', p[0], p[1]);
+    flow(`M194 ${y + 27} C 240 ${y + 27}, 240 ${290}, 280 ${290}`, 'people', 3);
+  });
+  /* the app and its modules */
+  const mods = ['Calendar and activities', 'Task orders, sign-off', 'Notifications', 'Evidence and Docs', 'People Scorecard', 'Control Tower', 'Function pages', 'Governance and RACI', 'MarTech register', 'System Architecture'];
+  let modHtml = '';
+  mods.forEach((m, i) => {
+    const x = 298 + (i % 2) * 128, y = 112 + Math.floor(i / 2) * 64;
+    modHtml += `<g class="arch-sys-mod"><rect x="${x}" y="${y}" width="120" height="50" rx="10"/><text x="${x + 60}" y="${y + 30}" text-anchor="middle">${esc(m)}</text></g>`;
+  });
+  const app = `<g class="arch-sys-app" style="--c:${L.app.c}"><rect x="280" y="56" width="282" height="390" rx="18"/>
+    <text x="421" y="82" text-anchor="middle" class="s1">MMS web app</text><text x="421" y="100" text-anchor="middle" class="s2">one page in the browser · PC and phone</text>${modHtml}</g>`;
+  /* cloud: sign-in, database, live */
+  const auth = box(660, 56, 230, 74, 'auth', 'Sign-in', 'Google or company email');
+  const db = box(660, 168, 230, 150, 'db', 'Database', '', `<text x="775" y="222" text-anchor="middle" class="s2">Each person's calendar, task orders,</text><text x="775" y="240" text-anchor="middle" class="s2">sign-offs, leave, registers</text><text x="775" y="268" text-anchor="middle" class="s3">Access rules: everyone sees only</text><text x="775" y="285" text-anchor="middle" class="s3">what their role allows</text>`);
+  const live = box(660, 356, 230, 74, 'live', 'Live updates', 'every change is pushed at once');
+  flow('M562 120 C 610 120, 610 93, 660 93', 'auth', 2.2);
+  flow('M562 243 C 610 243, 610 243, 660 243', 'db', 2);
+  flow('M660 290 C 610 290, 610 300, 562 300', 'db', 2.2);
+  flow('M775 318 L 775 356', 'live', 1.4);
+  flow('M660 393 C 610 393, 610 380, 562 380', 'live', 2);
+  /* outside: notifications, figures, hosting */
+  const notify = box(966, 356, 198, 74, 'live', 'Desktop alerts', 'new tasks, approvals, revisions');
+  flow('M890 393 L 966 393', 'live', 1.6);
+  const figs = box(966, 168, 198, 110, 'data', 'Business figures', '', `<text x="1065" y="222" text-anchor="middle" class="s2">Brand team revenue targets</text><text x="1065" y="240" text-anchor="middle" class="s2">Market share sheet</text><text x="1065" y="258" text-anchor="middle" class="s2">Brand Marketing Pack</text>`);
+  flow('M966 223 C 930 223, 930 230, 890 230', 'data', 2.2);
+  const gh = box(966, 40, 92, 58, 'host', 'GitHub', 'the code');
+  const vc = box(1072, 40, 92, 58, 'host', 'Vercel', 'publishes it');
+  flow('M1058 69 L 1072 69', 'host', 1);
+  flow('M1118 98 C 1118 150, 640 150, 562 170', 'host', 3.4);
+  const col = (x, t) => `<text x="${x}" y="24" text-anchor="middle" class="arch-col">${esc(t)}</text>`;
+  return `<svg class="arch-sys" viewBox="0 0 1180 460" role="img" aria-label="MMS system architecture: people use the web app; it signs them in, reads and writes the database under access rules, and receives live updates; it is published from GitHub through Vercel">
+    ${links}${dots}${people}${app}${auth}${db}${live}${notify}${figs}${gh}${vc}
+    ${col(105, 'Who uses it')}${col(421, 'The app')}${col(775, 'Cloud (Supabase)')}${col(1065, 'Around it')}
+  </svg>`;
+}
+function archSystemPop() {
+  const root = $('#modalRoot');
+  if (!root) return;
+  const L = ARCH_LAYERS;
+  const legend = Object.keys(L).map(k => `<span class="arch-sys-key"><i style="background:${L[k].c}"></i>${esc(L[k].label)}</span>`).join('');
+  const card = (k, title, body) => `<div class="arch-sys-card" style="--c:${L[k].c}"><h4>${esc(title)}</h4><p>${body}</p></div>`;
+  root.innerHTML = `
+    <div class="modal-overlay" data-modal-overlay>
+      <div class="modal arch-sys-pop" role="dialog" aria-modal="true" aria-labelledby="arch-sys-t">
+        <div class="modal-head">
+          <div><h2 id="arch-sys-t">MMS system architecture</h2><p>How the Marketing Management System itself is built and how information moves through it</p></div>
+          <button type="button" class="icon-btn" data-action="close-modal" aria-label="Close">${icon('close', 18)}</button>
+        </div>
+        <div class="modal-body">
+          <div class="arch-sys-legend">${legend}</div>
+          <div class="arch-sys-wrap">${archSystemSvg()}</div>
+          <div class="arch-sys-cards">
+            ${card('people', 'Who uses it', 'Every marketing employee, team lead, Strategic Planning, the CBDO and leadership, and the System Admin. Each person signs in and sees only what their role allows.')}
+            ${card('app', 'The app', 'One web page that runs in the browser on PC and phone. It holds the calendar, task orders and sign-off, evidence, the People Scorecard, the Control Tower, function pages, governance, MarTech and this page.')}
+            ${card('auth', 'Sign-in', 'Google or company email and password. Only company and sister-company email domains are let in; anyone not on the team list gets the leadership view only.')}
+            ${card('db', 'Database and access rules', 'Each person\u2019s calendar and evidence, task orders, sign-off decisions, leave and the shared registers. Rules inside the database decide who may read or change each record, so a person cannot see another team\u2019s work by changing the page.')}
+            ${card('live', 'Live updates and alerts', 'When a task is sent, approved, returned for revision or a leave request changes, the database pushes it to the people concerned at once, and a desktop alert appears.')}
+            ${card('data', 'Business figures', 'SBU revenue targets, market share and brand health are loaded into the database from the Brand team, the market share sheet and the Brand Marketing Pack. Only Strategic Planning and leadership can read them.')}
+            ${card('host', 'Hosting and publishing', 'The app\u2019s code is kept on GitHub. Every approved change is published by Vercel within about a minute, so everyone gets it on their next reload.')}
+          </div>
+        </div>
+        <div class="modal-foot"><button type="button" class="btn" data-action="close-modal">Close</button></div>
+      </div>
+    </div>`;
+  document.body.classList.add('modal-open');
+  modalState = null;
+  const b = root.querySelector('.modal-foot .btn');
+  if (b) b.focus();
+}
 /* an objective's explanation, shown in a pop-up so the presenter never has to scroll */
 function archPick(k) {
   const o = ARCH_OBJ[k], root = $('#modalRoot');
@@ -11299,7 +11414,8 @@ function archOverviewTab() {
   const live = archLiveCounts();
   return `
     <div class="callout">${icon('target', 18)}<div><strong>Why this system exists.</strong> Marketing work is only worth doing if it builds revenue, market share or brand equity. In this system every activity, task order and sign-off is tagged to one of these three objectives, so the department can show exactly which work moved which result.</div></div>
-    <div class="card arch-stage-card mt-16">${archEngineSvg()}</div>
+    <div class="card arch-stage-card mt-16">${archEngineSvg()}
+      <div class="arch-stage-foot"><button type="button" class="btn sm" data-action="arch-system">${icon('settings', 15)}<span>MMS system architecture</span></button><span class="muted small">How the system itself is built: who uses it, the app, sign-in, the database, live updates and hosting.</span></div></div>
     ${live ? `<p class="muted small mt-16">Live from everyone's calendars: ${live.Revenue.all + live['Market Share'].all + live['Brand Equity'].all} activities tagged to an objective${live.untagged ? ', ' + live.untagged + ' not tagged yet' : ''}. Untagged work counts only half in the scorecard's objective linkage. Tap an objective in the diagram for its explanation and its own count.</p>` : ''}`;
 }
 
@@ -11534,6 +11650,7 @@ document.addEventListener('keydown', e => {
   const t = e.target;
   if (t && (t.isContentEditable || /^(input|textarea|select)$/i.test(t.tagName) && t.type !== 'range')) return;
   if ((e.key === 'Enter' || e.key === ' ') && t && t.dataset && t.dataset.action === 'arch-pick' && t.tagName.toLowerCase() === 'g') { e.preventDefault(); archPick(t.dataset.key); return; }
+  if ((e.key === 'Enter' || e.key === ' ') && t && t.dataset && t.dataset.action === 'arch-system' && t.tagName.toLowerCase() === 'g') { e.preventDefault(); archSystemPop(); return; }
   if (e.key === 'Escape' && document.body.classList.contains('arch-present')) { archPresent(false); return; }
   if (!document.body.classList.contains('arch-present') || (t && t.type === 'range')) return;
   if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
@@ -12586,6 +12703,7 @@ function handleAction(action, id, el) {
     case 'toggle-sidebar': $('#app').classList.toggle('sidebar-open'); return;
     case 'goto': goto(el.dataset.view); return;
     case 'arch-pick': archPick(el.dataset.key); return;
+    case 'arch-system': archSystemPop(); return;
     case 'arch-figures':
       closeModal();
       ARCH.sub = { revenue: 'revenue', share: 'share', equity: 'equity' }[el.dataset.key] || 'revenue';
