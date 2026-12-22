@@ -1546,7 +1546,8 @@ html, body { overscroll-behavior-y: contain; }
 .arch-out { cursor: pointer; }
 .arch-out rect { stroke-width: 2; transition: all .25s; }
 .arch-out.success rect { fill: var(--success-soft); stroke: var(--success); } .arch-out.info rect { fill: var(--info-soft); stroke: var(--info); } .arch-out.purple rect { fill: var(--purple-soft); stroke: var(--purple); }
-.arch-out .t1 { font-size: 15px; font-weight: 700; fill: var(--text); } .arch-out .t2 { font-size: 11px; fill: var(--text-2); }
+.arch-out .t1 { font-size: 15px; font-weight: 700; fill: var(--text); } .arch-out .t3 { font-size: 14px; font-weight: 700; letter-spacing: .02em; }
+.arch-out.success .t3 { fill: var(--success); } .arch-out.info .t3 { fill: var(--info); } .arch-out.purple .t3 { fill: var(--purple); } .arch-out .t2 { font-size: 11px; fill: var(--text-2); }
 .arch-out.on rect, .arch-out:hover rect { stroke-width: 3.4; filter: drop-shadow(0 6px 14px rgba(15,23,42,.18)); }
 .arch-out:focus { outline: none; } .arch-out:focus-visible rect { stroke-width: 4; }
 .arch-pop-live { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px; margin-bottom: 16px; font-size: 13.5px; background: var(--neutral-soft); }
@@ -11140,8 +11141,9 @@ function archEngineSvg() {
       `<circle class="arch-dot ${o.tone}" r="4"><animateMotion dur="1.8s" begin="-${(i * 0.6).toFixed(2)}s" repeatCount="indefinite" path="${d2}"/></circle>`;
     nodes += `<g class="arch-out ${o.tone}${ARCH.pick === k ? ' on' : ''}" data-action="arch-pick" data-key="${k}" role="button" tabindex="0" aria-label="${esc(o.label)}">
       <rect x="770" y="${y - 34}" width="220" height="68" rx="16"/>
-      <text x="880" y="${y - 4}" text-anchor="middle" class="t1">${esc(o.label)}</text>
-      <text x="880" y="${y + 17}" text-anchor="middle" class="t2">Tap to explain</text></g>`;
+      <title>${esc(archBoxFigure(k).tip)} · tap to explain</title>
+      <text x="880" y="${y - 7}" text-anchor="middle" class="t1">${esc(o.label)}</text>
+      <text x="880" y="${y + 17}" text-anchor="middle" class="t3">${esc(archBoxFigure(k).text)}</text></g>`;
   });
   return `<svg class="arch-engine" viewBox="0 0 1180 ${H}" role="img" aria-label="Nine marketing functions feed the Marketing Management System, which drives Marketing Led Revenue, Market Share and Brand Equity, reported to the MD">
     ${paths}${dots}${nodes}
@@ -11153,8 +11155,25 @@ function archEngineSvg() {
       <text x="1118" y="${core.y - 4}" text-anchor="middle" class="t1">MD</text><text x="1118" y="${core.y + 18}" text-anchor="middle" class="t2">decisions</text></g>
     <text x="116" y="12" text-anchor="middle" class="arch-col">9 marketing functions</text>
     <text x="${core.x}" y="12" text-anchor="middle" class="arch-col">One system</text>
-    <text x="880" y="12" text-anchor="middle" class="arch-col">Three objectives</text>
+    <text x="880" y="12" text-anchor="middle" class="arch-col">Three objectives · tap to explain</text>
   </svg>`;
+}
+/* achievement against the baseline or target, for each objective's box in the diagram ("--" until it is reported) */
+function archBoxFigure(k) {
+  const d = ARCH.data, NA = '--';
+  if (k === 'revenue') {
+    const m = d && d.revenue ? archRevMonth(d.revenue.months || []) : '';
+    const t = m ? archRevTotal(d.revenue, m) : 0;
+    return { text: NA + ' / ' + (t ? archFmt(t) + ' Cr' : NA), tip: 'Revenue achieved' + (m ? ' in ' + archMonthLabel(m) : '') + ' against the target' + (t ? ' of BDT ' + archFmt(t) + ' Cr' : '') };
+  }
+  if (k === 'share') {
+    const best = d && d.share && d.share.length ? d.share.slice().sort((a, b) => b.series[b.series.length - 1][1] - a.series[a.series.length - 1][1])[0] : null;
+    const v = best ? best.series[best.series.length - 1][1] : null;
+    return { text: (v != null ? archFmt(v) + '%' : NA) + ' \u2192 ' + NA + '%', tip: 'Market share now' + (best ? ' (' + best.brand + ', ' + archFmt(v) + '%)' : '') + ' and the share achieved' };
+  }
+  const b = d && d.equity ? (d.equity.brands || []) : [];
+  const avg = b.length ? Math.round(b.reduce((a, x) => a + x.health, 0) / b.length) : null;
+  return { text: (avg != null ? String(avg) : NA) + ' \u2192 ' + NA, tip: 'Brand health now' + (avg != null ? ' (' + avg + '/100 average)' : '') + ' and the health achieved' };
 }
 function archHeadline(k) {
   const d = ARCH.data;
