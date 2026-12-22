@@ -392,8 +392,9 @@ create policy docs_delete on public.docs for delete to authenticated using (app.
 
 -- fn_ops (function operations):
 --   read   — that function + oversight / leadership / admin
---   add    — members of that function (recorded as the creator)
---   change — the creator, or the lead of that function
+--   add    — members of that function (recorded as the creator); Strategic Planning for any function
+--   change — the creator, or the lead of that function; Strategic Planning for any function
+-- (leadership is view-only throughout)
 drop policy if exists ops_read   on public.fn_ops;
 drop policy if exists ops_insert on public.fn_ops;
 drop policy if exists ops_update on public.fn_ops;
@@ -401,12 +402,15 @@ drop policy if exists ops_delete on public.fn_ops;
 create policy ops_read on public.fn_ops for select to authenticated using (
   app.my_enroll() is not null and (fn = app.my_fn() or app.sees_all()));
 create policy ops_insert on public.fn_ops for insert to authenticated with check (
-  fn = app.my_fn() and created_by = app.my_enroll() and app.my_role() <> 'leadership');
+  (fn = app.my_fn() or app.my_fn() = 'sp') and created_by = app.my_enroll() and app.my_role() <> 'leadership');
 create policy ops_update on public.fn_ops for update to authenticated
-  using      (fn = app.my_fn() and (created_by = app.my_enroll() or app.my_role() = 'lead'))
-  with check (fn = app.my_fn() and (created_by = app.my_enroll() or app.my_role() = 'lead'));
+  using      ((fn = app.my_fn() and (created_by = app.my_enroll() or app.my_role() = 'lead'))
+              or (app.my_fn() = 'sp' and app.my_role() <> 'leadership'))
+  with check ((fn = app.my_fn() and (created_by = app.my_enroll() or app.my_role() = 'lead'))
+              or (app.my_fn() = 'sp' and app.my_role() <> 'leadership'));
 create policy ops_delete on public.fn_ops for delete to authenticated using (
-  fn = app.my_fn() and (created_by = app.my_enroll() or app.my_role() = 'lead'));
+  (fn = app.my_fn() and (created_by = app.my_enroll() or app.my_role() = 'lead'))
+  or (app.my_fn() = 'sp' and app.my_role() <> 'leadership'));
 
 -- audit_log: oversight and admin read; nobody writes directly.
 drop policy if exists audit_read on public.audit_log;

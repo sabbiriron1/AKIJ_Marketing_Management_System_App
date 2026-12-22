@@ -1616,6 +1616,11 @@ body.arch-present .arch-calc-side { top: 16px; }
 @media (prefers-reduced-motion: reduce) { .arch-sys-link { animation: none; } .arch-sys circle { display: none; } }
 .arch-sys-app { cursor: pointer; } .arch-sys-app:hover > rect { stroke-width: 3; } .arch-sys-app:focus { outline: none; } .arch-sys-app:focus-visible > rect { stroke-width: 4; }
 .arch-sys-app .s4 { font-size: 12px; font-weight: 700; fill: var(--c); text-decoration: underline; }
+.arch-swatch { display: inline-block; width: 12px; height: 12px; border-radius: 4px; vertical-align: -1px; }
+.arch-flow-num { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; color: #fff; font-weight: 700; font-size: 12px; }
+.arch-flow-preview { margin-top: 12px; padding: 8px; border: 1px solid var(--border); border-radius: 12px; }
+.arch-flow-preview .arch-flow { max-height: 470px; }
+.arch-flow-h4 { margin: 18px 0 8px; font-size: 14px; } .arch-flow-h4 .muted { font-weight: 500; font-size: 12.5px; }
 .arch-flow-sec { margin-top: 18px; padding-top: 16px; border-top: 1px dashed var(--border); scroll-margin-top: 8px; }
 .arch-flow-sec h3 { margin: 0 0 10px; font-size: 16px; color: var(--primary); } .arch-flow-sec h3 span { font-size: 12.5px; font-weight: 500; color: var(--text-2); margin-left: 6px; }
 .arch-flow-steps { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -7929,7 +7934,7 @@ function processForm(p) {
   });
 }
 
-function renderProcesses() {
+function renderProcesses(embedded) {
   const mk = marketingMetrics();
   const q = F('processes.q').toLowerCase();
   const fType = F('processes.type');
@@ -7969,7 +7974,7 @@ function renderProcesses() {
   }).join('');
 
   return `
-    ${pageHead('Operating model', 'Process Architecture', '11 processes — C1–C6 core + S1–S5 capability · one owner (A), one KPI family, one evidence record · Research & Insights is a sub-process of C1', addBtn('add-process', 'Process'))}
+    ${embedded ? '' : pageHead('Operating model', 'Process Architecture', '11 processes — C1–C6 core + S1–S5 capability · one owner (A), one KPI family, one evidence record · Research & Insights is a sub-process of C1', addBtn('add-process', 'Process'))}
     <div class="stat-grid">
       ${statCard('Processes', String(mk.processTotal), '6 core + 5 capability')}
       ${statCard('Charters signed', mk.charterSigned + ' / ' + mk.processTotal, mk.charterDraft + ' in draft')}
@@ -7995,6 +8000,161 @@ function renderProcesses() {
     </div>
     <div class="callout mt-16">${icon('clipboard', 18)}<div><strong>Research &amp; Insights is a sub-process of C1 — not a separate orphan process.</strong> All 11 processes carry one owner (A), one deputy, one process manager, one KPI family, one stage gate and one evidence record. Exception must be written by the accountable role and logged in the Control Tower.</div></div>
   `;
+}
+
+/* ---------------- Strategic Planning · Process Architecture tab ---------------- */
+function renderSpProcessTab() {
+  const f = archFlow(), can = canWriteDoc('strategy');
+  const nodeName = id => { const n = archFlowNodeOf(f, id); return n ? n.t : '(removed box)'; };
+  const used = id => f.steps.filter(st => (st.paths || []).some(pr => pr.includes(id))).length;
+  const move = (id, dir, label) => `<button type="button" class="icon-btn sm" data-action="flow-step-move" data-id="${esc(id)}" data-dir="${dir}" title="${label}" aria-label="${label}">${dir < 0 ? '↑' : '↓'}</button>`;
+  const stepRows = f.steps.map((st, i) => `<tr>
+      <td class="nowrap"><span class="arch-flow-num" style="background:${archColor(st.c)}">${i + 1}</span></td>
+      <td><div class="cell-title">${esc(st.t)}</div><div class="cell-sub">${esc(st.who || '')}${st.who && st.d ? ' — ' : ''}${esc(st.d || '')}</div></td>
+      <td>${(st.paths || []).map(pr => `<div class="nowrap">${esc(nodeName(pr[0]))} → ${esc(nodeName(pr[1]))}</div>`).join('') || '<span class="muted">No connections</span>'}</td>
+      ${can ? `<td class="right nowrap">${i > 0 ? move(st.id, -1, 'Move up') : ''}${i < f.steps.length - 1 ? move(st.id, 1, 'Move down') : ''}${iconBtn('flow-step-edit', st.id, 'edit', 'Edit process')}${iconBtn('flow-step-del', st.id, 'trash', 'Delete process', 'danger-hover')}</td>` : ''}
+    </tr>`).join('');
+  const nodeRows = f.nodes.slice().sort((a, b) => (a.row - b.row) || (a.col - b.col)).map(n => {
+    const role = /^#[0-9a-f]{6}$/i.test(String(n.c || ''));
+    return `<tr>
+      <td><div class="cell-title">${role ? `<span class="arch-swatch" style="background:${n.c}"></span> ` : ''}${esc(n.t)}</div><div class="cell-sub">${esc(n.s || '')}</div></td>
+      <td class="nowrap">Column ${n.col} · Row ${n.row}</td>
+      <td class="nowrap">${role ? 'Coloured (a role)' : 'Plain'}</td>
+      <td class="nowrap">${used(n.id)}</td>
+      ${can ? `<td class="right nowrap">${iconBtn('flow-node-edit', n.id, 'edit', 'Edit box')}${iconBtn('flow-node-del', n.id, 'trash', 'Delete box', 'danger-hover')}</td>` : ''}
+    </tr>`;
+  }).join('');
+  const actions = can ? `<div class="btn-row"><button type="button" class="btn primary" data-action="flow-step-add">${icon('plus', 15)}<span>Process</span></button><button type="button" class="btn" data-action="flow-node-add">${icon('plus', 15)}<span>Box</span></button><button type="button" class="btn" data-action="flow-reset">Reset to standard</button></div>` : '';
+  return `
+    <div class="card mt-16">
+      <div class="card-head"><div><h3>System flow</h3><p class="card-sub">The processes and boxes behind the animated flow in System Architecture → MMS system architecture. Every change shows there straight away.</p></div>${actions}</div>
+      <div class="arch-sys-wrap arch-flow-preview">${archFlowSvg()}</div>
+      ${can ? '' : `<div class="callout mt-16">${icon('shield', 18)}<div>Only Strategic Planning can change the system flow.</div></div>`}
+      <h4 class="arch-flow-h4">Processes <span class="muted">(${f.steps.length}) · the order here is the order of the steps</span></h4>
+      <div class="table-wrap"><table class="data-table">
+        <thead><tr><th scope="col">#</th><th scope="col">Process</th><th scope="col">Connections (direction)</th>${can ? '<th scope="col" class="right">Actions</th>' : ''}</tr></thead>
+        <tbody>${stepRows || `<tr><td colspan="4">${emptyState('clipboard', 'No processes yet', 'Add a process to start the flow.')}</td></tr>`}</tbody>
+      </table></div>
+      <h4 class="arch-flow-h4">Boxes <span class="muted">(${f.nodes.length}) · 4 columns × 4 rows</span></h4>
+      <div class="table-wrap"><table class="data-table">
+        <thead><tr><th scope="col">Box</th><th scope="col">Position</th><th scope="col">Look</th><th scope="col">Used in processes</th>${can ? '<th scope="col" class="right">Actions</th>' : ''}</tr></thead>
+        <tbody>${nodeRows}</tbody>
+      </table></div>
+    </div>
+    <div class="card mt-16">
+      <div class="card-head"><div><h3>Marketing processes</h3><p class="card-sub">C1–C6 core and S1–S5 capability processes, with owners, KPIs, stage gates and charters</p></div>${addBtn('add-process', 'Process')}</div>
+      ${renderProcesses(true)}
+    </div>`;
+}
+/* the flow Strategic Planning edits (a copy of the standard one the first time) */
+function archFlowEditable() {
+  if (!state.sysFlow || !Array.isArray(state.sysFlow.nodes) || !state.sysFlow.nodes.length || !Array.isArray(state.sysFlow.steps)) state.sysFlow = archFlowDefault();
+  return state.sysFlow;
+}
+function flowCanEdit() {
+  if (canWriteDoc('strategy')) return true;
+  toast('Only Strategic Planning can change the system flow.', 'warning');
+  return false;
+}
+function flowStepForm(id) {
+  if (!flowCanEdit()) return;
+  const f = archFlowEditable(), st = id ? f.steps.find(x => x.id === id) : null;
+  const opts = [{ value: '', label: '—' }].concat(f.nodes.map(n => ({ value: n.id, label: n.t })));
+  const values = { t: st ? st.t : '', who: st ? st.who : '', d: st ? st.d : '', c: archColor(st && st.c, '#2563eb') };
+  const pairs = [];
+  for (let k = 1; k <= 4; k++) {
+    const pr = st && st.paths && st.paths[k - 1];
+    values['from' + k] = pr ? pr[0] : ''; values['to' + k] = pr ? pr[1] : '';
+    pairs.push({ name: 'from' + k, label: 'Connection ' + k + ' · from', type: 'select', options: opts }, { name: 'to' + k, label: 'Connection ' + k + ' · to', type: 'select', options: opts });
+  }
+  openFormModal({
+    title: st ? 'Edit process' : 'Add process',
+    subtitle: 'Each connection is one moving line in the flow, running from one box to another.',
+    fields: [
+      { name: 't', label: 'Process name', type: 'text', required: true, placeholder: 'e.g. Sign off' },
+      { name: 'who', label: 'Who runs it', type: 'text', placeholder: 'e.g. Team leads' },
+      { name: 'c', label: 'Colour', type: 'color' },
+      { name: 'd', label: 'What happens', type: 'textarea', full: true, rows: 2 }
+    ].concat(pairs),
+    values,
+    submitLabel: st ? 'Save changes' : 'Add process',
+    onSubmit(v) {
+      const paths = [];
+      for (let k = 1; k <= 4; k++) if (v['from' + k] && v['to' + k] && v['from' + k] !== v['to' + k]) paths.push([v['from' + k], v['to' + k]]);
+      if (!paths.length) { toast('Add at least one connection, with a different box at each end.', 'warning'); return false; }
+      const rec = { t: v.t, who: v.who, d: v.d, c: archColor(v.c, '#2563eb'), paths };
+      if (st) { Object.assign(st, rec); toast('Process updated.'); }
+      else { f.steps.push(Object.assign({ id: uid('fs') }, rec)); toast('Process added.'); }
+      save(); renderView();
+    }
+  });
+}
+function flowNodeForm(id) {
+  if (!flowCanEdit()) return;
+  const f = archFlowEditable(), n = id ? f.nodes.find(x => x.id === id) : null;
+  const role = !!(n && /^#[0-9a-f]{6}$/i.test(String(n.c || '')));
+  const free = (() => { for (let r = 1; r <= 4; r++) for (let c = 1; c <= 4; c++) if (!f.nodes.some(x => +x.col === c && +x.row === r)) return [c, r]; return [1, 1]; })();
+  const nums = [1, 2, 3, 4].map(x => ({ value: String(x), label: String(x) }));
+  openFormModal({
+    title: n ? 'Edit box' : 'Add box',
+    subtitle: 'Boxes sit on a grid of 4 columns and 4 rows; the lines find their own way around them.',
+    fields: [
+      { name: 't', label: 'Box name', type: 'text', required: true, placeholder: 'e.g. Sign-off' },
+      { name: 's', label: 'Short line under the name', type: 'text', placeholder: 'e.g. approve · revise · reject' },
+      { name: 'col', label: 'Column (1 = left)', type: 'select', required: true, options: nums },
+      { name: 'row', label: 'Row (1 = top)', type: 'select', required: true, options: nums },
+      { name: 'role', label: 'Coloured box (a role or team)', type: 'checkbox' },
+      { name: 'c', label: 'Colour for a coloured box', type: 'color' }
+    ],
+    values: { t: n ? n.t : '', s: n ? n.s : '', col: String(n ? n.col : free[0]), row: String(n ? n.row : free[1]), role, c: archColor(n && n.c, '#2563eb') },
+    submitLabel: n ? 'Save changes' : 'Add box',
+    onSubmit(v) {
+      const col = +v.col, row = +v.row, clash = f.nodes.find(x => x !== n && +x.col === col && +x.row === row);
+      if (clash) { toast('"' + clash.t + '" is already in column ' + col + ', row ' + row + '. Pick a free spot.', 'warning'); return false; }
+      const rec = { t: v.t, s: v.s, col, row, c: v.role ? archColor(v.c, '#2563eb') : '' };
+      if (n) { Object.assign(n, rec); toast('Box updated.'); }
+      else { f.nodes.push(Object.assign({ id: uid('fb') }, rec)); toast('Box added.'); }
+      save(); renderView();
+    }
+  });
+}
+function flowAction(action, id, el) {
+  if (action === 'flow-step-add') return flowStepForm(null);
+  if (action === 'flow-step-edit') return flowStepForm(id);
+  if (action === 'flow-node-add') return flowNodeForm(null);
+  if (action === 'flow-node-edit') return flowNodeForm(id);
+  if (!flowCanEdit()) return;
+  const f = archFlowEditable();
+  if (action === 'flow-step-move') {
+    const i = f.steps.findIndex(x => x.id === id), j = i + (+el.dataset.dir || 0);
+    if (i < 0 || j < 0 || j >= f.steps.length) return;
+    const t = f.steps[i]; f.steps[i] = f.steps[j]; f.steps[j] = t;
+    save(); renderView(); return;
+  }
+  if (action === 'flow-step-del') {
+    const st = f.steps.find(x => x.id === id);
+    if (st) askDelete('process', st.t, () => { f.steps = f.steps.filter(x => x.id !== id); });
+    return;
+  }
+  if (action === 'flow-node-del') {
+    const n = f.nodes.find(x => x.id === id);
+    if (!n) return;
+    if (f.nodes.length <= 2) { toast('The flow needs at least two boxes.', 'warning'); return; }
+    askDelete('box', n.t + '" and its connections', () => {
+      f.nodes = f.nodes.filter(x => x.id !== id);
+      f.steps.forEach(st => { st.paths = (st.paths || []).filter(pr => !pr.includes(id)); });
+    });
+    return;
+  }
+  if (action === 'flow-reset') {
+    confirmDialog({
+      title: 'Reset the system flow?',
+      message: 'The processes and boxes go back to the standard flow. The changes made to them are lost.',
+      confirmLabel: 'Reset',
+      danger: true,
+      onConfirm: () => { state.sysFlow = archFlowDefault(); save(); renderView(); toast('System flow reset to the standard.'); }
+    });
+  }
 }
 
 /* ---------------- Brand Custodian Gateway ---------------- */
@@ -10597,7 +10757,7 @@ function reportsTo(e, boss) { const k = boss ? perfNameKey(boss.name) : ''; retu
 
 /* Sections each function owns elsewhere in the app (shown under the function in the sidebar). */
 const FN_SECTIONS = {
-  sp: [['objectives', 'Objectives & Risks', 'target'], ['processes', 'Process Architecture', 'clipboard'], ['framework', 'System Overview', 'file']],
+  sp: [],   /* Objectives & Risks and System Overview are hidden; Process Architecture is a tab on the Strategic Planning page */
   brand: [['gateway', 'Brand Custodian Gateway', 'building'], ['campaigns', 'Campaign & Scheme Register', 'send']],
   pr: [['pipeline', 'PR Pipeline', 'send'], ['coverage', 'Coverage & Sentiment', 'activity'], ['crisis', 'Crisis Center', 'alert'], ['stakeholders', 'Stakeholders & Media', 'users'], ['registry', 'Award Registry', 'trophy'], ['tracker', 'Award Tracker', 'flag']]
 };
@@ -10754,6 +10914,10 @@ function renderFnWorkspace(key) {
   const regs = FN_REGISTERS[key] || [];
   const view = 'fn-' + key;
   const tab = activeTab(view, regs[0] ? regs[0].id : '');
+  const pageTabs = key === 'sp' && regs[0] ? renderTabs(view, [{ id: regs[0].id, label: 'Workspace' }, { id: 'process', label: 'Process Architecture' }], tab === 'process' ? 'process' : regs[0].id) : '';
+  if (key === 'sp' && tab === 'process') {
+    return `${pageHead('Function workspace' + (myFnKey() === key ? ' · your function' : ''), fnName, 'Process Architecture: the processes that drive the system flow, and the marketing process register.')}${pageTabs}${renderSpProcessTab()}`;
+  }
   const reg = regs.find(r => r.id === tab) || regs[0];
   const st = fnOpsStats(key);
   const team = teamOf(fnName);
@@ -10787,6 +10951,7 @@ function renderFnWorkspace(key) {
 
   return `
     ${pageHead('Function workspace' + (mine ? ' · your function' : ''), fnName, esc(fn.owner) + ' · ' + fn.proc.join(' · ') + ' — log this function\'s operations here; daily JD tasks live in My Tasks.', addHtml)}
+    ${pageTabs}
     <div class="kpi-grid">
       ${kpiCard('clipboard', 'blue', 'Open items', st.open, st.list.length + ' logged in total')}
       ${kpiCard('alert', st.overdue ? 'red' : 'green', 'Overdue', st.overdue, st.overdue ? 'past due date and not done' : 'nothing overdue')}
@@ -11371,6 +11536,7 @@ function archSystemSvg() {
   </svg>`;
 }
 /* inside the MMS web app: every process runs at once; tap a step or a box to follow it */
+const ARCH_FLOW_X = [110, 380, 640, 900], ARCH_FLOW_Y = [72, 190, 308, 440], ARCH_FLOW_GAPS = [131, 249, 374];
 const ARCH_FLOW_NODES = {
   cbdo: { x: 110, y: 72, t: 'CBDO Office', s: 'leads and monitors', c: '#d97706' },
   tl: { x: 110, y: 190, t: 'Team leads', s: 'assign and sign off', c: '#2563eb' },
@@ -11396,55 +11562,109 @@ const ARCH_FLOW_STEPS = [
   { c: '#db2777', who: 'Strategic Planning', t: 'Runs governance', d: 'Strategic Planning manages the Governance and RACI rules that the whole system works by.', paths: [['sp', 'gov'], ['gov', 'sc']] },
   { c: '#dc2626', who: 'CBDO Office', t: 'Monitors', d: 'Scores and alerts roll up to the Control Tower, where the CBDO Office monitors every team.', paths: [['sc', 'ct'], ['ct', 'cbdo']] }
 ];
-/* links that would cross a box take the gaps between the rows instead of going over the top */
-const ARCH_FLOW_ROUTES = {
-  'cbdo>to': 'M200 62 L 290 62',
-  'ct>cbdo': 'M810 82 C 772 82, 772 131, 735 131 L 245 131 C 218 131, 218 84, 200 84',
-  'sp>aud': 'M200 452 L 550 452',
-  'sp>gov': 'M200 426 C 245 426, 245 374, 290 374 L 755 374 C 790 374, 790 440, 810 440'
-};
-function archFlowPath(a, b) {
-  const N = ARCH_FLOW_NODES, A = N[a], B = N[b], w = 90, h = 28, k = a + '>' + b;
-  if (ARCH_FLOW_ROUTES[k]) return ARCH_FLOW_ROUTES[k];
-  if (A.x === B.x) { const d = B.y > A.y ? 1 : -1; return `M${A.x} ${A.y + d * h} L ${B.x} ${B.y - d * h}`; }
-  const d = B.x > A.x ? 1 : -1, x1 = A.x + d * w, x2 = B.x - d * w, m = (x1 + x2) / 2;
-  return `M${x1} ${A.y} C ${m} ${A.y}, ${m} ${B.y}, ${x2} ${B.y}`;
+function archColor(c, fb) { return /^#[0-9a-f]{6}$/i.test(String(c || '')) ? c : (fb || '#64748b'); }
+function archNearest(list, v) { let k = 0; list.forEach((x, i) => { if (Math.abs(x - v) < Math.abs(list[k] - v)) k = i; }); return k + 1; }
+/* the standard flow; Strategic Planning's own version is saved as state.sysFlow */
+function archFlowDefault() {
+  return {
+    nodes: Object.keys(ARCH_FLOW_NODES).map(k => { const n = ARCH_FLOW_NODES[k]; return { id: k, t: n.t, s: n.s, c: n.c || '', col: archNearest(ARCH_FLOW_X, n.x), row: archNearest(ARCH_FLOW_Y, n.y) }; }),
+    steps: ARCH_FLOW_STEPS.map((st, i) => ({ id: 'st' + (i + 1), t: st.t, who: st.who, d: st.d, c: st.c, paths: st.paths.map(pr => pr.slice()) }))
+  };
+}
+function archFlow() {
+  const f = state.sysFlow;
+  return f && Array.isArray(f.nodes) && f.nodes.length && Array.isArray(f.steps) ? f : archFlowDefault();
+}
+function archFlowNodeOf(f, id) { return f.nodes.find(n => n.id === id) || null; }
+/* path helpers: a path is a list of segments ['M',x,y] ['L',x,y] ['C',x1,y1,x2,y2,x,y] */
+function archBez(p0, p1, p2, p3, t) { const u = 1 - t; return [0, 1].map(k => u * u * u * p0[k] + 3 * u * u * t * p1[k] + 3 * u * t * t * p2[k] + t * t * t * p3[k]); }
+function archSegPts(segs) {
+  const pts = [];
+  let cur = null;
+  segs.forEach(sg => {
+    if (sg[0] === 'M') { cur = [sg[1], sg[2]]; pts.push(cur); return; }
+    if (sg[0] === 'L') { const e = [sg[1], sg[2]]; for (let k = 1; k <= 16; k++) pts.push([cur[0] + (e[0] - cur[0]) * k / 16, cur[1] + (e[1] - cur[1]) * k / 16]); cur = e; return; }
+    const e = [sg[5], sg[6]]; for (let k = 1; k <= 24; k++) pts.push(archBez(cur, [sg[1], sg[2]], [sg[3], sg[4]], e, k / 24)); cur = e;
+  });
+  return pts;
+}
+function archSegD(segs) { return segs.map(sg => sg[0] + sg.slice(1).map(v => Math.round(v * 10) / 10).join(' ')).join(' '); }
+/* where every box sits and how each link runs: straight or curved where the way is clear,
+   otherwise through the gap between two rows (or beside a column) so no line crosses a box */
+function archFlowRoutes(f) {
+  const W = 90, H = 28, P = {};
+  f.nodes.forEach(n => { P[n.id] = { x: ARCH_FLOW_X[Math.min(4, Math.max(1, +n.col || 1)) - 1], y: ARCH_FLOW_Y[Math.min(4, Math.max(1, +n.row || 1)) - 1] }; });
+  const links = [];
+  f.steps.forEach((st, i) => (st.paths || []).forEach(([a, b], j) => { if (P[a] && P[b] && a !== b) links.push({ i, j, a, b }); }));
+  links.forEach(l => {
+    const A = P[l.a], B = P[l.b];
+    if (A.x === B.x) { l.sa = B.y > A.y ? 'B' : 'T'; l.sb = B.y > A.y ? 'T' : 'B'; }
+    else { l.sa = B.x > A.x ? 'R' : 'L'; l.sb = B.x > A.x ? 'L' : 'R'; }
+  });
+  const groups = {};
+  links.forEach(l => [['a', l.a, l.sa], ['b', l.b, l.sb]].forEach(([end, id, side]) => { (groups[id + side] = groups[id + side] || { side, list: [] }).list.push({ l, end }); }));
+  Object.keys(groups).forEach(g => {
+    const { side, list } = groups[g], horiz = side === 'L' || side === 'R';
+    const other = e => { const o = P[e.end === 'a' ? e.l.b : e.l.a]; return horiz ? o.y : o.x; };
+    list.sort((u, v) => other(u) - other(v));
+    const gap = horiz ? Math.min(14, 40 / Math.max(1, list.length - 1)) : 26;
+    list.forEach((e, k) => { e.l['o' + e.end] = (k - (list.length - 1) / 2) * gap; });
+  });
+  const pt = (id, side, off) => { const q = P[id]; return side === 'R' ? [q.x + W, q.y + off] : side === 'L' ? [q.x - W, q.y + off] : side === 'B' ? [q.x + off, q.y + H] : [q.x + off, q.y - H]; };
+  const hits = segs => archSegPts(segs).some(([x, y]) => Object.keys(P).some(k => { const q = P[k]; return x > q.x - W + 3 && x < q.x + W - 3 && y > q.y - H + 3 && y < q.y + H - 3; }));
+  links.forEach(l => {
+    const A = P[l.a], B = P[l.b], p1 = pt(l.a, l.sa, l.oa || 0), p2 = pt(l.b, l.sb, l.ob || 0), cands = [];
+    if (l.sa === 'R' || l.sa === 'L') {
+      const d = l.sa === 'R' ? 1 : -1, m = (p1[0] + p2[0]) / 2, mid = (p1[1] + p2[1]) / 2;
+      cands.push([['M', p1[0], p1[1]], ['C', m, p1[1], m, p2[1], p2[0], p2[1]]]);
+      if (Math.abs(p2[0] - p1[0]) >= 120) {
+        ARCH_FLOW_GAPS.slice().sort((u, v) => Math.abs(u - mid) - Math.abs(v - mid)).concat([16, 482]).forEach(g => cands.push([
+          ['M', p1[0], p1[1]], ['C', p1[0] + d * 30, p1[1], p1[0] + d * 30, g, p1[0] + d * 50, g], ['L', p2[0] - d * 50, g], ['C', p2[0] - d * 30, g, p2[0] - d * 30, p2[1], p2[0], p2[1]]]));
+      }
+    } else {
+      cands.push([['M', p1[0], p1[1]], ['L', p2[0], p2[1]]]);
+      const dy = B.y > A.y ? 1 : -1, right = A.x < ARCH_FLOW_X[3], lx = A.x + (right ? 132 : -132), ex = right ? W : -W;
+      const q1 = [A.x + ex, A.y + (l.oa || 0) * 0.3], q2 = [B.x + ex, B.y + (l.ob || 0) * 0.3];
+      cands.push([['M', q1[0], q1[1]], ['C', lx, q1[1], lx, q1[1], lx, q1[1] + dy * 34], ['L', lx, q2[1] - dy * 34], ['C', lx, q2[1], lx, q2[1], q2[0], q2[1]]]);
+    }
+    l.d = archSegD(cands.find(c => !hits(c)) || cands[0]);
+  });
+  return { P, links };
 }
 function archFlowSvg() {
-  const N = ARCH_FLOW_NODES;
+  const f = archFlow(), R = archFlowRoutes(f);
   let links = '', dots = '', nodes = '';
-  ARCH_FLOW_STEPS.forEach((st, i) => st.paths.forEach(([a, b], j) => {
-    const d = archFlowPath(a, b);
-    links += `<path class="arch-flow-link" data-step="${i}" style="stroke:${st.c}" d="${d}"/>`;
-    [0, 0.6].forEach(o => {
-      dots += `<circle class="arch-flow-dot" data-step="${i}" r="5" style="fill:${st.c}"><animateMotion dur="1.2s" begin="-${(o + j * 0.3).toFixed(2)}s" repeatCount="indefinite" path="${d}"/></circle>`;
-    });
-  }));
-  Object.keys(N).forEach(k => {
-    const n = N[k];
-    nodes += `<g class="arch-flow-node${n.c ? ' role' : ''}" data-node="${k}" data-action="arch-flow-node" role="button" tabindex="0" aria-label="${esc(n.t)}: show the processes it is part of" style="--c:${n.c || '#64748b'}"><rect x="${n.x - 90}" y="${n.y - 28}" width="180" height="56" rx="14"/>
-      <text x="${n.x}" y="${n.y - 3}" text-anchor="middle" class="s1">${esc(n.t)}</text><text x="${n.x}" y="${n.y + 15}" text-anchor="middle" class="s2">${esc(n.s)}</text></g>`;
+  R.links.forEach(l => {
+    const c = archColor(f.steps[l.i].c);
+    links += `<path class="arch-flow-link" data-step="${l.i}" style="stroke:${c}" d="${l.d}"/>`;
+    [0, 0.6].forEach(o => { dots += `<circle class="arch-flow-dot" data-step="${l.i}" r="5" style="fill:${c}"><animateMotion dur="1.2s" begin="-${(o + l.j * 0.3).toFixed(2)}s" repeatCount="indefinite" path="${l.d}"/></circle>`; });
   });
-  return `<svg class="arch-flow" viewBox="0 0 1010 490" role="img" aria-label="How work moves through the MMS web app: the CBDO Office assigns work to team leads, team leads assign tasks to employees, employees do activities and attach evidence, team leads sign off, scores build in the People Scorecard, Strategic Planning checks accuracy and runs governance, and the CBDO Office monitors through the Control Tower">${links}${dots}${nodes}</svg>`;
+  f.nodes.forEach(n => {
+    const q = R.P[n.id], role = /^#[0-9a-f]{6}$/i.test(String(n.c || ''));
+    nodes += `<g class="arch-flow-node${role ? ' role' : ''}" data-node="${esc(n.id)}" data-action="arch-flow-node" role="button" tabindex="0" aria-label="${esc(n.t)}: show the processes it is part of" style="--c:${archColor(n.c)}"><rect x="${q.x - 90}" y="${q.y - 28}" width="180" height="56" rx="14"/>
+      <text x="${q.x}" y="${q.y - 3}" text-anchor="middle" class="s1">${esc(n.t)}</text><text x="${q.x}" y="${q.y + 15}" text-anchor="middle" class="s2">${esc(n.s || '')}</text></g>`;
+  });
+  const said = f.steps.map(st => (st.who ? st.who + ': ' : '') + st.t).join('; ');
+  return `<svg class="arch-flow" viewBox="0 0 1010 490" role="img" aria-label="How work moves through the MMS web app. ${esc(said)}">${links}${dots}${nodes}</svg>`;
 }
 function archFlowApply() {
   const svg = $('.arch-flow');
   if (!svg) return;
-  const sel = ARCH.flowSel || null, all = !sel;
+  const f = archFlow(), sel = ARCH.flowSel || null, all = !sel;
   $$('.arch-flow-link, .arch-flow-dot', svg).forEach(e => {
     const on = all || sel.steps.has(+e.dataset.step);
     e.classList.toggle('dim', !on);
     e.classList.toggle('on', !all && on);
   });
   const hot = new Set();
-  if (!all) ARCH_FLOW_STEPS.forEach((st, i) => { if (sel.steps.has(i)) st.paths.forEach(pr => pr.forEach(k => hot.add(k))); });
-  const one = !all && !sel.node && sel.steps.size === 1 ? ARCH_FLOW_STEPS[[...sel.steps][0]] : null;
+  if (!all) f.steps.forEach((st, i) => { if (sel.steps.has(i)) (st.paths || []).forEach(pr => pr.forEach(k => hot.add(k))); });
+  const one = !all && !sel.node && sel.steps.size === 1 ? f.steps[[...sel.steps][0]] : null;
   $$('.arch-flow-node', svg).forEach(g => {
     const k = g.dataset.node;
     g.classList.toggle('hot', hot.has(k));
     g.classList.toggle('dim', !all && !hot.has(k));
     g.classList.toggle('picked', !all && sel.node === k);
-    g.style.setProperty('--h', one ? one.c : '#475569');
+    g.style.setProperty('--h', one ? archColor(one.c) : '#475569');
   });
   $$('.arch-flow-chip').forEach(b => {
     const on = b.dataset.step === 'all' ? all : (!all && sel.steps.has(+b.dataset.step));
@@ -11454,14 +11674,14 @@ function archFlowApply() {
   const cap = $('.arch-flow-cap');
   if (!cap) return;
   if (all) {
-    cap.innerHTML = `<span class="n all">${ARCH_FLOW_STEPS.length}</span><div><strong>The full system, running</strong><p>All ${ARCH_FLOW_STEPS.length} processes run at once, each in its own colour. Tap a step or a box to follow it; tap it again to see everything.</p></div>`;
+    cap.innerHTML = `<span class="n all">${f.steps.length}</span><div><strong>The full system, running</strong><p>All ${f.steps.length} processes run at once, each in its own colour. Tap a step or a box to follow it; tap it again to see everything.</p></div>`;
   } else if (one) {
     const i = [...sel.steps][0];
-    cap.innerHTML = `<span class="n" style="background:${one.c}">${i + 1}</span><div><strong style="color:${one.c}">${esc(one.who)} · ${esc(one.t)}</strong><p>${esc(one.d)}</p></div>`;
+    cap.innerHTML = `<span class="n" style="background:${archColor(one.c)}">${i + 1}</span><div><strong style="color:${archColor(one.c)}">${esc(one.who)} · ${esc(one.t)}</strong><p>${esc(one.d)}</p></div>`;
   } else {
-    const n = ARCH_FLOW_NODES[sel.node];
-    const list = [...sel.steps].sort((a, b) => a - b).map(i => `<span class="arch-flow-tag" style="--c:${ARCH_FLOW_STEPS[i].c}"><b>${i + 1}</b>${esc(ARCH_FLOW_STEPS[i].t)}</span>`).join('');
-    cap.innerHTML = `<span class="n" style="background:${n.c || '#475569'}">${icon('target', 15)}</span><div><strong style="color:${n.c || 'var(--text)'}">${esc(n.t)}</strong><p>Part of ${sel.steps.size} process${sel.steps.size === 1 ? '' : 'es'}: ${list}</p></div>`;
+    const n = archFlowNodeOf(f, sel.node) || { t: '', c: '' }, nc = /^#[0-9a-f]{6}$/i.test(String(n.c || '')) ? n.c : '';
+    const list = [...sel.steps].sort((a, b) => a - b).map(i => `<span class="arch-flow-tag" style="--c:${archColor(f.steps[i].c)}"><b>${i + 1}</b>${esc(f.steps[i].t)}</span>`).join('');
+    cap.innerHTML = `<span class="n" style="background:${nc || '#475569'}">${icon('target', 15)}</span><div><strong style="color:${nc || 'var(--text)'}">${esc(n.t)}</strong><p>Part of ${sel.steps.size} process${sel.steps.size === 1 ? '' : 'es'}: ${list}</p></div>`;
   }
 }
 function archFlowStep(v) {
@@ -11478,7 +11698,7 @@ function archFlowNode(k) {
   if (cur && cur.node === k) ARCH.flowSel = null;
   else {
     const steps = new Set();
-    ARCH_FLOW_STEPS.forEach((st, i) => { if (st.paths.some(pr => pr.includes(k))) steps.add(i); });
+    archFlow().steps.forEach((st, i) => { if ((st.paths || []).some(pr => pr.includes(k))) steps.add(i); });
     ARCH.flowSel = { steps, node: k };
   }
   archFlowApply();
@@ -11490,7 +11710,7 @@ function archSystemPop(view) {
   const L = ARCH_LAYERS;
   const legend = Object.keys(L).map(k => `<span class="arch-sys-key"><i style="background:${L[k].c}"></i>${esc(L[k].label)}</span>`).join('');
   const chips = `<button type="button" class="arch-flow-chip all" style="--c:#475569" data-action="arch-flow-step" data-step="all" aria-pressed="true">All processes</button>` +
-    ARCH_FLOW_STEPS.map((st, i) => `<button type="button" class="arch-flow-chip" style="--c:${st.c}" data-action="arch-flow-step" data-step="${i}" aria-pressed="false"><b>${i + 1}</b>${esc(st.t)}</button>`).join('');
+    archFlow().steps.map((st, i) => `<button type="button" class="arch-flow-chip" style="--c:${archColor(st.c)}" data-action="arch-flow-step" data-step="${i}" aria-pressed="false"><b>${i + 1}</b>${esc(st.t)}</button>`).join('');
   root.innerHTML = `
     <div class="modal-overlay" data-modal-overlay>
       <div class="modal arch-sys-pop" role="dialog" aria-modal="true" aria-labelledby="arch-sys-t">
@@ -12048,7 +12268,7 @@ const VIEWS = {
   dashboard: { title: 'Control Tower', render: renderDashboard },
   people: { title: 'People Scorecard', render: renderPeople },
   framework: { title: 'System Overview', render: renderFramework },
-  processes: { title: 'Process Architecture', render: renderProcesses },
+  processes: { title: 'Process Architecture', render: () => { ui.tabs['fn-sp'] = 'process'; return renderFnWorkspace('sp'); } },
   gateway: { title: 'Brand Custodian Gateway', render: renderGateway },
   campaigns: { title: 'Campaign & Scheme Register', render: renderCampaigns },
   pipeline: { title: 'PR Pipeline', render: renderPipeline },
@@ -12243,6 +12463,7 @@ function parseHash() {
   const h = (location.hash || '#/dashboard').replace(/^#\/?/, '');
   const parts = h.split('/');
   if (parts[0] === 'controls') { ui.view = 'governance'; ui.tabs.governance = 'policy'; return; }
+  if (parts[0] === 'processes') { ui.view = 'fn-sp'; ui.tabs['fn-sp'] = 'process'; return; }
   if (VIEWS[parts[0]]) {
     ui.view = parts[0];
     if (parts[1]) ui.tabs[parts[0]] = parts[1];
@@ -13063,6 +13284,8 @@ function handleAction(action, id, el) {
     /* Marketing collections */
     case 'add-process': processForm(null); return;
     case 'edit-process': { const p = find(state.processes); if (p) processForm(p); return; }
+    case 'flow-step-add': case 'flow-step-edit': case 'flow-step-move': case 'flow-step-del':
+    case 'flow-node-add': case 'flow-node-edit': case 'flow-node-del': case 'flow-reset': flowAction(el.dataset.action, id, el); return;
     case 'delete-process': { const p = find(state.processes); if (p) askDelete('process', p.name, () => { state.processes = state.processes.filter(x => x.id !== id); }); return; }
     case 'add-sbu': sbuForm(null); return;
     case 'edit-sbu': { const sb = find(state.sbus); if (sb) sbuForm(sb); return; }
@@ -27498,7 +27721,7 @@ const ROLE_LABELS = { employee: 'Employee', lead: 'Function Lead', oversight: 'S
 
 /* Which part of the app's data lives in which shared document, and who owns it. */
 const CLOUD_DOCS = {
-  strategy:   { fn: null,    label: 'Strategy (objectives, risks, processes)', keys: ['objectives', 'risks', 'processes'] },
+  strategy:   { fn: null,    label: 'Strategy (objectives, risks, processes, system flow)', keys: ['objectives', 'risks', 'processes', 'sysFlow'] },
   governance: { fn: null,    label: 'Governance & assurance', keys: ['meta', 'purpose', 'guardrails', 'orgContext', 'policy', 'reserved', 'targetPolicy', 'baseline', 'ncControls', 'competence', 'families', 'sources', 'roles', 'authorities', 'raci', 'charters', 'signoffs', 'audits', 'nonconformities', 'reviews', 'evidence'] },
   reference:  { fn: null,    label: 'Reference (holidays, glossary)', keys: ['glossary', 'holidays'] },
   martech:    { fn: null,    label: 'MarTech Stack', keys: ['martech'] },
@@ -27557,6 +27780,7 @@ function canWriteCalOf(name) {
 }
 function canWriteOp(op) {
   if (!cloudSignedIn()) return true;
+  if (op && cloud.me.function_key === 'sp' && myRole() !== 'leadership') return true;   /* Strategic Planning: every function */
   if (!op || op.fn !== cloud.me.function_key || myRole() === 'leadership') return false;
   return !op._by || op._by === cloud.me.enroll || myRole() === 'lead';
 }
