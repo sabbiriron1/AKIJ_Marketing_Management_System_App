@@ -19,7 +19,7 @@
   --border-strong: #cbd5e1;
   --text: #0f172a;
   --text-2: #475569;
-  --text-3: #8494ac;
+  --text-3: #5b6b82;
   --primary: #1d4ed8;
   --primary-2: #1e40af;
   --primary-soft: #eaf1ff;
@@ -27,7 +27,7 @@
   --sidebar-bg: #0a1c36;
   --sidebar-bg-2: #0d2547;
   --sidebar-text: #b8c7dd;
-  --sidebar-muted: #6f86a8;
+  --sidebar-muted: #8ea3c2;
   --success: #15803d;
   --success-soft: #dcfce7;
   --warning: #b45309;
@@ -55,14 +55,14 @@
   --border-strong: #33476d;
   --text: #e7eefb;
   --text-2: #a5b3cb;
-  --text-3: #6f81a1;
+  --text-3: #8496b6;
   --primary: #6b9bff;
   --primary-2: #8cb2ff;
   --primary-soft: rgba(107, 155, 255, .14);
   --sidebar-bg: #060c18;
   --sidebar-bg-2: #0b1629;
   --sidebar-text: #a9b9d2;
-  --sidebar-muted: #5d7397;
+  --sidebar-muted: #8da2c4;
   --success: #4ade80;
   --success-soft: rgba(74, 222, 128, .14);
   --warning: #fbbf24;
@@ -90,6 +90,13 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 body.modal-open { overflow: hidden; }
+/* a11y: skip link + baseline keyboard focus ring (low specificity, component styles still win) */
+.skip-link { position: fixed; left: 12px; top: -64px; z-index: 3000; padding: 10px 16px; border-radius: 8px; background: var(--primary); color: #fff; font-weight: 600; text-decoration: none; transition: top .12s ease; }
+.skip-link:focus, .skip-link:focus-visible { top: 12px; outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 5px var(--primary); text-decoration: none; }
+:where(a, button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])):focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+#view:focus, .modal:focus { outline: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
 h1, h2, h3, h4 { margin: 0; font-weight: 700; letter-spacing: -0.015em; color: var(--text); }
 p { margin: 0; }
 a { color: var(--primary); text-decoration: none; }
@@ -169,7 +176,7 @@ button { font-family: inherit; }
 .armms-tip::after { content: ''; position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; background: #e8c25a; transform: translate(-50%, -50%) rotate(45deg); box-shadow: 0 0 4px rgba(232, 194, 90, .6); }
 .armms-tip.top { top: -1px; } .armms-tip.bot { bottom: -2px; }
 .armms:hover .armms-mms { filter: drop-shadow(0 0 6px rgba(147, 197, 253, .45)); }
-.brand-sub { color: var(--sidebar-muted); font-size: 11.5px; letter-spacing: .02em; }
+.brand-sub { color: var(--sidebar-muted); font-size: 12px; letter-spacing: .02em; }
 
 .nav {
   flex: 1;
@@ -183,7 +190,7 @@ button { font-family: inherit; }
 .nav-section { margin-bottom: 14px; }
 .nav-title {
   padding: 6px 11px 5px;
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: .11em;
@@ -225,7 +232,7 @@ button { font-family: inherit; }
 .sidebar-foot {
   padding: 13px 18px;
   border-top: 1px solid rgba(255, 255, 255, .07);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.6;
   color: var(--sidebar-muted);
 }
@@ -276,7 +283,7 @@ button { font-family: inherit; }
   color: var(--primary);
   display: grid;
   place-items: center;
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 800;
 }
 .icon-btn.menu-btn { display: none; }
@@ -309,7 +316,7 @@ button { font-family: inherit; }
   flex-wrap: wrap;
 }
 .eyebrow {
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: .13em;
   text-transform: uppercase;
@@ -383,7 +390,7 @@ button { font-family: inherit; }
 
 /* Stat */
 .stat-card { padding: 15px 17px; }
-.stat-label { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--text-3); }
+.stat-label { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--text-3); }
 .stat-value { font-size: 25px; font-weight: 800; letter-spacing: -0.02em; margin-top: 5px; font-variant-numeric: tabular-nums; }
 .stat-value.tone-success { color: var(--success); }
 .stat-value.tone-warning { color: var(--warning); }
@@ -461,7 +468,7 @@ button { font-family: inherit; }
   gap: 4px;
   padding: 2.5px 8px;
   border-radius: 999px;
-  font-size: 11.2px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: .01em;
   white-space: nowrap;
@@ -533,8 +540,8 @@ button { font-family: inherit; }
 .obj-stmt { font-size: 12.2px; color: var(--text-2); margin-top: 2px; }
 .obj-val { text-align: right; flex-shrink: 0; }
 .obj-val strong { display: block; font-size: 15px; font-variant-numeric: tabular-nums; }
-.obj-val span { font-size: 11.2px; color: var(--text-3); white-space: nowrap; }
-.obj-meta { display: flex; justify-content: space-between; gap: 10px; margin-top: 5px; font-size: 11.5px; color: var(--text-3); }
+.obj-val span { font-size: 12px; color: var(--text-3); white-space: nowrap; }
+.obj-meta { display: flex; justify-content: space-between; gap: 10px; margin-top: 5px; font-size: 12px; color: var(--text-3); }
 .obj-edit-row { display: flex; gap: 26px; margin-bottom: 12px; }
 .obj-edit-row > div { display: flex; flex-direction: column; gap: 2px; }
 .obj-edit-row b { font-size: 16px; font-variant-numeric: tabular-nums; }
@@ -647,7 +654,7 @@ input:focus, select:focus, textarea:focus {
 .data-table th {
   text-align: left;
   padding: 10px 13px;
-  font-size: 10.8px;
+  font-size: 12px;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: .07em;
@@ -762,7 +769,7 @@ td .empty { padding: 26px 16px; }
   border-radius: 999px;
   background: var(--neutral-soft);
   color: var(--text-2);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   display: inline-grid;
   place-items: center;
@@ -802,7 +809,7 @@ td .empty { padding: 26px 16px; }
 .stake-title { flex: 1; min-width: 0; }
 .stake-name { font-weight: 700; font-size: 14px; line-height: 1.3; }
 .stake-row { display: grid; grid-template-columns: 74px 1fr; gap: 10px; font-size: 12.8px; padding-top: 8px; border-top: 1px solid var(--border); }
-.stake-row .label { color: var(--text-3); font-weight: 700; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; padding-top: 1px; }
+.stake-row .label { color: var(--text-3); font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; padding-top: 1px; }
 .card-actions { display: flex; align-items: center; gap: 2px; margin-top: -4px; }
 
 .statement-card { display: flex; flex-direction: column; }
@@ -824,7 +831,7 @@ td .empty { padding: 26px 16px; }
   background: var(--primary-soft);
   color: var(--primary);
   font-weight: 800;
-  font-size: 11.5px;
+  font-size: 12px;
   letter-spacing: .04em;
   margin-bottom: 8px;
 }
@@ -846,22 +853,22 @@ td .empty { padding: 26px 16px; }
 .check-list strong { color: var(--text); }
 .kv { display: flex; flex-direction: column; gap: 3px; margin-bottom: 11px; }
 .kv:last-child { margin-bottom: 0; }
-.kv > span { font-size: 10.8px; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; color: var(--text-3); }
+.kv > span { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; color: var(--text-3); }
 .kv p { font-size: 13px; color: var(--text-2); line-height: 1.55; }
 .kv strong { color: var(--text); }
 .pdca { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .pdca > div { border: 1px solid var(--border); background: var(--surface-2); border-radius: 10px; padding: 9px 11px; display: flex; flex-direction: column; gap: 2px; }
 .pdca b { font-size: 12.5px; color: var(--primary); }
-.pdca span { font-size: 11.5px; color: var(--text-2); }
+.pdca span { font-size: 12px; color: var(--text-2); }
 
 /* RACI Matrix — graphic matrix view */
 .raci-legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 10px; }
 .raci-legend-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 11px; background: var(--surface-2); }
 .raci-legend-item > div { flex: 1; min-width: 0; }
 .raci-legend-item b { display: block; font-size: 13px; }
-.raci-legend-item .desc { font-size: 11.5px; color: var(--text-2); }
-.raci-count { display: inline-grid; place-items: center; min-width: 30px; height: 22px; padding: 0 7px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); font-size: 11px; font-weight: 800; color: var(--text-2); }
-.raci-code { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; font-size: 11.5px; font-weight: 800; flex-shrink: 0; }
+.raci-legend-item .desc { font-size: 12px; color: var(--text-2); }
+.raci-count { display: inline-grid; place-items: center; min-width: 30px; height: 22px; padding: 0 7px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); font-size: 12px; font-weight: 800; color: var(--text-2); }
+.raci-code { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; font-size: 12px; font-weight: 800; flex-shrink: 0; }
 .raci-code.R { background: var(--info-soft); color: var(--info); }
 .raci-code.A { background: var(--purple-soft); color: var(--purple); }
 .raci-code.C { background: var(--warning-soft); color: var(--warning); }
@@ -873,7 +880,7 @@ td .empty { padding: 26px 16px; }
 .raci-role { display: inline-flex; align-items: center; gap: 7px; padding: 4px 10px 4px 5px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface-2); font-family: inherit; font-size: 12.3px; font-weight: 600; color: var(--text); cursor: pointer; transition: border-color .14s ease, background .14s ease, box-shadow .14s ease, color .14s ease; }
 .raci-role:hover { border-color: var(--primary); background: var(--primary-soft); }
 .raci-role.active { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 20%, transparent); }
-.raci-role .raci-code { width: auto; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 7px; font-size: 10.5px; background: var(--primary-soft); color: var(--primary); }
+.raci-role .raci-code { width: auto; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 7px; font-size: 12px; background: var(--primary-soft); color: var(--primary); }
 .raci-role.active .raci-code { background: var(--primary); color: #fff; }
 .raci-role.all-role .raci-code { background: var(--text-2); color: var(--surface); }
 .raci-role.all-role.active { box-shadow: 0 0 0 2px color-mix(in srgb, var(--text-2) 20%, transparent); border-color: var(--text-2); color: var(--text); background: var(--surface); }
@@ -891,26 +898,26 @@ td .empty { padding: 26px 16px; }
 .raci-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
 .raci-matrix-card .raci-head { margin-bottom: 0; padding: 15px 18px 14px; border-bottom: 1px solid var(--border); background: linear-gradient(90deg, var(--raci-accent-soft), transparent 60%); }
 .raci-title-wrap { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.raci-badge { display: inline-flex; align-items: center; justify-content: center; padding: 6px 10px; border-radius: 10px; background: var(--raci-accent, var(--primary)); color: #fff; font-size: 10.5px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; white-space: nowrap; box-shadow: 0 5px 12px -6px var(--raci-accent, var(--primary)); }
+.raci-badge { display: inline-flex; align-items: center; justify-content: center; padding: 6px 10px; border-radius: 10px; background: var(--raci-accent, var(--primary)); color: #fff; font-size: 12px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; white-space: nowrap; box-shadow: 0 5px 12px -6px var(--raci-accent, var(--primary)); }
 [data-theme="dark"] .raci-badge { color: #08111f; }
 .raci-title-wrap h3 { font-size: 15.5px; }
 .raci-meta { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; }
-.raci-meta-chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); font-size: 11.5px; font-weight: 600; color: var(--text-2); white-space: nowrap; }
-.raci-meta-chip b { color: var(--text-3); font-size: 9.8px; text-transform: uppercase; letter-spacing: .06em; }
-.raci-mini-code { display: inline-grid; place-items: center; min-width: 26px; height: 21px; padding: 0 5px; border-radius: 6px; background: var(--raci-accent-soft, var(--primary-soft)); color: var(--raci-accent, var(--primary)); font-size: 10.2px; font-weight: 800; }
+.raci-meta-chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); font-size: 12px; font-weight: 600; color: var(--text-2); white-space: nowrap; }
+.raci-meta-chip b { color: var(--text-3); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
+.raci-mini-code { display: inline-grid; place-items: center; min-width: 26px; height: 21px; padding: 0 5px; border-radius: 6px; background: var(--raci-accent-soft, var(--primary-soft)); color: var(--raci-accent, var(--primary)); font-size: 12px; font-weight: 800; }
 .raci-scroll { overflow-x: auto; padding: 14px 18px 18px; }
 .raci-table { width: 100%; min-width: 720px; border-collapse: separate; border-spacing: 0; font-size: 12.8px; }
-.raci-table th { text-align: center; vertical-align: middle; min-width: 54px; padding: 9px 6px; background: var(--surface-2); border-bottom: 1px solid var(--border); color: var(--text-3); font-size: 10.8px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.raci-table th { text-align: center; vertical-align: middle; min-width: 54px; padding: 9px 6px; background: var(--surface-2); border-bottom: 1px solid var(--border); color: var(--text-3); font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
 .raci-table th.step-col { text-align: left; min-width: 235px; padding-left: 14px; border-top-left-radius: 10px; }
 .raci-table th.role-col:last-child { border-top-right-radius: 10px; }
 .tabs.subtabs { margin-top: 4px; }
 .tabs.subtabs .tab { font-size: 12.5px; }
-.raci-col-code { display: inline-grid; place-items: center; min-width: 31px; height: 25px; padding: 0 6px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); color: var(--text-2); font-size: 10.4px; font-weight: 800; letter-spacing: .03em; }
+.raci-col-code { display: inline-grid; place-items: center; min-width: 31px; height: 25px; padding: 0 6px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); color: var(--text-2); font-size: 12px; font-weight: 800; letter-spacing: .03em; }
 .raci-table td { text-align: center; vertical-align: middle; min-width: 54px; padding: 9px 6px; border-bottom: 1px solid var(--border); transition: background .12s ease, opacity .15s ease; }
 .raci-table tbody tr:last-child td { border-bottom: none; }
 .raci-table tbody tr:hover td { background: var(--surface-2); }
 .raci-table td.raci-step { text-align: left; padding-left: 10px; font-size: 12.8px; font-weight: 600; color: var(--text); white-space: normal; }
-.raci-step-num { display: inline-grid; place-items: center; width: 23px; height: 23px; border-radius: 7px; background: var(--raci-accent-soft, var(--primary-soft)); color: var(--raci-accent, var(--primary)); font-size: 11px; font-weight: 800; margin-right: 8px; vertical-align: middle; }
+.raci-step-num { display: inline-grid; place-items: center; width: 23px; height: 23px; border-radius: 7px; background: var(--raci-accent-soft, var(--primary-soft)); color: var(--raci-accent, var(--primary)); font-size: 12px; font-weight: 800; margin-right: 8px; vertical-align: middle; }
 .raci-step-text { vertical-align: middle; }
 .raci-table .raci-code { width: 28px; height: 28px; border-radius: 9px; font-size: 12px; box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 18%, transparent); }
 .raci-table td.cell-R { background: color-mix(in srgb, var(--info) 6%, transparent); }
@@ -938,10 +945,10 @@ td .empty { padding: 26px 16px; }
 .charter-purpose { font-size: 13.6px; line-height: 1.65; color: var(--text-2); max-width: 1100px; }
 .charter-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
 .charter-sum-card { padding: 14px 16px; }
-.charter-sum-label { font-size: 10.6px; font-weight: 800; text-transform: uppercase; letter-spacing: .07em; color: var(--text-3); }
+.charter-sum-label { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .07em; color: var(--text-3); }
 .charter-sum-value { margin-top: 4px; font-size: 14.5px; font-weight: 700; line-height: 1.4; }
 .charter-sum-value.small { font-size: 12.6px; font-weight: 600; color: var(--text-2); }
-.charter-sum-sub { margin-top: 3px; font-size: 11.5px; color: var(--text-2); }
+.charter-sum-sub { margin-top: 3px; font-size: 12px; color: var(--text-2); }
 .charter-section-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 20px 2px 10px; flex-wrap: wrap; }
 .charter-section-title h2 { font-size: 16px; }
 .charter-areas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
@@ -980,7 +987,7 @@ td .empty { padding: 26px 16px; }
 .cal-count-pill { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2); font-size: 12px; font-weight: 600; color: var(--text-2); white-space: nowrap; }
 .cal-count-pill .icon { color: var(--primary); }
 .cal-weekdays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin-bottom: 5px; padding: 0 1px; }
-.cal-weekday { padding: 5px 8px; font-size: 10.5px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; color: var(--text-3); text-align: center; }
+.cal-weekday { padding: 5px 8px; font-size: 12px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; color: var(--text-3); text-align: center; }
 .cal-weekday.weekend { color: color-mix(in srgb, var(--text-3) 70%, var(--danger)); }
 .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; background: var(--border); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
 .cal-day { background: var(--surface); min-height: 122px; min-width: 0; padding: 7px 8px 9px; display: flex; flex-direction: column; gap: 5px; cursor: pointer; transition: background .14s ease, box-shadow .14s ease; position: relative; }
@@ -994,9 +1001,9 @@ td .empty { padding: 26px 16px; }
 .cal-day.today .cal-day-num { background: var(--primary); color: #fff; box-shadow: 0 3px 8px -3px var(--primary); }
 .cal-day-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; row-gap: 2px; }
 .cal-day-num { width: 25px; height: 25px; display: inline-grid; place-items: center; border-radius: 50%; font-size: 12.5px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; flex-shrink: 0; }
-.cal-today-tag { font-size: 9.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .07em; color: var(--primary); }
+.cal-today-tag { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .07em; color: var(--primary); }
 .cal-events { display: flex; flex-direction: column; gap: 4px; overflow: hidden; }
-.cal-event { display: flex; align-items: center; gap: 5px; padding: 4px 7px; border-radius: 7px; border-left: 3px solid var(--cc-border, var(--text-3)); background: var(--cc-bg, var(--neutral-soft)); color: var(--cc-text, var(--text-2)); font-size: 11px; font-weight: 650; line-height: 1.3; cursor: pointer; overflow: hidden; box-shadow: 0 1px 1px rgba(15, 23, 42, .04); transition: transform .12s ease, box-shadow .12s ease, filter .12s ease; }
+.cal-event { display: flex; align-items: center; gap: 5px; padding: 4px 7px; border-radius: 7px; border-left: 3px solid var(--cc-border, var(--text-3)); background: var(--cc-bg, var(--neutral-soft)); color: var(--cc-text, var(--text-2)); font-size: 12px; font-weight: 650; line-height: 1.3; cursor: pointer; overflow: hidden; box-shadow: 0 1px 1px rgba(15, 23, 42, .04); transition: transform .12s ease, box-shadow .12s ease, filter .12s ease; }
 .cal-event:hover { filter: brightness(.97); transform: translateY(-1px); box-shadow: 0 4px 9px -4px rgba(15, 23, 42, .25); }
 .cal-event-title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cal-event-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; margin-left: auto; background: #94a3b8; box-shadow: 0 0 0 2px color-mix(in srgb, var(--surface) 65%, transparent); }
@@ -1005,9 +1012,9 @@ td .empty { padding: 26px 16px; }
 .cal-event-dot.danger { background: #ef4444; }
 .cal-event-dot.info { background: #3b82f6; }
 .cal-event-dot.neutral { background: #94a3b8; }
-.cal-more { display: inline-flex; align-items: center; width: fit-content; padding: 1px 5px; border-radius: 6px; font-size: 10.5px; font-weight: 700; color: var(--text-2); background: transparent; cursor: pointer; transition: background .12s ease, color .12s ease; }
+.cal-more { display: inline-flex; align-items: center; width: fit-content; padding: 1px 5px; border-radius: 6px; font-size: 12px; font-weight: 700; color: var(--text-2); background: transparent; cursor: pointer; transition: background .12s ease, color .12s ease; }
 .cal-more:hover { background: var(--primary-soft); color: var(--primary); }
-.cal-legend { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 13px; font-size: 11.8px; color: var(--text-2); }
+.cal-legend { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 13px; font-size: 12px; color: var(--text-2); }
 .cal-legend span { display: inline-flex; align-items: center; gap: 5px; }
 .cal-legend i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
 .day-act-wrap { display: flex; align-items: flex-start; gap: 8px; }
@@ -1043,7 +1050,7 @@ td .empty { padding: 26px 16px; }
 }
 .field textarea { resize: vertical; min-height: 64px; line-height: 1.5; }
 .field input.invalid, .field select.invalid, .field textarea.invalid { border-color: var(--danger); background: var(--danger-soft); }
-.hint { font-size: 11.5px; color: var(--text-3); line-height: 1.4; }
+.hint { font-size: 12px; color: var(--text-3); line-height: 1.4; }
 .check-field {
   display: flex;
   align-items: flex-start;
@@ -1219,9 +1226,9 @@ td .empty { padding: 26px 16px; }
   .content { padding: 16px 13px 52px; }
   .toast { max-width: 300px; }
   .cal-day { min-height: 68px; padding: 4px 4px 6px; gap: 3px; }
-  .cal-day-num { width: 21px; height: 21px; font-size: 11px; }
+  .cal-day-num { width: 21px; height: 21px; font-size: 12px; }
   .cal-today-tag { display: none; }
-  .cal-weekday { font-size: 9.5px; padding: 2px; }
+  .cal-weekday { font-size: 12px; padding: 2px; }
   .cal-event { padding: 0; height: 6px; border-left: none; border-radius: 3px; box-shadow: none; }
   .cal-event:hover { transform: none; box-shadow: none; }
   .cal-event-title, .cal-event-dot { display: none; }
@@ -1233,7 +1240,7 @@ td .empty { padding: 26px 16px; }
   .cal-undated-item { flex-wrap: wrap; }
 }
 
-  .cal-day-hrs{display:inline-flex;align-items:center;font-size:10px;font-weight:700;color:var(--text-3);background:var(--surface-2);border:1px solid var(--border);border-radius:999px;padding:0 6px;line-height:16px;margin-left:4px}
+  .cal-day-hrs{display:inline-flex;align-items:center;font-size:12px;font-weight:700;color:var(--text-3);background:var(--surface-2);border:1px solid var(--border);border-radius:999px;padding:0 6px;line-height:16px;margin-left:4px}
 .cal-day-hrs.good{color:var(--success);background:var(--success-soft);border-color:transparent}
 .cal-day-hrs.warn{color:var(--warning);background:var(--warning-soft);border-color:transparent}
 .profile-select{appearance:none;background:var(--surface);border:1px solid var(--border-strong);border-radius:999px;color:var(--text);font-family:var(--font);font-size:12.5px;font-weight:600;padding:7px 30px 7px 14px;cursor:pointer;max-width:240px;background-image:linear-gradient(45deg,transparent 50%,var(--text-3) 50%),linear-gradient(135deg,var(--text-3) 50%,transparent 50%);background-position:calc(100% - 15px) 50%,calc(100% - 11px) 50%;background-size:4px 4px,4px 4px;background-repeat:no-repeat}
@@ -1271,7 +1278,7 @@ button.nav-title:hover { color: #fff; background: rgba(255,255,255,.04); }
 .nav-caret:hover { background: rgba(255,255,255,.07); color: #fff; }
 .nav-sub { margin: 0 0 4px 18px; padding-left: 8px; border-left: 1px solid rgba(255,255,255,.08); }
 .nav-item.sub { font-size: 12.6px; padding: 6px 10px; }
-.nav-tag { margin-left: auto; flex: 0 0 auto; font-size: 9.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; padding: 2px 6px; border-radius: 999px; background: rgba(56,189,248,.18); color: #7dd3fc; }
+.nav-tag { margin-left: auto; flex: 0 0 auto; font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; padding: 2px 6px; border-radius: 999px; background: rgba(56,189,248,.18); color: #7dd3fc; }
 
 /* ---- v2.1: employee search (top bar) ---- */
 .emp-picker { position: relative; width: 260px; max-width: 100%; }
@@ -1284,7 +1291,7 @@ button.nav-title:hover { color: #fff; background: rgba(255,255,255,.04); }
 .emp-opt.current .emp-name::after { content: " · current"; color: var(--text-3); font-weight: 500; }
 .emp-name { font-size: 13px; font-weight: 600; color: var(--text); }
 .emp-name mark { background: color-mix(in srgb, #facc15 45%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
-.emp-meta { font-size: 11.5px; color: var(--text-3); margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.emp-meta { font-size: 12px; color: var(--text-3); margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .emp-empty { padding: 12px; font-size: 12.5px; color: var(--text-3); }
 @media (max-width: 720px) { .emp-picker { width: 160px; } }
 @media (max-width: 420px) { .emp-picker { width: 128px; } }
@@ -1295,7 +1302,7 @@ button.nav-title:hover { color: #fff; background: rgba(255,255,255,.04); }
 .pager-card { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); text-decoration: none; transition: border-color .14s ease, box-shadow .14s ease; }
 .pager-card:hover { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); text-decoration: none; }
 .pager-card.next { text-align: right; grid-column: 2; }
-.pager-dir { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--primary); }
+.pager-dir { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--primary); }
 .pager-label { font-size: 15px; font-weight: 700; }
 .pager-group { font-size: 12px; color: var(--text-3); }
 .pager-hint { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; margin-top: 16px; font-size: 12.5px; color: var(--text-3); }
@@ -1322,14 +1329,14 @@ html, body { overscroll-behavior-y: contain; }
 .tour-pop { position: fixed; z-index: 1502; width: 340px; max-width: calc(100vw - 24px); background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow-lg); padding: 16px 18px 14px; }
 .tour-pop h3 { margin: 4px 0 6px; font-size: 16px; }
 .tour-pop p { margin: 0; font-size: 13.5px; line-height: 1.55; color: var(--text-2); }
-.tour-step { font-size: 11.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--primary); }
+.tour-step { font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--primary); }
 .tour-dots { display: flex; gap: 4px; margin-top: 12px; flex-wrap: wrap; }
 .tour-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--border); }
 .tour-dots i.on { background: var(--primary); }
 .tour-actions { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
 .tour-actions .grow { flex: 1; }
 .combo-list { position: fixed; z-index: 130; overflow-y: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow-lg); padding: 4px; }
-.combo-group { padding: 7px 10px 3px; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--text-3); }
+.combo-group { padding: 7px 10px 3px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--text-3); }
 .combo-opt { padding: 7px 10px; border-radius: 7px; font-size: 13px; color: var(--text); cursor: pointer; }
 .combo-opt.active { background: var(--primary-soft); }
 .combo-opt.selected { font-weight: 700; }
@@ -1338,13 +1345,13 @@ html, body { overscroll-behavior-y: contain; }
 .multi-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
 .multi-chips:empty { display: none; }
 .multi-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 10px; border-radius: 999px; background: var(--primary-soft); color: var(--text); font-size: 12.5px; }
-.multi-chip button { border: 0; background: none; color: var(--text-3); cursor: pointer; width: 20px; height: 20px; border-radius: 50%; font-size: 14px; line-height: 1; }
+.multi-chip button { border: 0; background: none; color: var(--text-3); cursor: pointer; width: 24px; height: 24px; border-radius: 50%; font-size: 14px; line-height: 1; }
 .multi-chip button:hover { background: var(--surface-2); color: var(--text); }
 .multi-clear { border: 0; background: none; color: var(--primary); font: inherit; font-size: 12px; cursor: pointer; padding: 3px 6px; }
 .combo-opt.multi-opt { display: flex; align-items: center; gap: 8px; }
-.combo-opt.multi-opt .mbox { width: 16px; height: 16px; flex: none; border: 1.5px solid var(--border-strong, var(--text-3)); border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; color: #fff; }
+.combo-opt.multi-opt .mbox { width: 16px; height: 16px; flex: none; border: 1.5px solid var(--border-strong, var(--text-3)); border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; color: #fff; }
 .combo-opt.multi-opt.on .mbox { background: var(--primary); border-color: var(--primary); }
-.combo-opt.multi-opt .msub { margin-left: auto; font-size: 11.5px; color: var(--text-3); }
+.combo-opt.multi-opt .msub { margin-left: auto; font-size: 12px; color: var(--text-3); }
 /* ---- v2.1: function workspaces ---- */
 .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 @media (max-width: 1024px) { .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -1362,7 +1369,7 @@ html, body { overscroll-behavior-y: contain; }
 .mt-tech .mt-cat{font-weight:700;font-size:12.6px;display:flex;align-items:center;gap:8px;justify-content:space-between}
 .mt-tech .mt-tools{font-size:12px;color:var(--text-2);line-height:1.5}
 .mt-tech .mt-tools b{color:var(--text);font-weight:600}
-.overview-sec{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.07em;color:var(--text-3);margin:16px 0 8px}
+.overview-sec{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.07em;color:var(--text-3);margin:16px 0 8px}
 
     /* ---------- v2.4: sign-in & roles ---------- */
     .mb-16 { margin-bottom: 16px; }
@@ -1386,7 +1393,7 @@ html, body { overscroll-behavior-y: contain; }
       background-image: linear-gradient(rgba(96, 165, 250, .07) 1px, transparent 1px), linear-gradient(90deg, rgba(96, 165, 250, .07) 1px, transparent 1px); background-size: 44px 44px;
       -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 30%, transparent 75%); mask-image: radial-gradient(circle at 50% 50%, #000 30%, transparent 75%); }
     .ao-head { position: relative; max-width: 620px; }
-    .ao-eyebrow { font-size: 11px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: #e8c25a; }
+    .ao-eyebrow { font-size: 12px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: #e8c25a; }
     .ao-head h2 { margin: 6px 0 6px; font-size: clamp(22px, 2.3vw, 30px); line-height: 1.15; color: #fff; letter-spacing: -.01em; }
     .ao-head p { margin: 0; font-size: 13.5px; line-height: 1.55; color: #9db4d8; }
     .ao-stage { position: relative; flex: 1 1 0; min-height: 0; margin: 8px 0 12px; perspective: 1200px; }
@@ -1418,11 +1425,11 @@ html, body { overscroll-behavior-y: contain; }
     .ao-info { position: relative; flex: none; display: grid; grid-template-columns: 1fr; gap: 14px; align-items: end; margin-top: 6px; }
     .ao-card { height: 128px; overflow-y: auto; }
     .ao-card { background: rgba(8, 24, 48, .72); border: 1px solid rgba(148, 197, 255, .18); border-radius: 14px; padding: 13px 16px; backdrop-filter: blur(6px); }
-    .ao-card .ao-k { font-size: 10.5px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #e8c25a; }
+    .ao-card .ao-k { font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #e8c25a; }
     .ao-card h3 { margin: 3px 0 4px; font-size: 16px; color: #fff; }
     .ao-card p { margin: 0; font-size: 12.8px; line-height: 1.5; color: #b6c9e8; }
     .ao-flows { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-    .ao-chip { font-size: 11.5px; padding: 3px 9px; border-radius: 999px; background: rgba(59, 130, 246, .16); border: 1px solid rgba(147, 197, 253, .25); color: #dbeafe; }
+    .ao-chip { font-size: 12px; padding: 3px 9px; border-radius: 999px; background: rgba(59, 130, 246, .16); border: 1px solid rgba(147, 197, 253, .25); color: #dbeafe; }
     .ao-chip.in { background: rgba(232, 194, 90, .12); border-color: rgba(232, 194, 90, .35); color: #fde9b0; }
     .ao-play { display: inline-flex; align-items: center; gap: 8px; border: 1px solid rgba(232, 194, 90, .55); background: linear-gradient(180deg, rgba(232, 194, 90, .22), rgba(232, 194, 90, .08));
       color: #fde9b0; border-radius: 999px; padding: 10px 16px; font: 600 13px/1 inherit; font-family: inherit; cursor: pointer; white-space: nowrap; }
@@ -1474,16 +1481,16 @@ html, body { overscroll-behavior-y: contain; }
     .cloud-user[hidden] { display: none; }
     .orders-bell { position: relative; }
     .orders-bell[hidden] { display: none; }
-    .orders-bell .bell-count { position: absolute; top: -3px; right: -3px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; background: var(--danger, #dc2626); color: #fff; font-size: 10.5px; font-weight: 700; line-height: 17px; text-align: center; }
+    .orders-bell .bell-count { position: absolute; top: -3px; right: -3px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; background: var(--danger, #dc2626); color: #fff; font-size: 12px; font-weight: 700; line-height: 17px; text-align: center; }
     .order-row .cell-sub { white-space: normal; }
     .order-actions { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
     .cloud-user { position: relative; }
     .cu-chip { display: flex; align-items: center; gap: 8px; background: none; border: 0; padding: 4px 6px; border-radius: 10px; cursor: pointer; color: inherit; font: inherit; }
     .cu-chip:hover, .cu-chip[aria-expanded="true"] { background: var(--surface-2); }
-    .cu-leave { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--warning-soft); color: var(--warning); white-space: nowrap; }
+    .cu-leave { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--warning-soft); color: var(--warning); white-space: nowrap; }
     .cu-tray { position: absolute; right: 0; top: calc(100% + 8px); width: 320px; max-width: calc(100vw - 24px); background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow-lg); padding: 14px; z-index: 90; }
     .cu-tray[hidden] { display: none; }
-    .cu-t-role { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--primary); }
+    .cu-t-role { font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--primary); }
     .cu-t-name { font-size: 15px; font-weight: 700; margin-top: 2px; }
     .cu-t-mail { font-size: 12.5px; color: var(--text-2); word-break: break-all; }
     .cu-t-meta { font-size: 12px; color: var(--text-3); margin-top: 6px; line-height: 1.5; }
@@ -1491,7 +1498,7 @@ html, body { overscroll-behavior-y: contain; }
     .cu-t-sec .btn { justify-content: center; }
     .cu-t-leave { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
     .cu-t-leave .grow { flex: 1; min-width: 0; }
-    .cal-leave-tag { font-size: 10px; font-weight: 700; padding: 0 6px; line-height: 16px; border-radius: 999px; background: var(--warning-soft); color: var(--warning); }
+    .cal-leave-tag { font-size: 12px; font-weight: 700; padding: 0 6px; line-height: 16px; border-radius: 999px; background: var(--warning-soft); color: var(--warning); }
     .th-sort { all: unset; cursor: pointer; font: inherit; color: inherit; white-space: nowrap; }
     .th-sort:hover, .th-sort.on { color: var(--primary, #2563eb); }
     .fnx-date { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-2); }
@@ -1505,7 +1512,7 @@ html, body { overscroll-behavior-y: contain; }
     .cal-day.leave-asked { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--warning) 45%, transparent); }
     .cal-day.on-leave { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--warning-soft) 70%, var(--surface)) 0 8px, var(--surface) 8px 16px); }
     .cu-name { font-size: 13px; font-weight: 600; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .cu-role { font-size: 11.5px; padding: 2px 8px; border-radius: 999px; background: var(--surface-2, #eef2ff); color: var(--text-2); white-space: nowrap; }
+    .cu-role { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--surface-2, #eef2ff); color: var(--text-2); white-space: nowrap; }
     .access-banner { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; margin-bottom: 14px; border-radius: 10px;
       border: 1px solid color-mix(in srgb, #d97706 35%, transparent); background: color-mix(in srgb, #f59e0b 10%, transparent); font-size: 13.5px; }
     .access-banner .btn { margin-left: auto; }
@@ -1541,13 +1548,13 @@ html, body { overscroll-behavior-y: contain; }
 .arch-core circle.pulse { fill: var(--primary); opacity: .25; transform-origin: center; transform-box: fill-box; animation: arch-pulse 2.6s ease-out infinite; }
 @keyframes arch-pulse { 0% { transform: scale(1); opacity: .35; } 100% { transform: scale(1.32); opacity: 0; } }
 .arch-core .t1, .arch-md .t1 { font-size: 26px; font-weight: 700; fill: #fff; }
-.arch-core .t2, .arch-md .t2 { font-size: 11.5px; fill: rgba(255,255,255,.85); }
+.arch-core .t2, .arch-md .t2 { font-size: 12px; fill: rgba(255,255,255,.85); }
 .arch-md rect { fill: var(--sidebar-bg); }
 .arch-out { cursor: pointer; }
 .arch-out rect { stroke-width: 2; transition: all .25s; }
 .arch-out.success rect { fill: var(--success-soft); stroke: var(--success); } .arch-out.info rect { fill: var(--info-soft); stroke: var(--info); } .arch-out.purple rect { fill: var(--purple-soft); stroke: var(--purple); }
 .arch-out .t1 { font-size: 15px; font-weight: 700; fill: var(--text); } .arch-out .t3 { font-size: 14px; font-weight: 700; letter-spacing: .02em; }
-.arch-out.success .t3 { fill: var(--success); } .arch-out.info .t3 { fill: var(--info); } .arch-out.purple .t3 { fill: var(--purple); } .arch-out .t2 { font-size: 11px; fill: var(--text-2); }
+.arch-out.success .t3 { fill: var(--success); } .arch-out.info .t3 { fill: var(--info); } .arch-out.purple .t3 { fill: var(--purple); } .arch-out .t2 { font-size: 12px; fill: var(--text-2); }
 .arch-out.on rect, .arch-out:hover rect { stroke-width: 3.4; filter: drop-shadow(0 6px 14px rgba(15,23,42,.18)); }
 .arch-out:focus { outline: none; } .arch-out:focus-visible rect { stroke-width: 4; }
 .arch-pop-live { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px; margin-bottom: 16px; font-size: 13.5px; background: var(--neutral-soft); }
@@ -1575,7 +1582,7 @@ html, body { overscroll-behavior-y: contain; }
 .arch-stage-dot { width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; background: var(--surface); border: 2px solid var(--border-strong); color: var(--text-2); transition: all .35s; z-index: 1; }
 .arch-stage.past .arch-stage-dot { border-color: var(--primary); color: var(--primary); }
 .arch-stage.on .arch-stage-dot { background: var(--primary); border-color: var(--primary); color: #fff; transform: scale(1.12); box-shadow: 0 0 0 7px var(--primary-soft); }
-.arch-stage-n { font-size: 11px; color: var(--text-2); } .arch-stage-t { font-weight: 700; font-size: 13.5px; }
+.arch-stage-n { font-size: 12px; color: var(--text-2); } .arch-stage-t { font-weight: 700; font-size: 13.5px; }
 .arch-flow-detail { margin-top: 14px; padding: 16px 18px; border-radius: var(--radius-sm); background: var(--neutral-soft); }
 .arch-fd { animation: arch-in .4s ease both; } .arch-fd h2 { margin: 4px 0 6px; font-size: 20px; } .arch-fd p { margin: 0 0 12px; line-height: 1.6; max-width: 900px; }
 .arch-journey { list-style: none; padding: 0; margin: 0; position: relative; }
@@ -1583,7 +1590,7 @@ html, body { overscroll-behavior-y: contain; }
 .arch-journey li { position: relative; display: flex; gap: 16px; align-items: flex-start; margin-bottom: 12px; animation: arch-in .45s ease both; animation-delay: calc(var(--i) * 120ms); }
 .arch-j-n { flex: none; width: 37px; height: 37px; border-radius: 50%; display: grid; place-items: center; background: var(--primary); color: #fff; font-weight: 700; z-index: 1; box-shadow: 0 0 0 5px var(--surface); }
 .arch-journey .card { flex: 1; padding: 12px 16px; } .arch-journey h4 { margin: 0 0 4px; } .arch-journey p { margin: 0; line-height: 1.5; color: var(--text-2); }
-.arch-stack { display: flex; border-radius: 10px; overflow: hidden; margin-top: 8px; font-size: 11.5px; }
+.arch-stack { display: flex; border-radius: 10px; overflow: hidden; margin-top: 8px; font-size: 12px; }
 .arch-stack span { padding: 10px 4px; color: #fff; border-right: 2px solid var(--surface); min-width: 0; overflow: hidden; text-align: center; white-space: nowrap; font-size: 13px; }
 .arch-legend { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 18px; font-size: 13px; }
 .arch-legend li { display: flex; align-items: center; gap: 8px; min-width: 0; } .arch-legend li span { flex: 1; }
@@ -1654,6 +1661,7 @@ body.arch-present .arch-body { font-size: 1.06em; }
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:wght@700&family=Pinyon+Script&display=swap&text=ARMS1.0">
 </head>
 <body>
+  <a class="skip-link" href="#view" data-skip-main>Skip to main content</a>
   <div id="app">
     <aside class="sidebar" id="sidebar">
       <a class="brand armms" href="#/dashboard" aria-label="AR MMS 1.0 — AKIJ Resource Marketing Management System" title="AKIJ Resource · Marketing Management System">
@@ -1691,7 +1699,7 @@ body.arch-present .arch-body { font-size: 1.06em; }
           <button type="button" class="icon-btn" id="themeBtn" data-action="toggle-theme" title="Toggle light / dark" aria-label="Toggle light / dark"></button>
         </div>
       </header>
-      <div class="content" id="view"></div>
+      <div class="content" id="view" tabindex="-1"></div>
     </main>
   </div>
 
@@ -6606,6 +6614,57 @@ function toast(msg, tone) {
   setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 260); }, 3200);
 }
 
+
+/* ---------------- Modal accessibility: focus in, trap Tab, label, return focus on close ---------------- */
+(function modalA11y() {
+  const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  let opener = null, uid = 0;
+  const visible = el => !el.hidden && el.getClientRects().length > 0;
+  function onOpen(root) {
+    const dlg = root.querySelector('.modal');
+    if (!dlg) return;
+    if (!dlg.getAttribute('role')) dlg.setAttribute('role', 'dialog');
+    dlg.setAttribute('aria-modal', 'true');
+    if (!dlg.getAttribute('aria-label') && !dlg.getAttribute('aria-labelledby')) {
+      const h = dlg.querySelector('h1, h2, h3, .modal-title');
+      if (h) { if (!h.id) h.id = 'modalTitle' + (++uid); dlg.setAttribute('aria-labelledby', h.id); }
+    }
+    dlg.setAttribute('tabindex', '-1');
+    if (dlg.contains(document.activeElement)) return;
+    const first = [...dlg.querySelectorAll(FOCUSABLE)].filter(visible)
+      .find(el => !el.matches('[data-action*="close"], .modal-close, [aria-label*="Close" i]')) || dlg;
+    first.focus({ preventScroll: true });
+  }
+  function init() {
+    const root = document.getElementById('modalRoot');
+    if (!root) return;
+    let open = false;
+    new MutationObserver(() => {
+      const has = !!root.querySelector('.modal');
+      if (has && !open) { opener = document.activeElement && document.activeElement !== document.body ? document.activeElement : opener; open = true; onOpen(root); }
+      else if (has) { onOpen(root); }
+      else if (!has && open) {
+        open = false;
+        if (opener && document.contains(opener) && typeof opener.focus === 'function') opener.focus({ preventScroll: true });
+        opener = null;
+      }
+    }).observe(root, { childList: true, subtree: true });
+    document.addEventListener('keydown', e => {
+      if (e.key !== 'Tab') return;
+      const dlg = root.querySelector('.modal');
+      if (!dlg) return;
+      const items = [...dlg.querySelectorAll(FOCUSABLE)].filter(visible);
+      if (!items.length) { e.preventDefault(); dlg.focus(); return; }
+      const a = document.activeElement, i = items.indexOf(a);
+      if (e.shiftKey && (i <= 0 || a === dlg)) { e.preventDefault(); items[items.length - 1].focus(); }
+      else if (!e.shiftKey && (i === items.length - 1 || !dlg.contains(a))) { e.preventDefault(); items[0].focus(); }
+    });
+    const skip = document.querySelector('[data-skip-main]');
+    if (skip) skip.addEventListener('click', e => { e.preventDefault(); const v = document.getElementById('view'); if (v) { v.focus({ preventScroll: false }); v.scrollIntoView({ block: 'start' }); } });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
+
 let modalState = null;
 
 function closeModal() {
@@ -7664,7 +7723,7 @@ function renderPeople() {
     </div>
     <div class="table-wrap">
       <table class="data-table">
-        <thead><tr><th class="num">#</th><th>Employee</th><th class="num">Effectiveness /50</th><th class="num">Efficiency /50</th><th class="num">Composite /100</th><th>Band</th><th class="num">Audit</th><th class="num">Change</th><th>Based on</th><th>Flags</th><th></th></tr></thead>
+        <thead><tr><th scope="col" class="num">#</th><th scope="col">Employee</th><th scope="col" class="num">Effectiveness /50</th><th scope="col" class="num">Efficiency /50</th><th scope="col" class="num">Composite /100</th><th scope="col">Band</th><th scope="col" class="num">Audit</th><th scope="col" class="num">Change</th><th scope="col">Based on</th><th scope="col">Flags</th><th scope="col"></th></tr></thead>
         <tbody>${trs || `<tr><td colspan="11">${emptyState('users', 'No people match', 'Adjust the filters.')}</td></tr>`}</tbody>
       </table>
     </div>
@@ -7694,7 +7753,7 @@ function perfPersonModal(enroll) {
       </div>
       <p class="muted small mt-12">${x.live.start ? 'Counting starts ' + esc(fmtDate(x.live.start)) + ', the day they signed up. ' : 'Not signed up yet — nothing is due or overdue until the day they first sign in. '}${x.shown.none ? 'No done work logged this month, so there is no live score. ' : ''}${x.base ? 'Audit score (reference): ' + (+x.base.composite).toFixed(1) + ' (' + esc(perfBand(+x.base.composite).label) + ')' + (raters ? ' — ' + esc(raters) : '') + '.' : 'No audit score on file.'} Parts marked “left out” have nothing to measure yet; the rest is scaled to 50.</p>
       <div class="table-wrap flat mt-12"><table class="data-table">
-        <thead><tr><th>Dimension</th><th>Part — how it is measured</th><th class="num">Ratio</th><th class="num">Points</th></tr></thead>
+        <thead><tr><th scope="col">Dimension</th><th scope="col">Part — how it is measured</th><th scope="col" class="num">Ratio</th><th scope="col" class="num">Points</th></tr></thead>
         <tbody>${partRows(PERF_PARTS.eff, 'Effectiveness')}${partRows(PERF_PARTS.effi, 'Efficiency')}</tbody>
       </table></div>
       <p class="muted small mt-12">This month: ${x.live.leaveDays ? x.live.leaveDays + ' day(s) on approved leave (not counted), ' : ''}${x.live.done.length} done, ${x.live.overdue.length} overdue, ${x.live.doneH} done hours (${x.live.innovH} innovative) · sign-off: ${x.stats.approved || 0} approved, ${x.stats.revisions || 0} revisions${x.stats.approved ? ' (' + (Math.round((x.stats.revisions || 0) / x.stats.approved * 10) / 10) + ' per approved task)' : ''} · task orders: ${x.stats.orders || 0} received${x.stats.orders ? ' (' + (x.stats.orders_fast || 0) + ' within 2 days)' : ''}.</p>
@@ -7737,7 +7796,7 @@ function cbdoKpiModal(x) {
       </div>
       <p class="muted small mt-12">The CBDO's KPI is the consolidated KPI of the Marketing department: the average score of everyone with done work this month, under the People Scorecard rules. The CBDO's own activities do not change it.</p>
       <div class="table-wrap flat mt-12"><table class="data-table">
-        <thead><tr><th>Function</th><th class="num">Scored</th><th class="num">Effectiveness /50</th><th class="num">Efficiency /50</th><th class="num">Composite /100</th><th>Band</th></tr></thead>
+        <thead><tr><th scope="col">Function</th><th scope="col" class="num">Scored</th><th scope="col" class="num">Effectiveness /50</th><th scope="col" class="num">Efficiency /50</th><th scope="col" class="num">Composite /100</th><th scope="col">Band</th></tr></thead>
         <tbody>${fnRows || `<tr><td colspan="6" class="muted">No one to show.</td></tr>`}</tbody>
       </table></div>
     </div>
@@ -7780,7 +7839,7 @@ function renderCbdoOffice() {
       <div class="card mt-16">
         <div class="card-head"><div><h3>Direct reports</h3><p class="card-sub">${reps.length} people whose supervisor is the CBDO — the CBDO signs off their work and can send them task orders</p></div></div>
         <div class="table-wrap flat"><table class="data-table">
-          <thead><tr><th>Employee</th><th>Function</th><th class="num">Composite /100</th><th>Band</th><th>Done / due</th><th>Flags</th><th></th></tr></thead>
+          <thead><tr><th scope="col">Employee</th><th scope="col">Function</th><th scope="col" class="num">Composite /100</th><th scope="col">Band</th><th scope="col">Done / due</th><th scope="col">Flags</th><th scope="col"></th></tr></thead>
           <tbody>${repRows || `<tr><td colspan="7">${emptyState('users', 'No direct reports yet', 'Set the CBDO as supervisor in Users & Roles.')}</td></tr>`}</tbody>
         </table></div>
       </div>`;
@@ -7887,7 +7946,7 @@ function renderProcesses() {
     </div>
     <div class="table-wrap">
       <table class="data-table">
-        <thead><tr><th>Code</th><th>Process &amp; purpose</th><th>Type</th><th>Owner (A)</th><th>Deputy · Process manager</th><th>KPI family</th><th>Gate</th><th>Charter</th><th class="right">Actions</th></tr></thead>
+        <thead><tr><th scope="col">Code</th><th scope="col">Process &amp; purpose</th><th scope="col">Type</th><th scope="col">Owner (A)</th><th scope="col">Deputy · Process manager</th><th scope="col">KPI family</th><th scope="col">Gate</th><th scope="col">Charter</th><th scope="col" class="right">Actions</th></tr></thead>
         <tbody>${rows || `<tr><td colspan="9">${emptyState('clipboard', 'No processes found', 'Adjust filters or add a process.')}</td></tr>`}</tbody>
       </table>
     </div>
@@ -7989,7 +8048,7 @@ function renderGateway() {
     </div>
     <div class="table-wrap">
       <table class="data-table">
-        <thead><tr><th>#</th><th>SBU / business</th><th>Sector</th><th>Brand custodian role</th><th>Gateway status</th><th>Gate</th><th>Evidence</th><th class="right">Actions</th></tr></thead>
+        <thead><tr><th scope="col">#</th><th scope="col">SBU / business</th><th scope="col">Sector</th><th scope="col">Brand custodian role</th><th scope="col">Gateway status</th><th scope="col">Gate</th><th scope="col">Evidence</th><th scope="col" class="right">Actions</th></tr></thead>
         <tbody>${rows || `<tr><td colspan="9">${emptyState('building', 'No gateway records found', 'Adjust filters or add an SBU to the gateway.')}</td></tr>`}</tbody>
       </table>
     </div>
@@ -7997,7 +8056,7 @@ function renderGateway() {
       <div class="card">
         <div class="card-head"><div><h3>Five gates</h3><p class="card-sub">Brand custodian creates and owns the brand-level plan; central gate validates</p></div></div>
         <div class="table-wrap flat"><table class="data-table">
-          <thead><tr><th>Gate</th><th>Name</th><th>Criterion</th></tr></thead>
+          <thead><tr><th scope="col">Gate</th><th scope="col">Name</th><th scope="col">Criterion</th></tr></thead>
           <tbody>
             <tr><td>${badge('G0', 'neutral')}</td><td class="cell-title">Register</td><td>Brand / SBU, custodian role, sector and scope registered</td></tr>
             <tr><td>${badge('G1', 'info')}</td><td class="cell-title">Plan</td><td>Brand narrative, marketing plan, stakeholders, goals, awards, crisis role, calendar</td></tr>
@@ -8010,7 +8069,7 @@ function renderGateway() {
       <div class="card">
         <div class="card-head"><div><h3>Sector coverage</h3><p class="card-sub">Active vs total gateway records · 7 sectors</p></div></div>
         <div class="table-wrap flat"><table class="data-table">
-          <thead><tr><th>Sector</th><th>SBUs</th><th>Active</th><th>Active %</th></tr></thead>
+          <thead><tr><th scope="col">Sector</th><th scope="col">SBUs</th><th scope="col">Active</th><th scope="col">Active %</th></tr></thead>
           <tbody>${sectorRows}</tbody>
         </table></div>
       </div>
@@ -8109,7 +8168,7 @@ function renderCampaigns() {
     </div>
     <div class="table-wrap">
       <table class="data-table">
-        <thead><tr><th>#</th><th>Type</th><th>Name</th><th>SBU</th><th>Pillar</th><th>Campaign / Scheme ID</th><th>Status</th><th>Owner</th><th>Window</th><th>Readout</th><th class="right">Actions</th></tr></thead>
+        <thead><tr><th scope="col">#</th><th scope="col">Type</th><th scope="col">Name</th><th scope="col">SBU</th><th scope="col">Pillar</th><th scope="col">Campaign / Scheme ID</th><th scope="col">Status</th><th scope="col">Owner</th><th scope="col">Window</th><th scope="col">Readout</th><th scope="col" class="right">Actions</th></tr></thead>
         <tbody>${rows || `<tr><td colspan="11">${emptyState('send', 'No campaigns or schemes found', 'Adjust filters or add a campaign / scheme record.')}</td></tr>`}</tbody>
       </table>
     </div>
@@ -8280,7 +8339,7 @@ function gapRegisterTable() {
   const open = list.filter(n => n.status !== 'closed').length;
   return `<div class="card mt-16"><div class="card-head"><div><h3>Gap register</h3><p class="card-sub">${list.length} gaps · ${open} open</p></div></div>
     <div class="table-wrap flat"><table class="data-table">
-      <thead><tr><th>Gap</th><th>Severity</th><th>Status</th><th>Raised</th></tr></thead>
+      <thead><tr><th scope="col">Gap</th><th scope="col">Severity</th><th scope="col">Status</th><th scope="col">Raised</th></tr></thead>
       <tbody>${list.map(n => `<tr><td><div class="cell-title">${esc(n.title)}</div>${n.owner ? `<div class="cell-sub">${esc(n.owner)}</div>` : ''}</td>
         <td>${badge(NC_SEVERITY[n.severity] ? NC_SEVERITY[n.severity].label : (n.severity || '—'), NC_SEVERITY[n.severity] ? NC_SEVERITY[n.severity].tone : 'neutral')}</td>
         <td>${metaBadge(NC_STATUS, n.status)}</td><td class="nowrap">${esc(fmtDate(n.date))}</td></tr>`).join('')}</tbody>
@@ -8309,13 +8368,13 @@ function renderFramework() {
 
       <div class="card mt-16">
         <div class="card-head"><div><h3>System register</h3><p class="card-sub">Version, owner, scope and standards — from the fixed v1.0 document</p></div></div>
-        <div class="table-wrap flat"><table class="data-table"><thead><tr><th>Field</th><th>Detail</th></tr></thead><tbody>${metaRows}</tbody></table></div>
+        <div class="table-wrap flat"><table class="data-table"><thead><tr><th scope="col">Field</th><th scope="col">Detail</th></tr></thead><tbody>${metaRows}</tbody></table></div>
       </div>
 
       <div class="grid-2 mt-16">
         <div class="card">
           <div class="card-head"><div><h3>PDCA map</h3><p class="card-sub">How the clause families of ISO 9001 are applied</p></div></div>
-          <div class="table-wrap flat"><table class="data-table"><thead><tr><th>Phase</th><th>Clause family</th><th>What this system establishes</th></tr></thead><tbody>${pdcaRows}</tbody></table></div>
+          <div class="table-wrap flat"><table class="data-table"><thead><tr><th scope="col">Phase</th><th scope="col">Clause family</th><th scope="col">What this system establishes</th></tr></thead><tbody>${pdcaRows}</tbody></table></div>
         </div>
         <div class="card">
           <div class="card-head"><div><h3>Organisational context</h3><p class="card-sub">§1.1 — 34 businesses across 7 sectors</p></div></div>
@@ -8348,7 +8407,7 @@ function renderFramework() {
       <div class="callout">${icon('shield', 18)}<div>The marketing governance policy and its eight commitments are on <strong>Governance &amp; RACI › Marketing Policy</strong>. This page holds the rules that apply to every output.</div></div>
       <div class="card mt-16">
         <div class="card-head"><div><h3>Operating guardrails — apply to every output</h3><p class="card-sub">Five rules enforced in templates, dashboards, dossiers and registers</p></div></div>
-        <div class="table-wrap flat"><table class="data-table"><thead><tr><th>#</th><th>Guardrail</th><th>How it is enforced</th></tr></thead><tbody>${gRows}</tbody></table></div>
+        <div class="table-wrap flat"><table class="data-table"><thead><tr><th scope="col">#</th><th scope="col">Guardrail</th><th scope="col">How it is enforced</th></tr></thead><tbody>${gRows}</tbody></table></div>
       </div>
       <div class="card mt-16">
         <div class="card-head"><div><h3>Planning calendar and target policy (§3.3)</h3><p class="card-sub">Targets are variables re-set each planning cycle — the system carries the durable form and the owner</p></div></div>
@@ -8375,7 +8434,7 @@ function renderFramework() {
       <div class="callout">${icon('alert', 18)}<div><strong>Current-state audit baseline — summary (§1.5).</strong> A live read of the TOM database (Marketing Management Summary, 15 December 2026) and the role / KPI / JD / ICP evidence shows a partial, fragmented Marketing management system, not an absent one. Full evidence and the gap register (M-01 to M-11) are in the Performance view.</div></div>
       <div class="table-wrap mt-16">
         <table class="data-table">
-          <thead><tr><th>Audit area</th><th>Baseline finding</th><th>Implication</th></tr></thead>
+          <thead><tr><th scope="col">Audit area</th><th scope="col">Baseline finding</th><th scope="col">Implication</th></tr></thead>
           <tbody>${rows}</tbody>
         </table>
       </div>
@@ -8424,7 +8483,7 @@ function controlLibraryBody() {
       <div class="callout">${icon('chart', 18)}<div><strong>Marketing Control Tower (§8.1):</strong> ${(state.families || []).length} metric families, no currency — every metric is a percentage, ratio, count, tier, timeframe or evidence status. Frequency is monthly unless marked quarterly.</div></div>
       <div class="table-wrap mt-16">
         <table class="data-table">
-          <thead><tr><th>Metric family</th><th>Example metrics (no currency)</th><th>Source</th><th>Frequency</th><th>Owner role</th></tr></thead>
+          <thead><tr><th scope="col">Metric family</th><th scope="col">Example metrics (no currency)</th><th scope="col">Source</th><th scope="col">Frequency</th><th scope="col">Owner role</th></tr></thead>
           <tbody>${rows}</tbody>
         </table>
       </div>
@@ -8441,7 +8500,7 @@ function controlLibraryBody() {
       <div class="callout">${icon('alert', 18)}<div><strong>Control of nonconforming output (Sec. 8.7):</strong> contain → correct → root cause → prevent recurrence → record. Applies to every marketing output — campaigns, schemes, gateway evidence, MarTech data and PR. Where a nonconformity becomes a reputation issue, it escalates through the PR function's <a class="link" href="#/crisis">Crisis Center</a> using the levels below.</div></div>
       <div class="table-wrap mt-16">
         <table class="data-table">
-          <thead><tr><th>Nonconformity</th><th>Containment</th><th>Correction</th><th>Root cause / prevention</th><th>Owner role</th></tr></thead>
+          <thead><tr><th scope="col">Nonconformity</th><th scope="col">Containment</th><th scope="col">Correction</th><th scope="col">Root cause / prevention</th><th scope="col">Owner role</th></tr></thead>
           <tbody>${rows}</tbody>
         </table>
       </div>
@@ -8449,7 +8508,7 @@ function controlLibraryBody() {
         <div class="card-head"><div><h3>Crisis levels (§5.9)</h3><p class="card-sub">Definition, declaration authority, response expectation, spokesperson and evidence</p></div></div>
         <div class="table-wrap flat">
           <table class="data-table">
-            <thead><tr><th>Level</th><th>Definition / trigger</th><th>Declaration authority</th><th>Response expectation</th><th>Spokesperson</th><th>Evidence</th></tr></thead>
+            <thead><tr><th scope="col">Level</th><th scope="col">Definition / trigger</th><th scope="col">Declaration authority</th><th scope="col">Response expectation</th><th scope="col">Spokesperson</th><th scope="col">Evidence</th></tr></thead>
             <tbody>${(state.levels || []).map(l => `<tr>
               <td>${badge(l.level, l.level === 'L1' ? 'neutral' : l.level === 'L2' ? 'warning' : 'danger')}</td>
               <td>${esc(l.trigger)}</td><td>${esc(l.authority)}</td><td>${esc(l.response)}</td><td>${esc(l.spokesperson)}</td><td>${esc(l.evidence)}</td>
@@ -8469,7 +8528,7 @@ function controlLibraryBody() {
     body = `
       <div class="table-wrap">
         <table class="data-table">
-          <thead><tr><th>Competence</th><th>Audience</th><th>Evidence of competence</th><th>Refresh</th></tr></thead>
+          <thead><tr><th scope="col">Competence</th><th scope="col">Audience</th><th scope="col">Evidence of competence</th><th scope="col">Refresh</th></tr></thead>
           <tbody>${rows}</tbody>
         </table>
       </div>
@@ -8493,7 +8552,7 @@ function controlLibraryBody() {
     body = `
       <div class="table-wrap">
         <table class="data-table">
-          <thead><tr><th>Department / role</th><th>Task in an award cycle</th><th>Evidence</th><th>Gate</th></tr></thead>
+          <thead><tr><th scope="col">Department / role</th><th scope="col">Task in an award cycle</th><th scope="col">Evidence</th><th scope="col">Gate</th></tr></thead>
           <tbody>${rows}</tbody>
         </table>
       </div>
@@ -8538,7 +8597,7 @@ function renderReference() {
       <div class="callout">${icon('shield', 18)}<div><strong>Reserved decisions and escalation (§2.3):</strong> process owners decide within their mandate; they recommend resource, policy and cross-SBU exceptions; above-grade matters escalate; the sponsor holds final sign-off.</div></div>
       <div class="table-wrap mt-16">
         <table class="data-table">
-          <thead><tr><th>Matter</th><th>Reserved to</th><th>Rule</th></tr></thead>
+          <thead><tr><th scope="col">Matter</th><th scope="col">Reserved to</th><th scope="col">Rule</th></tr></thead>
           <tbody>${rows}</tbody>
         </table>
       </div>
@@ -8552,7 +8611,7 @@ function renderReference() {
     body = `
       <div class="table-wrap">
         <table class="data-table">
-          <thead><tr><th>Source</th><th>Use</th><th>Limitation</th></tr></thead>
+          <thead><tr><th scope="col">Source</th><th scope="col">Use</th><th scope="col">Limitation</th></tr></thead>
           <tbody>${rows}</tbody>
         </table>
       </div>
@@ -8575,7 +8634,7 @@ function renderReference() {
         </div>
         <div class="table-wrap flat">
           <table class="data-table">
-            <thead><tr><th>Date</th><th>Day</th><th>Holiday</th><th class="right">Actions</th></tr></thead>
+            <thead><tr><th scope="col">Date</th><th scope="col">Day</th><th scope="col">Holiday</th><th scope="col" class="right">Actions</th></tr></thead>
             <tbody>${rows || `<tr><td colspan="4">${emptyState('calendar', 'No holidays recorded', 'Add the public holidays for the year.')}</td></tr>`}</tbody>
           </table>
         </div>
@@ -8589,7 +8648,7 @@ function renderReference() {
     body = `
       <div class="table-wrap">
         <table class="data-table">
-          <thead><tr><th>Term</th><th>Meaning</th></tr></thead>
+          <thead><tr><th scope="col">Term</th><th scope="col">Meaning</th></tr></thead>
           <tbody>${rows}</tbody>
         </table>
       </div>
@@ -8681,7 +8740,7 @@ function renderRegistry() {
     <div class="table-wrap">
       <table class="data-table registry-table">
         <thead><tr>
-          <th>#</th><th>Award / awarding body</th><th>Sector fit</th><th>Target SBU(s)</th><th>Target owner</th><th>Pillar</th><th>Legal screening</th><th class="right">Actions</th>
+          <th scope="col">#</th><th scope="col">Award / awarding body</th><th scope="col">Sector fit</th><th scope="col">Target SBU(s)</th><th scope="col">Target owner</th><th scope="col">Pillar</th><th scope="col">Legal screening</th><th scope="col" class="right">Actions</th>
         </tr></thead>
         <tbody>${rows || `<tr><td colspan="8">${emptyState('trophy', 'No awards found', 'Adjust filters or add a new award opportunity.')}</td></tr>`}</tbody>
       </table>
@@ -8690,11 +8749,11 @@ function renderRegistry() {
     <div class="grid-2 mt-16">
       <div class="card">
         <div class="card-head"><div><h3>Geographic tiering</h3><p class="card-sub">Every SBU carries ≥1 local and ≥1 national eligibility; international is reserved for P4-linked or evidence-backed ESG/quality leaders.</p></div></div>
-        <div class="table-wrap flat"><table class="data-table"><thead><tr><th>Tier</th><th>Scope</th><th>Focus</th><th>Primary pillar</th></tr></thead><tbody>${tierRows}</tbody></table></div>
+        <div class="table-wrap flat"><table class="data-table"><thead><tr><th scope="col">Tier</th><th scope="col">Scope</th><th scope="col">Focus</th><th scope="col">Primary pillar</th></tr></thead><tbody>${tierRows}</tbody></table></div>
       </div>
       <div class="card">
         <div class="card-head"><div><h3>Industry-wise focus (7 sectors)</h3><p class="card-sub">Sector-specific award focus by tier</p></div></div>
-        <div class="table-wrap flat"><table class="data-table"><thead><tr><th>Sector</th><th>Local</th><th>National</th><th>International / P4</th></tr></thead><tbody>${sectorRows}</tbody></table></div>
+        <div class="table-wrap flat"><table class="data-table"><thead><tr><th scope="col">Sector</th><th scope="col">Local</th><th scope="col">National</th><th scope="col">International / P4</th></tr></thead><tbody>${sectorRows}</tbody></table></div>
       </div>
     </div>
   `;
@@ -8785,7 +8844,7 @@ function renderTracker() {
     </div>
     <div class="table-wrap">
       <table class="data-table tracker-table">
-        <thead><tr><th>Award / SBU</th><th>Tier</th><th>Pillar</th><th>Deadline</th><th>Status</th><th>Checklist</th><th class="right">Actions</th></tr></thead>
+        <thead><tr><th scope="col">Award / SBU</th><th scope="col">Tier</th><th scope="col">Pillar</th><th scope="col">Deadline</th><th scope="col">Status</th><th scope="col">Checklist</th><th scope="col" class="right">Actions</th></tr></thead>
         <tbody>${rows || `<tr><td colspan="7">${emptyState('clipboard', 'No submissions yet', 'Add a submission from an award in the registry to start tracking it.')}</td></tr>`}</tbody>
       </table>
     </div>
@@ -8953,7 +9012,7 @@ function renderCoverage() {
     </div>
     <div class="table-wrap">
       <table class="data-table coverage-table">
-        <thead><tr><th>Date</th><th>Outlet</th><th>Headline / story</th><th>SBU</th><th>Pillar</th><th>Sentiment</th><th class="right">Engagement</th><th class="right">Actions</th></tr></thead>
+        <thead><tr><th scope="col">Date</th><th scope="col">Outlet</th><th scope="col">Headline / story</th><th scope="col">SBU</th><th scope="col">Pillar</th><th scope="col">Sentiment</th><th scope="col" class="right">Engagement</th><th scope="col" class="right">Actions</th></tr></thead>
         <tbody>${rows || `<tr><td colspan="8">${emptyState('activity', 'No coverage logged', 'Add a coverage item to start building sentiment and share-of-voice metrics.')}</td></tr>`}</tbody>
       </table>
     </div>
@@ -9049,7 +9108,7 @@ function renderCrisis() {
       </div>
       <div class="table-wrap mt-16">
         <table class="data-table">
-          <thead><tr><th>Incident / SBU</th><th>Level</th><th>Status</th><th>Opened</th><th>First response</th><th>Response time</th><th class="right">Actions</th></tr></thead>
+          <thead><tr><th scope="col">Incident / SBU</th><th scope="col">Level</th><th scope="col">Status</th><th scope="col">Opened</th><th scope="col">First response</th><th scope="col">Response time</th><th scope="col" class="right">Actions</th></tr></thead>
           <tbody>${rows || `<tr><td colspan="7">${emptyState('alert', 'No crisis incidents logged', 'Log an incident when a reputation risk arises; response time feeds the Resilience objective.')}</td></tr>`}</tbody>
         </table>
       </div>`;
@@ -9075,7 +9134,7 @@ function renderCrisis() {
       <div class="callout">${icon('users', 18)}<div><strong>Spokesperson matrix</strong> — per SBU and issue type, approved by sponsor + Legal. Only matrix-approved spokespersons speak on the record.</div></div>
       <div class="table-wrap">
         <table class="data-table">
-          <thead><tr><th>SBU</th><th>Issue type</th><th>Spokesperson / contact</th><th>Title</th><th>Sponsor</th><th>Legal</th><th class="right">Actions</th></tr></thead>
+          <thead><tr><th scope="col">SBU</th><th scope="col">Issue type</th><th scope="col">Spokesperson / contact</th><th scope="col">Title</th><th scope="col">Sponsor</th><th scope="col">Legal</th><th scope="col" class="right">Actions</th></tr></thead>
           <tbody>${rows || `<tr><td colspan="7">${emptyState('users', 'No spokespersons defined', 'Add approved spokespersons per SBU and issue type.')}</td></tr>`}</tbody>
         </table>
       </div>`;
@@ -9117,7 +9176,7 @@ function renderCrisis() {
       </div>
       <div class="table-wrap mt-16">
         <table class="data-table">
-          <thead><tr><th>Date</th><th>Drill</th><th>Level</th><th>Status</th><th class="right">Score</th><th class="right">Actions</th></tr></thead>
+          <thead><tr><th scope="col">Date</th><th scope="col">Drill</th><th scope="col">Level</th><th scope="col">Status</th><th scope="col" class="right">Score</th><th scope="col" class="right">Actions</th></tr></thead>
           <tbody>${rows || `<tr><td colspan="6">${emptyState('calendar', 'No drills scheduled', 'Plan quarterly crisis drills and score them for readiness.')}</td></tr>`}</tbody>
         </table>
       </div>`;
@@ -9196,7 +9255,7 @@ function renderStakeholders() {
       <div class="toolbar">${searchInput('stakeholders.q', 'Search media contacts…')}</div>
       <div class="table-wrap">
         <table class="data-table">
-          <thead><tr><th>Outlet</th><th>Contact</th><th>Email / phone</th><th>Notes</th><th class="right">Actions</th></tr></thead>
+          <thead><tr><th scope="col">Outlet</th><th scope="col">Contact</th><th scope="col">Email / phone</th><th scope="col">Notes</th><th scope="col" class="right">Actions</th></tr></thead>
           <tbody>${rows || `<tr><td colspan="5">${emptyState('users', 'No media contacts yet', 'Build your media list with outlets, beats and contacts.')}</td></tr>`}</tbody>
         </table>
       </div>`;
@@ -9275,7 +9334,7 @@ function renderEvidence() {
     </div>
     <div class="table-wrap">
       <table class="data-table">
-        <thead><tr><th>Document</th><th>Category</th><th>Owner</th><th>SBU</th><th>Last refreshed</th><th>Status</th><th>Link</th><th class="right">Actions</th></tr></thead>
+        <thead><tr><th scope="col">Document</th><th scope="col">Category</th><th scope="col">Owner</th><th scope="col">SBU</th><th scope="col">Last refreshed</th><th scope="col">Status</th><th scope="col">Link</th><th scope="col" class="right">Actions</th></tr></thead>
         <tbody>${rows || `<tr><td colspan="8">${emptyState('folder', 'No documents found', 'Add documented information to build the evidence repository.')}</td></tr>`}</tbody>
       </table>
     </div>
@@ -9373,7 +9432,7 @@ function renderObjectives() {
       </div>
       <div class="table-wrap">
         <table class="data-table">
-          <thead><tr><th>Risk / opportunity</th><th>Control / action</th><th>Owner</th><th>Category</th><th>Status</th><th class="right">Actions</th></tr></thead>
+          <thead><tr><th scope="col">Risk / opportunity</th><th scope="col">Control / action</th><th scope="col">Owner</th><th scope="col">Category</th><th scope="col">Status</th><th scope="col" class="right">Actions</th></tr></thead>
           <tbody>${rows || `<tr><td colspan="6">${emptyState('target', 'No risks or opportunities found', 'Add risks and their controls, or opportunities and actions.')}</td></tr>`}</tbody>
         </table>
       </div>`;
@@ -9513,7 +9572,7 @@ function renderRoleCharter() {
       </div>
       <div class="table-wrap flat">
         <table class="data-table charter-kpi-table">
-          <thead><tr><th>#</th><th>KPI</th><th>Tracking</th><th class="right">System module / note</th></tr></thead>
+          <thead><tr><th scope="col">#</th><th scope="col">KPI</th><th scope="col">Tracking</th><th scope="col" class="right">System module / note</th></tr></thead>
           <tbody>${kpiRows}</tbody>
         </table>
       </div>
@@ -9571,7 +9630,7 @@ function renderGovernance() {
       </div>
       <div class="card mt-16">
         <div class="card-head"><div><h3>Roles, responsibilities &amp; authorities (Sec. 2.2)</h3><p class="card-sub">Decision rights and escalation</p></div></div>
-        <div class="table-wrap flat"><table class="data-table"><thead><tr><th>Role</th><th>Responsibility</th><th>Authority</th></tr></thead><tbody>${authRows}</tbody></table></div>
+        <div class="table-wrap flat"><table class="data-table"><thead><tr><th scope="col">Role</th><th scope="col">Responsibility</th><th scope="col">Authority</th></tr></thead><tbody>${authRows}</tbody></table></div>
       </div>
       <div class="callout mt-16">${icon('shield', 18)}<div><strong>Scope:</strong> all Marketing processes C1–C6 and capability sub-processes S1–S5 · process ownership, RACI, KPI, role / JD / KPI linkage · brand custodian gateway · campaign and scheme identifiers · brand and ICP gate · PR and reputation · awards and recognition · crisis communication · measurement, internal audit and management review across the 34 businesses. <strong>Exclusions:</strong> statutory financial reporting, product quality certification, legal defence representation, brand-level creative production; no currency and no personal data.</div></div>`;
   } else if (tab === 'roles') {
@@ -9585,7 +9644,7 @@ function renderGovernance() {
       <div class="callout">${icon('users', 18)}<div>Cross-functional roles, KPIs and sign-off ownership across the Marketing Management System. <button type="button" class="btn sm" style="margin-left:8px" data-action="switch-tab" data-view="governance" data-tab="charter">${icon('file', 13)}<span>Open Role Charter</span></button></div></div>
       <div class="table-wrap">
         <table class="data-table">
-          <thead><tr><th>Department / role</th><th>Responsibility</th><th>KPI</th><th>Sign-off / owner</th></tr></thead>
+          <thead><tr><th scope="col">Department / role</th><th scope="col">Responsibility</th><th scope="col">KPI</th><th scope="col">Sign-off / owner</th></tr></thead>
           <tbody>${rows}</tbody>
         </table>
       </div>`;
@@ -9615,9 +9674,9 @@ function renderGovernance() {
       const accountable = t.roles.filter(c => t.steps.some(s => s.roles && s.roles[c] === 'A'));
       const roleStats = { R: 0, A: 0, C: 0, I: 0 };
       t.steps.forEach(s => t.roles.forEach(c => { const v = s.roles && s.roles[c]; if (v && roleStats[v] != null) roleStats[v]++; }));
-      const head = `<tr><th class="step-col">Process step</th>${t.roles.map(c => {
+      const head = `<tr><th scope="col" class="step-col">Process step</th>${t.roles.map(c => {
         const cls = focus ? (c === focus ? ' raci-hl' : ' raci-dim') : '';
-        return `<th class="role-col${cls}" data-role="${esc(c)}" title="${esc(c + ' — ' + (roleMap[c] || c))}"><span class="raci-col-code">${esc(c)}</span></th>`;
+        return `<th scope="col" class="role-col${cls}" data-role="${esc(c)}" title="${esc(c + ' — ' + (roleMap[c] || c))}"><span class="raci-col-code">${esc(c)}</span></th>`;
       }).join('')}</tr>`;
       const rows = t.steps.map((s, si) => {
         const m = String(s.step).match(/^(\d+)\.\s*(.*)$/);
@@ -9682,7 +9741,7 @@ function renderGovernance() {
       </div>
       <div class="table-wrap mt-16">
         <table class="data-table">
-          <thead><tr><th>Document</th><th>Owner</th><th>Approver</th><th>Status</th><th class="right">Actions</th></tr></thead>
+          <thead><tr><th scope="col">Document</th><th scope="col">Owner</th><th scope="col">Approver</th><th scope="col">Status</th><th scope="col" class="right">Actions</th></tr></thead>
           <tbody>${rows || `<tr><td colspan="5">${emptyState('shield', 'No documents yet', 'Add the governing documents that need an owner and an approver.')}</td></tr>`}</tbody>
         </table>
       </div>`;
@@ -9971,7 +10030,7 @@ function openCalendarDay(ds) {
       </div>
       <div class="modal-body">
         ${items.length
-          ? `<div class="table-wrap flat"><table class="data-table day-detail-table"><thead><tr><th>Activity</th><th>Category</th><th>Frequency</th><th>Hours</th><th>Status</th><th>Owner</th><th>Sign-off</th><th class="right"></th></tr></thead><tbody>${rows}</tbody></table></div>`
+          ? `<div class="table-wrap flat"><table class="data-table day-detail-table"><thead><tr><th scope="col">Activity</th><th scope="col">Category</th><th scope="col">Frequency</th><th scope="col">Hours</th><th scope="col">Status</th><th scope="col">Owner</th><th scope="col">Sign-off</th><th scope="col" class="right"></th></tr></thead><tbody>${rows}</tbody></table></div>`
           : emptyState('calendar', 'No activities on this day', 'Add a new activity on this date or pick another day.')}
       </div>
       <div class="modal-foot">
@@ -10126,7 +10185,7 @@ function renderCalendar() {
     <div class="callout mt-16">${icon('calendar', 18)}<div><strong>Continuous:</strong> coverage monitoring, sentiment analysis and corrective actions run alongside the launch and annual cycles.</div></div>
     <div class="table-wrap mt-16">
       <table class="data-table calendar-table">
-        <thead><tr><th>Date</th><th>Frequency</th><th>Hours</th><th>Period</th><th>Activity</th><th>Category</th><th>Objective</th><th>Owner</th><th>Sign-off</th><th>Default status</th><th class="right">Actions</th></tr></thead>
+        <thead><tr><th scope="col">Date</th><th scope="col">Frequency</th><th scope="col">Hours</th><th scope="col">Period</th><th scope="col">Activity</th><th scope="col">Category</th><th scope="col">Objective</th><th scope="col">Owner</th><th scope="col">Sign-off</th><th scope="col">Default status</th><th scope="col" class="right">Actions</th></tr></thead>
         <tbody>${rows || `<tr><td colspan="11">${emptyState('calendar', 'No calendar activities', 'Add launch or annual cycle activities.')}</td></tr>`}</tbody>
       </table>
     </div>
@@ -10262,7 +10321,7 @@ function renderTasks() {
         <td class="right nowrap">${iconBtn('edit-calendar', c.id, 'edit', 'Edit activity')} ${iconBtn('delete-calendar', c.id, 'trash', 'Delete activity', 'danger-hover')}</td>
       </tr>`;
     }).join('');
-    return `<div class="table-wrap"><table class="data-table"><thead><tr><th>Task</th><th>Frequency</th><th>Hours</th><th>Owner</th><th class="right">Actions</th></tr></thead><tbody>${rows || `<tr><td colspan="5">${emptyState('check', 'No tasks yet', 'Use “+ Task” above to add one, or pick your name in the top-bar employee list.')}</td></tr>`}</tbody></table></div>`;
+    return `<div class="table-wrap"><table class="data-table"><thead><tr><th scope="col">Task</th><th scope="col">Frequency</th><th scope="col">Hours</th><th scope="col">Owner</th><th scope="col" class="right">Actions</th></tr></thead><tbody>${rows || `<tr><td colspan="5">${emptyState('check', 'No tasks yet', 'Use “+ Task” above to add one, or pick your name in the top-bar employee list.')}</td></tr>`}</tbody></table></div>`;
   }
 
   return `
@@ -10408,7 +10467,7 @@ function renderMartech() {
       ${filterSelect('mtAdopt', ADOPT_LEVELS.map(v => ({ value: v, label: v })), 'All statuses')}
     </div>
     <div class="table-wrap mt-12"><table class="data-table registry-table">
-      <thead><tr><th>Category</th><th>Function(s)</th><th>Tools</th><th>Adoption</th><th>Data source</th><th>Process</th><th>KPI</th><th class="right">Actions</th></tr></thead>
+      <thead><tr><th scope="col">Category</th><th scope="col">Function(s)</th><th scope="col">Tools</th><th scope="col">Adoption</th><th scope="col">Data source</th><th scope="col">Process</th><th scope="col">KPI</th><th scope="col" class="right">Actions</th></tr></thead>
       <tbody>${rows || `<tr><td colspan="8">${emptyState('sparkle', 'No matching MarTech', 'Change the filters or add a category.')}</td></tr>`}</tbody>
     </table></div>`;
 }
@@ -10459,7 +10518,7 @@ function renderOverall() {
     <div class="card">
       <div class="card-head"><div><h3>MMS Maintenance Map</h3><p class="card-sub">9 marketing functions → processes maintained → KPIs</p></div></div>
       <div class="table-wrap"><table class="data-table">
-        <thead><tr><th>Function</th><th>Owner role</th><th>Processes maintained</th><th>KPIs</th></tr></thead>
+        <thead><tr><th scope="col">Function</th><th scope="col">Owner role</th><th scope="col">Processes maintained</th><th scope="col">KPIs</th></tr></thead>
         <tbody>${maintRows}</tbody>
       </table></div>
     </div>
@@ -10701,7 +10760,7 @@ function renderFnWorkspace(key) {
         ${filterSelect(sKey, opt(reg.statuses), 'All statuses')}
       </div>
       <div class="table-wrap flat"><table class="data-table">
-        <thead><tr><th>${esc(reg.one)}</th><th>Brand / SBU</th><th>Owner</th><th>Status</th><th>Due</th><th>Result / KPI</th><th class="right">Actions</th></tr></thead>
+        <thead><tr><th scope="col">${esc(reg.one)}</th><th scope="col">Brand / SBU</th><th scope="col">Owner</th><th scope="col">Status</th><th scope="col">Due</th><th scope="col">Result / KPI</th><th scope="col" class="right">Actions</th></tr></thead>
         <tbody>${rows || `<tr><td colspan="7">${emptyState('clipboard', 'Nothing logged yet', 'Use “+ ' + reg.one + '” to log the first one.')}</td></tr>`}</tbody>
       </table></div>
     </div>
@@ -10866,7 +10925,7 @@ function renderFnInsights(key) {
   };
   occ.sort((a, b) => sg * (by[sk] || by.date)(a, b));
   const LIMIT = 300;
-  const th = (id, label) => `<th><button type="button" class="th-sort${sk === id ? ' on' : ''}" data-action="fnx-sort" data-fn="${esc(key)}" data-key="${id}">${esc(label)}${sk === id ? (dir === 'asc' ? ' ▲' : ' ▼') : ''}</button></th>`;
+  const th = (id, label) => `<th scope="col" aria-sort="${sk === id ? (dir === 'asc' ? 'ascending' : 'descending') : 'none'}"><button type="button" class="th-sort${sk === id ? ' on' : ''}" data-action="fnx-sort" data-fn="${esc(key)}" data-key="${id}">${esc(label)}${sk === id ? (dir === 'asc' ? ' ▲' : ' ▼') : ''}</button></th>`;
   const log = occ.slice(0, LIMIT).map(o => {
     const st = CAL_STATUS[o.st] || { label: o.st || 'Not started', tone: 'neutral' };
     const late = !o.done && o.ds < today;
@@ -10891,7 +10950,7 @@ function renderFnInsights(key) {
     ${kpis}
     <div class="overview-sec">By employee</div>
     <div class="table-wrap flat"><table class="data-table">
-      <thead><tr><th class="fnx-emp">Employee</th><th>Score (of 100)</th><th>Done / due</th><th>Overdue</th><th>Hours done</th><th>Revisions</th><th>Leave days</th></tr></thead>
+      <thead><tr><th scope="col" class="fnx-emp">Employee</th><th scope="col">Score (of 100)</th><th scope="col">Done / due</th><th scope="col">Overdue</th><th scope="col">Hours done</th><th scope="col">Revisions</th><th scope="col">Leave days</th></tr></thead>
       <tbody>${people || `<tr><td colspan="7">${emptyState('users', 'No one in this function yet', 'Add people in Users & Roles.')}</td></tr>`}</tbody>
     </table></div>
     <div class="overview-sec">Daily activities (${occ.length}${occ.length > LIMIT ? ', first ' + LIMIT + ' shown — narrow the filters' : ''})</div>
@@ -10989,7 +11048,7 @@ function renderSubmittedDocs() {
     </div>
     <div class="table-wrap">
       <table class="data-table">
-        <thead><tr><th>Done on</th><th>Employee</th><th>Task</th><th>Category</th><th>Task date</th><th>Status</th><th>Document</th></tr></thead>
+        <thead><tr><th scope="col">Done on</th><th scope="col">Employee</th><th scope="col">Task</th><th scope="col">Category</th><th scope="col">Task date</th><th scope="col">Status</th><th scope="col">Document</th></tr></thead>
         <tbody>${body || `<tr><td colspan="7">${emptyState('folder', 'No submitted documents yet', 'When people add evidence (a link or a note) to a task, it shows up here.')}</td></tr>`}</tbody>
       </table>
     </div>`;
@@ -28135,7 +28194,7 @@ function leaveTabHtml() {
   const mine = leaveMine();
   const tools = toDo.length > 1 ? `<button type="button" class="btn primary sm" data-action="leave-decide-all" data-decision="approved">Approve all (${toDo.length})</button>` : '';
   const sec = (title, list, mode, head) => list.length ? `<h3 class="mt-12" style="font-size:14px">${esc(title)}</h3><table class="data-table"><thead><tr>${head}</tr></thead><tbody>${leaveRows(list, mode)}</tbody></table>` : '';
-  const dHead = '<th>Person</th><th>Days</th><th>Reason</th><th>Status</th><th class="right"></th>', mHead = '<th>Days</th><th>Reason</th><th>Status</th><th class="right"></th>';
+  const dHead = '<th scope="col">Person</th><th scope="col">Days</th><th scope="col">Reason</th><th scope="col">Status</th><th scope="col" class="right"><span class="sr-only">Actions</span></th>', mHead = '<th scope="col">Days</th><th scope="col">Reason</th><th scope="col">Status</th><th scope="col" class="right"><span class="sr-only">Actions</span></th>';
   const body = sec('To approve', toDo, 'decide', dHead) + sec('Your leave', mine, 'mine', mHead) + sec('Decided by you', decided, 'decide', dHead);
   return { tools: tools + `<button type="button" class="btn sm" data-action="leave-new">${icon('calendar', 14)}<span>On leave…</span></button>`,
     body: body || emptyState('calendar', 'No leave requests', 'Use On leave from your account menu (top right). Requests from people who report to you appear here.') };
@@ -28707,7 +28766,7 @@ function renderOrdersModal() {
   const tabBtn = (id, label, n) => `<button type="button" class="tab${tab === id ? ' active' : ''}" data-action="orders-tab" data-tab="${id}">${esc(label)}${n ? ' (' + n + ')' : ''}</button>`;
   let body = '', tools = '';
   if (tab === 'in') {
-    body = incoming.length ? `<table class="data-table"><thead><tr><th>Task</th><th>When</th><th>Status</th><th class="right"></th></tr></thead><tbody>${orderRows(incoming, 'in')}</tbody></table>`
+    body = incoming.length ? `<table class="data-table"><thead><tr><th scope="col">Task</th><th scope="col">When</th><th scope="col">Status</th><th scope="col" class="right"></th></tr></thead><tbody>${orderRows(incoming, 'in')}</tbody></table>`
       : emptyState('send', 'No task orders for you', 'When your supervisor or Strategic Planning sends you a task, it appears here.');
   } else if (tab === 'leave') {
     const lt = leaveTabHtml();
@@ -28715,17 +28774,17 @@ function renderOrdersModal() {
     const unseenL = leaveMineUnseen();
     if (unseenL.length) cloud.sb.rpc('leave_mark_seen', { p_ids: unseenL.map(l => l.id) }).then(() => { unseenL.forEach(l => { l.owner_seen_at = new Date().toISOString(); }); renderOrdersBell(); });
   } else if (tab === 'out') {
-    body = sent.length ? `<table class="data-table"><thead><tr><th>Task</th><th>When</th><th>Status</th><th class="right"></th></tr></thead><tbody>${orderRows(sent, 'out')}</tbody></table>`
+    body = sent.length ? `<table class="data-table"><thead><tr><th scope="col">Task</th><th scope="col">When</th><th scope="col">Status</th><th scope="col" class="right"></th></tr></thead><tbody>${orderRows(sent, 'out')}</tbody></table>`
       : emptyState('send', 'You have not sent any task orders', 'Use Assign task on the calendar.');
   } else if (tab === 'so') {
     tools = (toDecide.length > 1 ? `<button type="button" class="btn primary sm" data-action="so-decide-all" data-decision="approved">Approve all (${toDecide.length})</button>
       <button type="button" class="btn sm danger-hover" data-action="so-decide-all" data-decision="rejected">Reject all (${toDecide.length})</button>` : '') +
       (unseen.length ? `<button type="button" class="btn sm" data-action="so-seen-all">Mark updates as seen (${unseen.length})</button>` : '');
-    body = soList.length ? `<table class="data-table"><thead><tr><th>Activity</th><th>Status</th><th class="right"></th></tr></thead><tbody>${soRows(soList, 'so')}</tbody></table>`
+    body = soList.length ? `<table class="data-table"><thead><tr><th scope="col">Activity</th><th scope="col">Status</th><th scope="col" class="right"></th></tr></thead><tbody>${soRows(soList, 'so')}</tbody></table>`
       : emptyState('check', 'Nothing to sign off', 'When someone who names you as their sign-off receives a task, updates a status or marks an activity done, it appears here.');
   } else {
     tools = mineUnseen.length ? `<button type="button" class="btn sm" data-action="mine-seen-all">Mark results as seen (${mineUnseen.length})</button>` : '';
-    body = mine.length ? `<table class="data-table"><thead><tr><th>Activity</th><th>Result</th><th class="right"></th></tr></thead><tbody>${soRows(mine, 'mine')}</tbody></table>`
+    body = mine.length ? `<table class="data-table"><thead><tr><th scope="col">Activity</th><th scope="col">Result</th><th scope="col" class="right"></th></tr></thead><tbody>${soRows(mine, 'mine')}</tbody></table>`
       : emptyState('check', 'No reviews yet', 'When you mark an activity done, your sign-off person reviews it and the result appears here.');
   }
   const summary = [c.orders ? c.orders + ' task order(s) to receive' : '', toDecide.length ? toDecide.length + ' to sign off' : '', unseen.length ? unseen.length + ' new update(s)' : '', leaveToDecide().length ? leaveToDecide().length + ' leave request(s) to approve' : '', leaveMineUnseen().length ? leaveMineUnseen().length + ' leave result(s)' : '', c.mine ? c.mine + ' new review result(s)' : ''].filter(Boolean).join(' · ') || 'You are all caught up';
@@ -28814,7 +28873,7 @@ function renderUsers() {
     if (!cloud.audit) { cloudLoadAudit(); return pageHead('System', 'Users & Roles', '', '') + tabs + `<p class="muted">Loading…</p>`; }
     const rows = cloud.audit.map(a => `<tr><td class="nowrap">${esc(String(a.at).replace('T', ' ').slice(0, 16))}</td><td>${esc((rosterBy('enroll', a.actor) || {}).name || a.actor_email || '—')}</td><td>${esc(a.action)}</td><td>${esc(a.tbl)}</td><td>${esc(a.row_key || '')}</td></tr>`).join('');
     return `${pageHead('System', 'Users & Roles', 'Every change is recorded. Nobody — including admins — can edit this log.', `<button type="button" class="btn" data-action="cloud-audit-reload">Refresh</button>`)}${tabs}
-      <div class="table-wrap"><table class="data-table"><thead><tr><th>When</th><th>Who</th><th>Action</th><th>Table</th><th>Record</th></tr></thead><tbody>${rows || `<tr><td colspan="5">${emptyState('file', 'No changes yet', '')}</td></tr>`}</tbody></table></div>`;
+      <div class="table-wrap"><table class="data-table"><thead><tr><th scope="col">When</th><th scope="col">Who</th><th scope="col">Action</th><th scope="col">Table</th><th scope="col">Record</th></tr></thead><tbody>${rows || `<tr><td colspan="5">${emptyState('file', 'No changes yet', '')}</td></tr>`}</tbody></table></div>`;
   }
   const q = String(F('u_q') || '').toLowerCase(), fq = F('u_fn'), rq = F('u_role');
   const list = cloud.roster.filter(e => (!fq || e.function_key === fq) && (!rq || (rq === 'noemail' ? !e.email : e.role === rq)) &&
@@ -28840,7 +28899,7 @@ function renderUsers() {
     </div>
     <div class="card mt-16">
       <div class="toolbar">${searchInput('u_q', 'Search name, email, ID…')}${filterSelect('u_fn', fnOpts, 'All functions')}${filterSelect('u_role', roleOpts.concat([{ value: 'noemail', label: 'No email yet' }]), 'All roles')}</div>
-      <div class="table-wrap flat"><table class="data-table"><thead><tr><th>Person</th><th>Company email</th><th>Function</th><th>Role</th><th>Start day</th><th>Status</th></tr></thead><tbody>${rows || `<tr><td colspan="6">${emptyState('users', 'No one matches', '')}</td></tr>`}</tbody></table></div>
+      <div class="table-wrap flat"><table class="data-table"><thead><tr><th scope="col">Person</th><th scope="col">Company email</th><th scope="col">Function</th><th scope="col">Role</th><th scope="col">Start day</th><th scope="col">Status</th></tr></thead><tbody>${rows || `<tr><td colspan="6">${emptyState('users', 'No one matches', '')}</td></tr>`}</tbody></table></div>
     </div>
     <div class="callout mt-16">${icon('calendar', 18)}<div><strong>Start day.</strong> Set automatically on a person's first sign-in; the People Scorecard counts nothing before it. If someone signed in but then went on leave, move their start day to the day they are back at work — nothing before the new day is due or overdue. Every change is kept in the audit log.</div></div>`;
 }
