@@ -1613,32 +1613,35 @@ body.arch-present .arch-calc-side { top: 16px; }
 .arch-sys-app > rect { fill: color-mix(in srgb, var(--c) 6%, var(--surface)); stroke: var(--c); stroke-width: 2; }
 .arch-sys-app .s1 { font-size: 16px; font-weight: 700; fill: var(--c); } .arch-sys-app .s2 { font-size: 11px; fill: var(--text-2); }
 .arch-sys-mod rect { fill: var(--surface); stroke: color-mix(in srgb, var(--c) 45%, var(--border)); } .arch-sys-mod text { font-size: 10px; font-weight: 600; fill: var(--text); }
-.arch-sys-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin-top: 14px; }
-.arch-sys-card { border: 1px solid var(--border); border-left: 4px solid var(--c); border-radius: 12px; padding: 12px 14px; }
-.arch-sys-card h4 { margin: 0 0 6px; font-size: 13.5px; color: var(--c); } .arch-sys-card p { margin: 0; font-size: 13px; line-height: 1.5; }
 @media (prefers-reduced-motion: reduce) { .arch-sys-link { animation: none; } .arch-sys circle { display: none; } }
 .arch-sys-app { cursor: pointer; } .arch-sys-app:hover > rect { stroke-width: 3; } .arch-sys-app:focus { outline: none; } .arch-sys-app:focus-visible > rect { stroke-width: 4; }
 .arch-sys-app .s4 { font-size: 12px; font-weight: 700; fill: var(--c); text-decoration: underline; }
-.arch-sys-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
-.arch-sys-tab { border: 1px solid var(--border); background: var(--surface); color: var(--text-2); border-radius: 999px; padding: 7px 16px; font: inherit; font-weight: 600; cursor: pointer; }
-.arch-sys-tab:hover { color: var(--text); border-color: var(--border-strong); } .arch-sys-tab.on { background: var(--primary); border-color: var(--primary); color: #fff; }
-.arch-flow-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.arch-flow-steps { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; min-width: 0; }
-.arch-flow-chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid color-mix(in srgb, var(--c) 40%, var(--border)); background: var(--surface); color: var(--text); border-radius: 999px; padding: 4px 11px 4px 4px; font: inherit; font-size: 12.5px; cursor: pointer; }
+.arch-flow-sec { margin-top: 18px; padding-top: 16px; border-top: 1px dashed var(--border); scroll-margin-top: 8px; }
+.arch-flow-sec h3 { margin: 0 0 10px; font-size: 16px; color: var(--primary); } .arch-flow-sec h3 span { font-size: 12.5px; font-weight: 500; color: var(--text-2); margin-left: 6px; }
+.arch-flow-steps { display: flex; flex-wrap: wrap; gap: 6px; }
+.arch-flow-chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid color-mix(in srgb, var(--c) 45%, var(--border)); background: var(--surface); color: var(--text); border-radius: 999px; padding: 4px 11px 4px 4px; font: inherit; font-size: 12.5px; cursor: pointer; }
+.arch-flow-chip.all { padding: 4px 12px; font-weight: 600; }
 .arch-flow-chip b { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--c); color: #fff; font-size: 11px; }
-.arch-flow-chip.on { background: var(--c); color: #fff; border-color: var(--c); } .arch-flow-chip.on b { background: #fff; color: var(--c); }
+.arch-flow-chip:hover { border-color: var(--c); } .arch-flow-chip.on { background: var(--c); color: #fff; border-color: var(--c); } .arch-flow-chip.on b { background: #fff; color: var(--c); }
 .arch-flow-cap { display: flex; gap: 12px; align-items: center; margin: 10px 0 4px; padding: 9px 14px; border: 1px solid var(--border); border-radius: 12px; min-height: 58px; }
 .arch-flow-cap .n { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; color: #fff; font-weight: 700; }
-.arch-flow-cap strong { font-size: 14.5px; } .arch-flow-cap p { margin: 2px 0 0; font-size: 14px; line-height: 1.45; }
-.arch-flow { width: 100%; min-width: 660px; max-height: max(380px, calc(92dvh - 370px)); height: auto; display: block; }
-.arch-flow-link { fill: none; stroke-width: 1.6; stroke-dasharray: 5 6; opacity: .16; animation: arch-dash 1.4s linear infinite; transition: opacity .35s, stroke-width .35s; }
-.arch-flow-link.on { opacity: .95; stroke-width: 2.8; }
-.arch-flow-dot { opacity: 0; transition: opacity .35s; } .arch-flow-dot.on { opacity: 1; }
-.arch-flow-node rect { fill: var(--surface); stroke: color-mix(in srgb, var(--c) 50%, var(--border)); stroke-width: 1.4; transition: stroke .35s, fill .35s, stroke-width .35s; }
+.arch-flow-cap .n.all { background: conic-gradient(#d97706, #2563eb, #059669, #65a30d, #0891b2, #4f46e5, #7c3aed, #db2777, #dc2626, #d97706); }
+.arch-flow-cap strong { font-size: 14.5px; } .arch-flow-cap p { margin: 2px 0 0; font-size: 14px; line-height: 1.6; }
+.arch-flow-tag { display: inline-flex; align-items: center; gap: 5px; margin: 0 4px 2px 0; padding: 1px 9px 1px 2px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--c) 45%, var(--border)); font-size: 12.5px; white-space: nowrap; }
+.arch-flow-tag b { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--c); color: #fff; font-size: 10.5px; }
+.arch-flow { width: 100%; min-width: 660px; max-height: max(380px, calc(92dvh - 352px)); height: auto; display: block; }
+.arch-flow-link { fill: none; stroke-width: 2.2; stroke-dasharray: 6 6; opacity: .75; animation: arch-dash .8s linear infinite; transition: opacity .3s, stroke-width .3s; }
+.arch-flow-link.on { opacity: 1; stroke-width: 3.4; } .arch-flow-link.dim { opacity: .08; }
+.arch-flow-dot { transition: opacity .3s; } .arch-flow-dot.dim { opacity: 0; }
+.arch-flow-node { cursor: pointer; transition: opacity .3s; } .arch-flow-node.dim { opacity: .4; }
+.arch-flow-node:focus { outline: none; } .arch-flow-node:focus-visible rect, .arch-flow-node:hover rect { stroke-width: 2.8; }
+.arch-flow-node rect { fill: var(--surface); stroke: color-mix(in srgb, var(--c) 50%, var(--border)); stroke-width: 1.4; transition: stroke .3s, fill .3s, stroke-width .3s; }
 .arch-flow-node.role rect { stroke: var(--c); stroke-width: 2; fill: color-mix(in srgb, var(--c) 7%, var(--surface)); }
 .arch-flow-node .s1 { font-size: 14px; font-weight: 700; fill: var(--text); } .arch-flow-node.role .s1 { fill: var(--c); }
 .arch-flow-node .s2 { font-size: 11px; fill: var(--text-2); }
-.arch-flow-node.hot rect { stroke: var(--h); stroke-width: 2.8; fill: color-mix(in srgb, var(--h) 13%, var(--surface)); }
+.arch-flow-node.hot rect { stroke: var(--h); stroke-width: 2.6; fill: color-mix(in srgb, var(--h) 12%, var(--surface)); }
+.arch-flow-node.role.hot rect { stroke: var(--c); }
+.arch-flow-node.picked rect { stroke: var(--c); stroke-width: 3.4; }
 @media (prefers-reduced-motion: reduce) { .arch-flow-link { animation: none; } .arch-flow-dot { display: none; } }
 .arch-pop .modal-head { align-items: center; } .arch-pop.success { border-top: 5px solid var(--success); } .arch-pop.info { border-top: 5px solid var(--info); } .arch-pop.purple { border-top: 5px solid var(--purple); }
 .arch-stack span.success { background: var(--success); } .arch-stack span.info { background: var(--info); }
@@ -6166,8 +6169,6 @@ function buildDemoState() {
 const STORAGE_KEY = 'akij_marketing_mms_v2';
 
 const ICON_PATHS = {
-  play: '<polygon points="7 4 20 12 7 20 7 4"/>',
-  pause: '<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>',
   chevron: '<path d="M9 6l6 6-6 6"/>',
   dashboard: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
   trophy: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M7 6H4a2 2 0 0 0 2 4h1M17 6h3a2 2 0 0 1-2 4h-1"/>',
@@ -11369,7 +11370,7 @@ function archSystemSvg() {
     ${col(105, 'Who uses it')}${col(421, 'The app')}${col(775, 'Cloud (Supabase)')}${col(1065, 'Around it')}
   </svg>`;
 }
-/* inside the MMS web app: who does what, step by step */
+/* inside the MMS web app: every process runs at once; tap a step or a box to follow it */
 const ARCH_FLOW_NODES = {
   cbdo: { x: 110, y: 72, t: 'CBDO Office', s: 'leads and monitors', c: '#d97706' },
   tl: { x: 110, y: 190, t: 'Team leads', s: 'assign and sign off', c: '#2563eb' },
@@ -11388,17 +11389,23 @@ const ARCH_FLOW_STEPS = [
   { c: '#d97706', who: 'CBDO Office', t: 'Assigns work', d: 'The CBDO Office sends task orders to the team leads and manages them.', paths: [['cbdo', 'to'], ['to', 'tl']] },
   { c: '#2563eb', who: 'Team leads', t: 'Assign tasks', d: 'Each team lead breaks the work down and assigns tasks to their employees.', paths: [['tl', 'emp']] },
   { c: '#059669', who: 'Employees', t: 'Do the work', d: 'Employees plan and carry out their activities and tasks in their own calendar.', paths: [['emp', 'cal']] },
-  { c: '#059669', who: 'Employees', t: 'Attach evidence', d: 'For each finished activity the employee attaches evidence: a link, a file or a photo.', paths: [['cal', 'ev']] },
-  { c: '#2563eb', who: 'Team leads', t: 'Sign off', d: 'The team lead checks the evidence and approves it, asks for a revision or rejects it.', paths: [['ev', 'so'], ['tl', 'so']] },
-  { c: '#0891b2', who: 'Scorecard', t: 'Scores grow', d: 'Approved activities and tasks build each employee\u2019s score in the People Scorecard.', paths: [['so', 'sc'], ['ev', 'sc']] },
+  { c: '#65a30d', who: 'Employees', t: 'Attach evidence', d: 'For each finished activity the employee attaches evidence: a link, a file or a photo.', paths: [['cal', 'ev']] },
+  { c: '#0891b2', who: 'Team leads', t: 'Sign off', d: 'The team lead checks the evidence and approves it, asks for a revision or rejects it.', paths: [['ev', 'so'], ['tl', 'so']] },
+  { c: '#4f46e5', who: 'Scorecard', t: 'Scores grow', d: 'Approved activities and tasks build each employee\u2019s score in the People Scorecard.', paths: [['so', 'sc'], ['ev', 'sc']] },
   { c: '#7c3aed', who: 'Strategic Planning', t: 'Checks accuracy', d: 'Strategic Planning reviews every team\u2019s tasks, activities and how accurate the evidence is.', paths: [['sp', 'aud'], ['aud', 'ev'], ['aud', 'sc']] },
-  { c: '#7c3aed', who: 'Strategic Planning', t: 'Runs governance', d: 'Strategic Planning manages the Governance and RACI rules that the whole system works by.', paths: [['sp', 'gov'], ['gov', 'sc']] },
-  { c: '#d97706', who: 'CBDO Office', t: 'Monitors', d: 'Scores and alerts roll up to the Control Tower, where the CBDO Office monitors every team.', paths: [['sc', 'ct'], ['ct', 'cbdo']] }
+  { c: '#db2777', who: 'Strategic Planning', t: 'Runs governance', d: 'Strategic Planning manages the Governance and RACI rules that the whole system works by.', paths: [['sp', 'gov'], ['gov', 'sc']] },
+  { c: '#dc2626', who: 'CBDO Office', t: 'Monitors', d: 'Scores and alerts roll up to the Control Tower, where the CBDO Office monitors every team.', paths: [['sc', 'ct'], ['ct', 'cbdo']] }
 ];
+/* links that would cross a box take the gaps between the rows instead of going over the top */
+const ARCH_FLOW_ROUTES = {
+  'cbdo>to': 'M200 62 L 290 62',
+  'ct>cbdo': 'M810 82 C 772 82, 772 131, 735 131 L 245 131 C 218 131, 218 84, 200 84',
+  'sp>aud': 'M200 452 L 550 452',
+  'sp>gov': 'M200 426 C 245 426, 245 374, 290 374 L 755 374 C 790 374, 790 440, 810 440'
+};
 function archFlowPath(a, b) {
   const N = ARCH_FLOW_NODES, A = N[a], B = N[b], w = 90, h = 28, k = a + '>' + b;
-  if (k === 'sp>gov') return `M${A.x} ${A.y + h} C ${A.x} ${A.y + 62}, ${B.x} ${B.y + 62}, ${B.x} ${B.y + h}`;
-  if (k === 'ct>cbdo') return `M${A.x} ${A.y - h} C ${A.x} ${A.y - 62}, ${B.x} ${B.y - 62}, ${B.x} ${B.y - h}`;
+  if (ARCH_FLOW_ROUTES[k]) return ARCH_FLOW_ROUTES[k];
   if (A.x === B.x) { const d = B.y > A.y ? 1 : -1; return `M${A.x} ${A.y + d * h} L ${B.x} ${B.y - d * h}`; }
   const d = B.x > A.x ? 1 : -1, x1 = A.x + d * w, x2 = B.x - d * w, m = (x1 + x2) / 2;
   return `M${x1} ${A.y} C ${m} ${A.y}, ${m} ${B.y}, ${x2} ${B.y}`;
@@ -11409,97 +11416,113 @@ function archFlowSvg() {
   ARCH_FLOW_STEPS.forEach((st, i) => st.paths.forEach(([a, b], j) => {
     const d = archFlowPath(a, b);
     links += `<path class="arch-flow-link" data-step="${i}" style="stroke:${st.c}" d="${d}"/>`;
-    dots += `<circle class="arch-flow-dot" data-step="${i}" r="5.5" style="fill:${st.c}"><animateMotion dur="1.6s" begin="-${(j * 0.5).toFixed(1)}s" repeatCount="indefinite" path="${d}"/></circle>`;
+    [0, 0.6].forEach(o => {
+      dots += `<circle class="arch-flow-dot" data-step="${i}" r="5" style="fill:${st.c}"><animateMotion dur="1.2s" begin="-${(o + j * 0.3).toFixed(2)}s" repeatCount="indefinite" path="${d}"/></circle>`;
+    });
   }));
   Object.keys(N).forEach(k => {
     const n = N[k];
-    nodes += `<g class="arch-flow-node${n.c ? ' role' : ''}" data-node="${k}" style="--c:${n.c || '#64748b'}"><rect x="${n.x - 90}" y="${n.y - 28}" width="180" height="56" rx="14"/>
+    nodes += `<g class="arch-flow-node${n.c ? ' role' : ''}" data-node="${k}" data-action="arch-flow-node" role="button" tabindex="0" aria-label="${esc(n.t)}: show the processes it is part of" style="--c:${n.c || '#64748b'}"><rect x="${n.x - 90}" y="${n.y - 28}" width="180" height="56" rx="14"/>
       <text x="${n.x}" y="${n.y - 3}" text-anchor="middle" class="s1">${esc(n.t)}</text><text x="${n.x}" y="${n.y + 15}" text-anchor="middle" class="s2">${esc(n.s)}</text></g>`;
   });
-  return `<svg class="arch-flow" viewBox="0 0 1010 510" role="img" aria-label="How work moves through the MMS: the CBDO Office assigns work to team leads, team leads assign tasks to employees, employees do activities and attach evidence, team leads sign off, scores build in the People Scorecard, Strategic Planning checks accuracy and runs governance, and the CBDO Office monitors through the Control Tower">${links}${dots}${nodes}</svg>`;
+  return `<svg class="arch-flow" viewBox="0 0 1010 490" role="img" aria-label="How work moves through the MMS web app: the CBDO Office assigns work to team leads, team leads assign tasks to employees, employees do activities and attach evidence, team leads sign off, scores build in the People Scorecard, Strategic Planning checks accuracy and runs governance, and the CBDO Office monitors through the Control Tower">${links}${dots}${nodes}</svg>`;
 }
-function archFlowSet(i) {
+function archFlowApply() {
   const svg = $('.arch-flow');
   if (!svg) return;
-  const st = ARCH_FLOW_STEPS[i];
-  ARCH.flowStep = i;
-  $$('[data-step]', svg).forEach(e => e.classList.toggle('on', +e.dataset.step === i));
-  const hot = new Set([].concat(...st.paths));
-  $$('.arch-flow-node', svg).forEach(g => { g.classList.toggle('hot', hot.has(g.dataset.node)); g.style.setProperty('--h', st.c); });
-  $$('.arch-flow-chip').forEach(b => { const on = +b.dataset.step === i; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+  const sel = ARCH.flowSel || null, all = !sel;
+  $$('.arch-flow-link, .arch-flow-dot', svg).forEach(e => {
+    const on = all || sel.steps.has(+e.dataset.step);
+    e.classList.toggle('dim', !on);
+    e.classList.toggle('on', !all && on);
+  });
+  const hot = new Set();
+  if (!all) ARCH_FLOW_STEPS.forEach((st, i) => { if (sel.steps.has(i)) st.paths.forEach(pr => pr.forEach(k => hot.add(k))); });
+  const one = !all && !sel.node && sel.steps.size === 1 ? ARCH_FLOW_STEPS[[...sel.steps][0]] : null;
+  $$('.arch-flow-node', svg).forEach(g => {
+    const k = g.dataset.node;
+    g.classList.toggle('hot', hot.has(k));
+    g.classList.toggle('dim', !all && !hot.has(k));
+    g.classList.toggle('picked', !all && sel.node === k);
+    g.style.setProperty('--h', one ? one.c : '#475569');
+  });
+  $$('.arch-flow-chip').forEach(b => {
+    const on = b.dataset.step === 'all' ? all : (!all && sel.steps.has(+b.dataset.step));
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
   const cap = $('.arch-flow-cap');
-  if (cap) cap.innerHTML = `<span class="n" style="background:${st.c}">${i + 1}</span><div><strong style="color:${st.c}">${esc(st.who)} · ${esc(st.t)}</strong><p>${esc(st.d)}</p></div>`;
+  if (!cap) return;
+  if (all) {
+    cap.innerHTML = `<span class="n all">${ARCH_FLOW_STEPS.length}</span><div><strong>The full system, running</strong><p>All ${ARCH_FLOW_STEPS.length} processes run at once, each in its own colour. Tap a step or a box to follow it; tap it again to see everything.</p></div>`;
+  } else if (one) {
+    const i = [...sel.steps][0];
+    cap.innerHTML = `<span class="n" style="background:${one.c}">${i + 1}</span><div><strong style="color:${one.c}">${esc(one.who)} · ${esc(one.t)}</strong><p>${esc(one.d)}</p></div>`;
+  } else {
+    const n = ARCH_FLOW_NODES[sel.node];
+    const list = [...sel.steps].sort((a, b) => a - b).map(i => `<span class="arch-flow-tag" style="--c:${ARCH_FLOW_STEPS[i].c}"><b>${i + 1}</b>${esc(ARCH_FLOW_STEPS[i].t)}</span>`).join('');
+    cap.innerHTML = `<span class="n" style="background:${n.c || '#475569'}">${icon('target', 15)}</span><div><strong style="color:${n.c || 'var(--text)'}">${esc(n.t)}</strong><p>Part of ${sel.steps.size} process${sel.steps.size === 1 ? '' : 'es'}: ${list}</p></div>`;
+  }
 }
-function archFlowPlay(on) {
-  clearInterval(ARCH.flowTimer);
-  ARCH.flowTimer = null;
-  const b = $('[data-action="arch-flow-play"]');
-  if (b) { b.innerHTML = on ? `${icon('pause', 15)}<span>Pause</span>` : `${icon('play', 15)}<span>Play</span>`; b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
-  if (!on) return;
-  ARCH.flowTimer = setInterval(() => {
-    if (!$('.arch-flow')) { clearInterval(ARCH.flowTimer); ARCH.flowTimer = null; return; }
-    archFlowSet(((ARCH.flowStep || 0) + 1) % ARCH_FLOW_STEPS.length);
-  }, 3800);
+function archFlowStep(v) {
+  const cur = ARCH.flowSel;
+  if (v === 'all') ARCH.flowSel = null;
+  else {
+    const i = +v;
+    ARCH.flowSel = cur && !cur.node && cur.steps.size === 1 && cur.steps.has(i) ? null : { steps: new Set([i]), node: null };
+  }
+  archFlowApply();
+}
+function archFlowNode(k) {
+  const cur = ARCH.flowSel;
+  if (cur && cur.node === k) ARCH.flowSel = null;
+  else {
+    const steps = new Set();
+    ARCH_FLOW_STEPS.forEach((st, i) => { if (st.paths.some(pr => pr.includes(k))) steps.add(i); });
+    ARCH.flowSel = { steps, node: k };
+  }
+  archFlowApply();
 }
 function archSystemPop(view) {
-  view = view === 'flow' ? 'flow' : 'layers';
-  clearInterval(ARCH.flowTimer);
-  ARCH.flowTimer = null;
   const root = $('#modalRoot');
   if (!root) return;
+  ARCH.flowSel = null;
   const L = ARCH_LAYERS;
   const legend = Object.keys(L).map(k => `<span class="arch-sys-key"><i style="background:${L[k].c}"></i>${esc(L[k].label)}</span>`).join('');
-  const card = (k, title, body) => `<div class="arch-sys-card" style="--c:${L[k].c}"><h4>${esc(title)}</h4><p>${body}</p></div>`;
+  const chips = `<button type="button" class="arch-flow-chip all" style="--c:#475569" data-action="arch-flow-step" data-step="all" aria-pressed="true">All processes</button>` +
+    ARCH_FLOW_STEPS.map((st, i) => `<button type="button" class="arch-flow-chip" style="--c:${st.c}" data-action="arch-flow-step" data-step="${i}" aria-pressed="false"><b>${i + 1}</b>${esc(st.t)}</button>`).join('');
   root.innerHTML = `
     <div class="modal-overlay" data-modal-overlay>
       <div class="modal arch-sys-pop" role="dialog" aria-modal="true" aria-labelledby="arch-sys-t">
         <div class="modal-head">
-          <div><h2 id="arch-sys-t">MMS system architecture</h2><p>How the Marketing Management System itself is built and how information moves through it</p></div>
+          <div><h2 id="arch-sys-t">MMS system architecture</h2><p>How the Marketing Management System itself is built and how the work moves through it</p></div>
           <button type="button" class="icon-btn" data-action="close-modal" aria-label="Close">${icon('close', 18)}</button>
         </div>
         <div class="modal-body">
-          <div class="arch-sys-tabs" role="tablist">
-            <button type="button" class="arch-sys-tab${view === 'layers' ? ' on' : ''}" role="tab" aria-selected="${view === 'layers'}" data-action="arch-sys-view" data-view="layers">System layers</button>
-            <button type="button" class="arch-sys-tab${view === 'flow' ? ' on' : ''}" role="tab" aria-selected="${view === 'flow'}" data-action="arch-sys-view" data-view="flow">Inside the MMS web app</button>
-          </div>
-          ${view === 'flow' ? archFlowBody() : `
           <div class="arch-sys-legend">${legend}</div>
           <div class="arch-sys-wrap">${archSystemSvg()}</div>
-          <div class="arch-sys-cards">
-            ${card('people', 'Who uses it', 'Every marketing employee, team lead, Strategic Planning, the CBDO and leadership, and the System Admin. Each person signs in and sees only what their role allows.')}
-            ${card('app', 'The app', 'One web page that runs in the browser on PC and phone. It holds the calendar, task orders and sign-off, evidence, the People Scorecard, the Control Tower, function pages, governance, MarTech and this page.')}
-            ${card('auth', 'Sign-in', 'Google or company email and password. Only company and sister-company email domains are let in; anyone not on the team list gets the leadership view only.')}
-            ${card('db', 'Database and access rules', 'Each person\u2019s calendar and evidence, task orders, sign-off decisions, leave and the shared registers. Rules inside the database decide who may read or change each record, so a person cannot see another team\u2019s work by changing the page.')}
-            ${card('live', 'Live updates and alerts', 'When a task is sent, approved, returned for revision or a leave request changes, the database pushes it to the people concerned at once, and a desktop alert appears.')}
-            ${card('data', 'Business figures', 'SBU revenue targets, market share and brand health are loaded into the database from the Brand team, the market share sheet and the Brand Marketing Pack. Only Strategic Planning and leadership can read them.')}
-            ${card('host', 'Hosting and publishing', 'The app\u2019s code is kept on GitHub. Every approved change is published by Vercel within about a minute, so everyone gets it on their next reload.')}
-          </div>`}
+          <section class="arch-flow-sec" id="arch-flow-sec" aria-labelledby="arch-flow-h">
+            <h3 id="arch-flow-h">Inside the MMS web app <span>how the work moves, live</span></h3>
+            <div class="arch-flow-steps">${chips}</div>
+            <div class="arch-flow-cap"></div>
+            <div class="arch-sys-wrap">${archFlowSvg()}</div>
+          </section>
         </div>
         <div class="modal-foot"><button type="button" class="btn" data-action="close-modal">Close</button></div>
       </div>
     </div>`;
   document.body.classList.add('modal-open');
   modalState = null;
-  const b = root.querySelector('.arch-sys-tab.on') || root.querySelector('.modal-foot .btn');
-  if (b) b.focus();
+  archFlowApply();
   if (view === 'flow') {
-    archFlowSet(0);
-    archFlowPlay(!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches));
+    const sec = root.querySelector('#arch-flow-sec');
+    if (sec) sec.scrollIntoView({ block: 'start' });
+    const b = root.querySelector('.arch-flow-chip');
+    if (b) b.focus({ preventScroll: true });
+  } else {
+    const b = root.querySelector('.modal-foot .btn');
+    if (b) b.focus();
   }
-}
-function archFlowBody() {
-  const chips = ARCH_FLOW_STEPS.map((st, i) => `<button type="button" class="arch-flow-chip" style="--c:${st.c}" data-action="arch-flow-step" data-step="${i}" aria-pressed="false"><b>${i + 1}</b>${esc(st.t)}</button>`).join('');
-  const card = (c, title, body) => `<div class="arch-sys-card" style="--c:${c}"><h4>${esc(title)}</h4><p>${esc(body)}</p></div>`;
-  return `
-    <div class="arch-flow-bar"><button type="button" class="btn sm" data-action="arch-flow-play" aria-pressed="false">${icon('play', 15)}<span>Play</span></button><div class="arch-flow-steps">${chips}</div></div>
-    <div class="arch-flow-cap"></div>
-    <div class="arch-sys-wrap">${archFlowSvg()}</div>
-    <div class="arch-sys-cards">
-      ${card('#059669', 'Employees', 'Plan and do their activities and tasks in their own calendar, attach evidence for each one, and see their score grow as the work is approved.')}
-      ${card('#2563eb', 'Team leads', 'Receive task orders, assign tasks to their employees, check the evidence and approve it, ask for a revision or reject it.')}
-      ${card('#7c3aed', 'Strategic Planning', 'Observe every team\u2019s tasks, activities and evidence for accuracy, run the scoring, and manage the Governance and RACI rules.')}
-      ${card('#d97706', 'CBDO Office', 'Sends task orders to the team leads, manages them, and monitors every team and score from the Control Tower.')}
-    </div>`;
 }
 /* an objective's explanation, shown in a pop-up so the presenter never has to scroll */
 function archPick(k) {
@@ -11775,6 +11798,7 @@ document.addEventListener('keydown', e => {
   if ((e.key === 'Enter' || e.key === ' ') && t && t.dataset && t.dataset.action === 'arch-pick' && t.tagName.toLowerCase() === 'g') { e.preventDefault(); archPick(t.dataset.key); return; }
   if ((e.key === 'Enter' || e.key === ' ') && t && t.dataset && t.dataset.action === 'arch-system' && t.tagName.toLowerCase() === 'g') { e.preventDefault(); archSystemPop(); return; }
   if ((e.key === 'Enter' || e.key === ' ') && t && t.dataset && t.dataset.action === 'arch-sys-view' && t.tagName.toLowerCase() === 'g') { e.preventDefault(); archSystemPop(t.dataset.view); return; }
+  if ((e.key === 'Enter' || e.key === ' ') && t && t.dataset && t.dataset.action === 'arch-flow-node' && t.tagName.toLowerCase() === 'g') { e.preventDefault(); archFlowNode(t.dataset.node); return; }
   if (e.key === 'Escape' && document.body.classList.contains('arch-present')) { archPresent(false); return; }
   if (!document.body.classList.contains('arch-present') || (t && t.type === 'range')) return;
   if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
@@ -12829,8 +12853,8 @@ function handleAction(action, id, el) {
     case 'arch-pick': archPick(el.dataset.key); return;
     case 'arch-system': archSystemPop(); return;
     case 'arch-sys-view': archSystemPop(el.dataset.view); return;
-    case 'arch-flow-step': archFlowPlay(false); archFlowSet(+el.dataset.step); return;
-    case 'arch-flow-play': archFlowPlay(!ARCH.flowTimer); return;
+    case 'arch-flow-step': archFlowStep(el.dataset.step); return;
+    case 'arch-flow-node': archFlowNode(el.dataset.node); return;
     case 'arch-figures':
       closeModal();
       ARCH.sub = { revenue: 'revenue', share: 'share', equity: 'equity' }[el.dataset.key] || 'revenue';
