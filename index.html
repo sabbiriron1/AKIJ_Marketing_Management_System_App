@@ -1813,6 +1813,138 @@ body.arch-present .arch-body { font-size: 1.06em; }
   .arch-dot { display: none; } .arch-link, .arch-core circle.pulse, .arch-pipe::before { animation: none; }
   .arch-body *, .arch-body > * { animation-duration: .01ms !important; animation-delay: 0s !important; }
 }
+/* ---------------- Work Register ---------------- */
+.wr-t-amber { --wa: #fbbf24; --wb: #d97706; --wc: #b45309; }
+.wr-t-rose { --wa: #fb7185; --wb: #e11d48; --wc: #9f1239; }
+.wr-t-emerald { --wa: #34d399; --wb: #059669; --wc: #065f46; }
+.wr-t-teal { --wa: #2dd4bf; --wb: #0d9488; --wc: #115e59; }
+.wr-t-violet { --wa: #a78bfa; --wb: #7c3aed; --wc: #5b21b6; }
+.wr-t-blue { --wa: #60a5fa; --wb: #2563eb; --wc: #1e40af; }
+.wr-t-sky { --wa: #38bdf8; --wb: #0284c7; --wc: #075985; }
+.wr-t-slate { --wa: #94a3b8; --wb: #475569; --wc: #334155; }
+.wr-c-amber { --wt: #b45309; --ws: rgba(245, 158, 11, .12); }
+.wr-c-rose { --wt: #be123c; --ws: rgba(244, 63, 94, .11); }
+.wr-c-emerald { --wt: #047857; --ws: rgba(16, 185, 129, .12); }
+.wr-c-teal { --wt: #0f766e; --ws: rgba(20, 184, 166, .12); }
+.wr-c-violet { --wt: #6d28d9; --ws: rgba(139, 92, 246, .12); }
+.wr-c-blue { --wt: #1d4ed8; --ws: rgba(59, 130, 246, .12); }
+.wr-c-sky { --wt: #0369a1; --ws: rgba(14, 165, 233, .12); }
+.wr-c-slate { --wt: #475569; --ws: rgba(100, 116, 139, .12); }
+[data-theme="dark"] .wr-c-amber { --wt: #fcd34d; } [data-theme="dark"] .wr-c-rose { --wt: #fda4af; }
+[data-theme="dark"] .wr-c-emerald { --wt: #6ee7b7; } [data-theme="dark"] .wr-c-teal { --wt: #5eead4; }
+[data-theme="dark"] .wr-c-violet { --wt: #c4b5fd; } [data-theme="dark"] .wr-c-blue { --wt: #93c5fd; }
+[data-theme="dark"] .wr-c-sky { --wt: #7dd3fc; } [data-theme="dark"] .wr-c-slate { --wt: #cbd5e1; }
+
+/* the 3D icon tile: a glossy gradient block with a lit top edge, a darker base and a floor shadow */
+.wr-ico { position: relative; flex: none; display: inline-grid; place-items: center; width: 56px; height: 56px; border-radius: 17px; color: #fff;
+  background: radial-gradient(120% 90% at 30% 15%, var(--wa), var(--wb) 62%, var(--wc));
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .55), inset 0 -4px 0 rgba(0, 0, 0, .2), inset 0 0 0 1px rgba(255, 255, 255, .12), 0 10px 18px -9px var(--wc), 0 2px 4px rgba(15, 23, 42, .12);
+  transform: translateZ(28px); transform-style: preserve-3d; transition: transform .35s cubic-bezier(.2, .8, .2, 1), box-shadow .35s; }
+.wr-ico::before { content: ''; position: absolute; left: 12%; right: 12%; top: 6%; height: 40%; border-radius: 12px 12px 40% 40%; background: linear-gradient(rgba(255, 255, 255, .5), rgba(255, 255, 255, 0)); pointer-events: none; }
+.wr-ico::after { content: ''; position: absolute; left: 14%; right: 14%; bottom: -9px; height: 8px; border-radius: 50%; background: radial-gradient(closest-side, rgba(15, 23, 42, .22), transparent); filter: blur(1px); transition: transform .35s, opacity .35s; pointer-events: none; }
+.wr-ico.sm { width: 32px; height: 32px; border-radius: 10px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), inset 0 -2.5px 0 rgba(0, 0, 0, .2), 0 5px 10px -6px var(--wc); }
+.wr-ico.sm::before { border-radius: 8px 8px 40% 40%; }
+.wr-ico.sm::after { display: none; }
+.wr-glyph { position: relative; overflow: visible; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 1.5px 1px rgba(0, 0, 0, .25)); }
+.wr-glyph .f { fill: rgba(255, 255, 255, .3); }
+.wr-glyph .k { stroke-dasharray: 2.2 2.2; }
+.wr-glyph .m { transform-box: fill-box; transform-origin: center; }
+.wr-glyph g[style] .m { transform-box: view-box; transform-origin: inherit; }
+
+/* idle: a slow float; hover / focus: the moving parts play */
+@keyframes wr-float { 0%, 100% { transform: translateZ(28px) translateY(0); } 50% { transform: translateZ(28px) translateY(-3px); } }
+@keyframes wr-spin { to { transform: rotate(360deg); } }
+@keyframes wr-bounce { 0%, 100% { transform: translateY(0); } 35% { transform: translateY(-3px); } 65% { transform: translateY(1px); } }
+@keyframes wr-rise { 0% { transform: translateY(0); } 50% { transform: translateY(-2.5px); } 100% { transform: translateY(0); } }
+@keyframes wr-slide { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(2px); } }
+@keyframes wr-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.16); } }
+@keyframes wr-beat { 0%, 40%, 100% { transform: scale(1); } 15% { transform: scale(1.18); } 28% { transform: scale(1.06); } }
+@keyframes wr-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes wr-dash { to { stroke-dashoffset: -8.8; } }
+@keyframes wr-grow { 0% { transform: scaleY(.35); } 60% { transform: scaleY(1.06); } 100% { transform: scaleY(1); } }
+@keyframes wr-blink { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+@keyframes wr-swing { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-11deg); } 75% { transform: rotate(9deg); } }
+@keyframes wr-needle { 0% { transform: rotate(-55deg); } 60% { transform: rotate(12deg); } 80% { transform: rotate(4deg); } 100% { transform: rotate(0); } }
+@keyframes wr-turn { 0%, 100% { transform: scaleX(1); } 50% { transform: scaleX(-1); } }
+@keyframes wr-flip { 0%, 30% { transform: rotate(0); } 70%, 100% { transform: rotate(180deg); } }
+@keyframes wr-pop { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(1.2px, -1.2px); } }
+@keyframes wr-flow { 0% { transform: translateX(-3px); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateX(4px); opacity: 0; } }
+:is(.wr-card:hover, .wr-card:focus-within, .wr-pick:hover, .wr-pill:hover) .wr-a-spin .m { animation: wr-spin 1.6s linear infinite; }
+:is(.wr-card:hover, .wr-card:focus-within, .wr-pick:hover, .wr-pill:hover) .wr-a-bounce .m { animation: wr-bounce .9s ease-in-out infinite; }
+:is(.wr-card:hover, .wr-card:focus-within, .wr-pick:hover, .wr-pill:hover) .wr-a-rise .m { animation: wr-rise 1.1s ease-in-out infinite; }
+:is(.wr-card:hover, .wr-card:focus-within, .wr-pick:hover, .wr-pill:hover) .wr-a-rise .m:nth-of-type(2n) { animation-delay: .15s; }
+:is(.wr-card:hover, .wr-card:focus-within, .wr-pick:hover, .wr-pill:hover) .wr-a-slide .m { animation: wr-slide .9s ease-in-out infinite; }
+:is(.wr-card:hover, .wr-card:focus-within, .wr-pick:hover, .wr-pill:hover) .wr-a-pulse .m { animation: wr-pulse 1s ease-in-out infinite; }
+:is(.wr-card:hover, .wr-card:focus-within, .wr-pick:hover, .wr-pill:hover) .wr-a-beat .m { animation: wr-beat 1.2s ease-in-out infinite; }
+:is(.wr-card:hover, .wr-card:focus-within, .wr-pick:hover, .wr-pill:hover) .wr-a-draw .m { stroke-dasharray: 1; animation: wr-draw 1.1s ease-out both; }
+:is(.wr-card:hover, .wr-card:focus-within, .wr-pick:hover, .wr-pill:hover) .wr-a-dash .m { animation: wr-dash .9s linear infinite; }
+:is(.wr-card:hover, .wr-card:focus-within, .wr-pick:hover, .wr-pill:hover) .wr-a-grow .m { transform-origin: 50% 100%; animation: wr-grow .9s cubic-bezier(.3, 1.4, .5, 1) both; }
+:is(.wr-card:hover, .wr-card:focus-within, .wr-pick:hover, .wr-pill:hover) .wr-a-grow .m:nth-of-type(2) { animation-delay: .08s; } :is(.wr-card:hover, .wr-card:focus-within, .wr-pick:hover, .wr-pill:hover) .wr-a-grow .m:nth-of-type(3) { animation-delay: .16s; } :is(.wr-card:hover, .wr-card:focus-within, .wr-pick:hover, .wr-pill:hover) .wr-a-grow .m:nth-of-type(4) { animation-delay: .24s; }
+:is(.wr-card:hover, .wr-card:focus-within, .wr-pick:hover, .wr-pill:hover) .wr-a-blink .m { animation: wr-blink 1s ease-in-out infinite; }
+:is(.wr-card:hover, .wr-card:focus-within, .wr-pick:hover, .wr-pill:hover) .wr-a-blink .m:nth-of-type(2n) { animation-delay: .25s; } :is(.wr-card:hover, .wr-card:focus-within, .wr-pick:hover, .wr-pill:hover) .wr-a-blink .m:nth-of-type(3n) { animation-delay: .5s; }
+:is(.wr-card:hover, .wr-card:focus-within, .wr-pick:hover, .wr-pill:hover) .wr-a-swing .m { animation: wr-swing 1.2s ease-in-out infinite; }
+:is(.wr-card:hover, .wr-card:focus-within, .wr-pick:hover, .wr-pill:hover) .wr-a-needle .m { animation: wr-needle 1.1s cubic-bezier(.3, 1.3, .5, 1) both; }
+:is(.wr-card:hover, .wr-card:focus-within, .wr-pick:hover, .wr-pill:hover) .wr-a-turn .m { animation: wr-turn 1.6s ease-in-out infinite; }
+:is(.wr-card:hover, .wr-card:focus-within, .wr-pick:hover, .wr-pill:hover) .wr-a-flip .m { animation: wr-flip 1.6s ease-in-out infinite; }
+:is(.wr-card:hover, .wr-card:focus-within, .wr-pick:hover, .wr-pill:hover) .wr-a-pop .m { animation: wr-pop .9s ease-in-out infinite; }
+:is(.wr-card:hover, .wr-card:focus-within, .wr-pick:hover, .wr-pill:hover) .wr-a-flow .m { animation: wr-flow 1.1s linear infinite; }
+:is(.wr-card:hover, .wr-card:focus-within, .wr-pick:hover, .wr-pill:hover) .wr-a-flow .m:nth-of-type(2n) { animation-delay: .4s; }
+
+.wr-pagetabs { margin: -4px 0 16px; }
+.wr-pagetabs .tabs { margin: 0; }
+.wr-pills { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+.wr-pill { display: inline-flex; align-items: center; gap: 10px; padding: 7px 12px 7px 7px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; box-shadow: var(--shadow); transition: border-color .2s, transform .2s, box-shadow .2s; }
+.wr-pill:hover { transform: translateY(-1px); border-color: var(--border-strong); }
+.wr-pill.on { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
+.wr-pill-n { min-width: 24px; padding: 1px 7px; border-radius: 99px; background: var(--surface-2); color: var(--text-2); font-size: 12px; text-align: center; }
+.wr-pill.on .wr-pill-n { background: var(--primary); color: #fff; }
+.wr-pill:hover .wr-ico, .wr-pill.on .wr-ico { transform: translateY(-1px) rotate(-4deg); }
+.wr-toolbar .wr-count { margin-left: auto; }
+
+.wr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 18px; perspective: 1100px; }
+.wr-card { --rx: 0deg; --ry: 0deg; --lift: 0px; position: relative; display: flex; flex-direction: column; gap: 10px; min-height: 236px; padding: 18px 18px 14px; border-radius: 18px;
+  background: linear-gradient(160deg, var(--ws), transparent 46%), var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow);
+  transform: rotateX(var(--rx)) rotateY(var(--ry)) translateY(var(--lift)); transform-style: preserve-3d;
+  transition: transform .45s cubic-bezier(.2, .8, .2, 1), box-shadow .3s, border-color .3s; animation: wr-in .5s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--i, 0) * 28ms); }
+@keyframes wr-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.wr-card::before { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .3s;
+  background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 0%), var(--ws), transparent 45%); }
+.wr-card:hover, .wr-card:focus-within { --lift: -4px; border-color: var(--wt); box-shadow: 0 2px 4px rgba(15, 23, 42, .06), 0 22px 40px -22px var(--wt); }
+.wr-card:hover::before, .wr-card:focus-within::before { opacity: 1; }
+.wr-card:hover .wr-ico, .wr-card:focus-within .wr-ico { transform: translateZ(46px) translateY(-3px) scale(1.06); }
+.wr-card:hover .wr-ico::after { transform: scale(.8); opacity: .6; }
+.wr-card:not(:hover):not(:focus-within) .wr-card-top .wr-ico { animation: wr-float 5s ease-in-out infinite; animation-delay: calc(var(--i, 0) * -370ms); }
+.wr-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; transform-style: preserve-3d; }
+.wr-cat { max-width: 66%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: opacity .2s; padding: 4px 9px; border-radius: 99px; background: var(--ws); color: var(--wt); font-size: 11px; font-weight: 700; letter-spacing: .01em; line-height: 1.3; text-align: right; transform: translateZ(14px); }
+.wr-title { margin: 6px 0 0; font-size: 15.5px; line-height: 1.35; font-weight: 700; color: var(--text); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; transform: translateZ(18px); }
+.wr-link { color: inherit; text-decoration: none; }
+.wr-link::after { content: ''; position: absolute; inset: 0; border-radius: 18px; z-index: 1; }
+.wr-link:focus-visible { outline: none; }
+.wr-card:has(.wr-link:focus-visible) { outline: 2px solid var(--primary); outline-offset: 3px; }
+.wr-obj { margin: 0; color: var(--text-2); font-size: 13px; line-height: 1.55; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; transform: translateZ(10px); }
+.wr-foot { display: flex; align-items: center; gap: 8px; margin-top: auto; padding-top: 12px; border-top: 1px dashed var(--border); font-size: 12px; color: var(--text-3); }
+.wr-tag { padding: 2px 8px; border-radius: 99px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-2); font-weight: 600; }
+.wr-host { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wr-open { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; color: var(--wt); font-weight: 700; white-space: nowrap; transition: gap .25s; }
+.wr-card:hover .wr-open { gap: 7px; }
+.wr-card:has(.wr-tools):hover .wr-cat, .wr-card:has(.wr-tools):focus-within .wr-cat { opacity: 0; }
+.wr-tools { position: absolute; top: 12px; right: 12px; z-index: 2; display: flex; gap: 4px; opacity: 0; transition: opacity .2s; }
+.wr-card:hover .wr-tools, .wr-card:focus-within .wr-tools { opacity: 1; }
+.wr-tools .icon-btn { background: var(--surface); box-shadow: var(--shadow); }
+@media (hover: none) { .wr-tools { position: static; opacity: 1; justify-content: flex-end; margin-top: -4px; } }
+
+.wr-picker { display: flex; flex-wrap: wrap; gap: 6px; max-height: 236px; overflow: auto; margin-top: 8px; padding: 10px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
+.wr-pick-sec { flex: 0 0 100%; margin: 4px 0 0; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--text-3); }
+.wr-pick { padding: 3px; border: 2px solid transparent; border-radius: 13px; background: none; cursor: pointer; }
+.wr-pick:hover .wr-ico { transform: translateY(-2px); }
+.wr-pick.on { border-color: var(--primary); background: var(--primary-soft); }
+
+@media (max-width: 640px) { .wr-grid { grid-template-columns: 1fr; } .wr-toolbar .wr-count { margin-left: 0; } .wr-cat { max-width: 70%; } }
+@media (prefers-reduced-motion: reduce) {
+  .wr-card, .wr-card .wr-ico, .wr-card-top .wr-ico, :is(.wr-card:hover, .wr-card:focus-within, .wr-pick:hover, .wr-pill:hover) .m { animation: none !important; transition: none; }
+  .wr-card { transform: none !important; }
+  :is(.wr-card:hover, .wr-card:focus-within, .wr-pick:hover, .wr-pill:hover) .wr-a-draw .m { stroke-dasharray: none; }
+}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:wght@700&family=Pinyon+Script&display=swap&text=ARMS1.0">
@@ -6411,6 +6543,7 @@ function normalizeState(parsed) {
   Object.keys(base).forEach(k => { if (Array.isArray(base[k]) && !Array.isArray(merged[k])) merged[k] = clone(base[k]); });
   if (merged.raci && typeof merged.raci !== 'object') merged.raci = clone(base.raci);
   if (!Array.isArray(merged.orgChart)) merged.orgChart = [];
+  if (!merged.workRegister || typeof merged.workRegister !== 'object' || !Array.isArray(merged.workRegister.items)) merged.workRegister = { cats: [], items: [] };
   if (Array.isArray(merged.holidays)) merged.holidays = merged.holidays.filter(h => h && parseLocalDate(h.date));
   merged.fnOps = Array.isArray(merged.fnOps) ? merged.fnOps.filter(o => o && typeof o === 'object' && o.id) : [];
   /* Employee calendars carry their own ids — never mix generic seed rows into them. */
@@ -11389,7 +11522,7 @@ function reportsTo(e, boss) { const k = boss ? perfNameKey(boss.name) : ''; retu
 
 /* Sections each function owns elsewhere in the app (shown under the function in the sidebar). */
 const FN_SECTIONS = {
-  sp: [],   /* Objectives & Risks and System Overview are hidden; Process Architecture is a tab on the Strategic Planning page */
+  sp: [['fn-sp/workregister', 'Work Register', 'folder']],   /* Objectives & Risks and System Overview are hidden; Process Architecture is a tab on the Strategic Planning page */
   brand: [['gateway', 'Brand Custodian Gateway', 'building'], ['campaigns', 'Campaign & Scheme Register', 'send']],
   pr: [['pipeline', 'PR Pipeline', 'send'], ['coverage', 'Coverage & Sentiment', 'activity'], ['crisis', 'Crisis Center', 'alert'], ['stakeholders', 'Stakeholders & Media', 'users'], ['registry', 'Award Registry', 'trophy'], ['tracker', 'Award Tracker', 'flag']]
 };
@@ -11547,6 +11680,8 @@ function renderFnWorkspace(key) {
   const view = 'fn-' + key;
   const tab = activeTab(view, regs[0] ? regs[0].id : '');
   const reg = regs.find(r => r.id === tab) || regs[0];
+  const wrOn = key === 'sp' && canReadDoc('workregister');
+  if (wrOn && tab === WR_VIEW) return renderWorkRegister(regs[0].id);
   const st = fnOpsStats(key);
   const team = teamOf(fnName);
   const mine = myFnKey() === key;
@@ -11579,6 +11714,7 @@ function renderFnWorkspace(key) {
 
   return `
     ${pageHead('Function workspace' + (mine ? ' · your function' : ''), fnName, esc(fn.owner) + ' · ' + fn.proc.join(' · ') + ' — log this function\'s operations here; daily JD tasks live in My Tasks.', addHtml)}
+    ${wrOn ? wrTabsHtml(reg.id, reg.id) : ''}
     <div class="kpi-grid">
       ${kpiCard('clipboard', 'blue', 'Open items', st.open, st.list.length + ' logged in total')}
       ${kpiCard('alert', st.overdue ? 'red' : 'green', 'Overdue', st.overdue, st.overdue ? 'past due date and not done' : 'nothing overdue')}
@@ -11614,6 +11750,470 @@ function renderFnWorkspace(key) {
       </div>
     </div>`;
 }
+
+/* ---------------- Work Register icon pack ----------------
+   About a hundred icons for the work of Strategic Planning & Analysis, drawn on a 24 × 24 grid.
+   Each: [label, theme, animation, search words, drawing, (pivot for turning parts)].
+   Drawing: parts split by ';' — P path, C circle (cx cy r), R rect (x y w h rx), L line (x1 y1 x2 y2);
+   a leading * moves on hover, ~ is a soft filled shape, ! is a dashed line. */
+const WR_THEMES = {
+  rev: { label: 'Revenue & finance', tone: 'amber' },
+  brand: { label: 'Brand equity', tone: 'rose' },
+  mkt: { label: 'Market & customers', tone: 'emerald' },
+  cross: { label: 'Cross-functional & governance', tone: 'teal' },
+  init: { label: 'Strategy & initiatives', tone: 'violet' },
+  bi: { label: 'Analytics & BI', tone: 'blue' },
+  ind: { label: 'Businesses (SBUs)', tone: 'sky' }
+};
+const WR_ICONS = {
+  /* revenue & finance */
+  taka: ['Taka', 'rev', 'bounce', 'taka money revenue bdt cr', 'C12 12 9;*P M10 7.2c1.4 0 2 .7 2 2v5.6a2.3 2.3 0 0 0 4.4 1;*L8.4 11 14.6 11'],
+  coins: ['Coins', 'rev', 'rise', 'coins money cash revenue', 'P M5 15v3c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-3;P M5 11v4c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-4;*~P M5 7c0-1.4 3.1-2.5 7-2.5s7 1.1 7 2.5-3.1 2.5-7 2.5-7-1.1-7-2.5z;*P M5 7v4c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V7'],
+  banknote: ['Banknote', 'rev', 'slide', 'cash money note payment', '*R2 6 20 12 2;*C12 12 2.8;*L6 9.5 6 14.5;*L18 9.5 18 14.5'],
+  wallet: ['Wallet', 'rev', 'pulse', 'wallet spend expense', 'P M19 7V5.5A1.5 1.5 0 0 0 17.5 4H5a2 2 0 0 0 0 4h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H5a2 2 0 0 1-2-2V6;*~C16.5 13.5 1.4', '16.5px 13.5px'],
+  moneybag: ['Money bag', 'rev', 'bounce', 'money bag fund budget', '*P M9 3h6l-1.5 3h-3z;*~P M10.5 6C6 8 4 12 4 15a6 6 0 0 0 6 6h4a6 6 0 0 0 6-6c0-3-2-7-6.5-9;*P M12 10v7M10 12h3a1.5 1.5 0 0 1 0 3h-2'],
+  receipt: ['Invoice', 'rev', 'draw', 'invoice receipt bill claim', 'P M5 3h14v18l-2.5-1.5L14 21l-2-1.5L10 21l-2.5-1.5L5 21z;*L8.5 8 15.5 8;*L8.5 12 15.5 12;*L8.5 16 12.5 16'],
+  calculator: ['Calculator', 'rev', 'blink', 'calculator calculation romi formula', 'R5 2.5 14 19 2;~R7.5 5 9 4 1;*C9 13 .9;*C12 13 .9;*C15 13 .9;*C9 17 .9;*C12 17 .9;*C15 17 .9'],
+  profit: ['Profit', 'rev', 'draw', 'profit up increase growth trend gain', '*P M3 17l6-6 4 4 8-8;*P M15 7h6v6'],
+  loss: ['Loss', 'rev', 'draw', 'loss down decline drop negative', '*P M3 7l6 6 4-4 8 8;*P M15 17h6v-6'],
+  percent: ['Percent', 'rev', 'spin', 'percent roi rate ratio share', '*L19 5 5 19;C7 7 2.5;C17 17 2.5'],
+  romi: ['Return on investment', 'rev', 'slide', 'romi roi return investment', 'C9 15 6;P M9 12.3v5.4M7.6 13.6h2.6;*P M14 4h6v6;*P M20 4l-7 7'],
+  growth: ['Growth', 'rev', 'grow', 'growth increase bars up opportunity', 'P M3 21h18;*R4.5 14 3 5.5 .6;*R10.5 10 3 9.5 .6;*R16.5 6 3 13.5 .6;P M4 9l5-4 3 2 7-5'],
+  forecast: ['Forecast', 'rev', 'dash', 'forecast projection projected outlook future', 'P M3 3v18h18;P M6 16l4-4 3 2;*!P M13 14l4-5 4-2'],
+  roadmap: ['Roadmap', 'rev', 'dash', 'roadmap route plan years path', 'C5 19 1.6;C19 5 1.6;*!P M6.6 19H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h8.4'],
+  breakeven: ['Break-even', 'rev', 'pulse', 'break even breakeven point cost revenue', 'P M3 3v18h18;P M5.5 18.5L19 6;P M5.5 9c4.5 1.5 9 5 13.5 9;*~C12.3 12.4 1.7', '12.3px 12.4px'],
+  balance: ['Budget vs actual', 'rev', 'swing', 'balance scale budget actual variance compare', 'L12 3.5 12 21;L7.5 21 16.5 21;*P M5 7h14;*P M5 7l-2.5 6a2.5 2.5 0 0 0 5 0zM19 7l-2.5 6a2.5 2.5 0 0 0 5 0z', '12px 7px'],
+  gauge: ['Gauge', 'rev', 'needle', 'gauge performance speed achievement meter', 'P M4 17a8 8 0 1 1 16 0;*L12 17 16.5 10.5;~C12 17 1.4;L5 17 6.5 17;L17.5 17 19 17', '12px 17px'],
+  recovery: ['Recovery', 'rev', 'slide', 'recovery recover turnaround rebound', 'P M4 6c0 6 4 11 10 11h6;*P M17 14l3 3-3 3'],
+  cashflow: ['Cash flow', 'rev', 'spin', 'cycle cash flow collection refresh', '*P M19.5 12a7.5 7.5 0 0 1-13.4 4.6;*P M4.5 12a7.5 7.5 0 0 1 13.4-4.6;*P M18 3.5v4h-4;*P M6 20.5v-4h4;~C12 12 1.8'],
+  statement: ['Statement', 'rev', 'draw', 'income statement financial projected document', 'P M6 2.5h8l4 4v15H6z;P M14 2.5v4h4;*L9 11 15 11;*L9 14 15 14;*L9 17 13 17'],
+  ledger: ['Ledger', 'rev', 'draw', 'ledger book accounts record', 'P M4 19.5V5a2 2 0 0 1 2-2h14v15H6a2 2 0 0 0-2 2 2 2 0 0 0 2 2h14;*L9 8 15 8;*L9 11 13 11'],
+  pricetag: ['Price tag', 'rev', 'swing', 'price pricing tag elasticity discount', '*~P M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z;*C7.5 7.5 1.4', '7.5px 7.5px'],
+  cart: ['Sales', 'rev', 'slide', 'sales cart order sell selling', '*P M3 4h2l2.5 11h11l2-8H6.5;*C9 19.5 1.5;*C17 19.5 1.5'],
+  /* brand equity */
+  gem: ['Brand value', 'brand', 'rise', 'brand equity value gem premium diamond', '*~P M6 3h12l4 6-10 12L2 9z;*P M2 9h20;*P M10 3l-2 6 4 12 4-12-2-6'],
+  star: ['Star', 'brand', 'spin', 'star rating quality excellence', '*~P M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z'],
+  heart: ['Brand love', 'brand', 'beat', 'heart love loyalty preference', '*~P M12 20.5S3 15 3 8.8A4.8 4.8 0 0 1 12 6a4.8 4.8 0 0 1 9 2.8C21 15 12 20.5 12 20.5z'],
+  brandhealth: ['Brand health', 'brand', 'draw', 'brand health heartbeat maturity pulse', '~P M12 20.5S3 15 3 8.8A4.8 4.8 0 0 1 12 6a4.8 4.8 0 0 1 9 2.8C21 15 12 20.5 12 20.5z;*P M5.5 12h2.5l1.5-3 3 6 1.5-3h4.5'],
+  pulse: ['Live pulse', 'brand', 'draw', 'pulse live monitor heartbeat activity', '*P M2 12h4l2.5-6 4 12 2.5-6h7'],
+  shield: ['Assurance', 'brand', 'draw', 'shield protect assurance audit compliance safe', '~P M12 2.5l8 3v6c0 5-3.5 8.6-8 10-4.5-1.4-8-5-8-10v-6z;*P M8.5 12l2.5 2.5 4.5-5'],
+  crown: ['Leadership', 'brand', 'bounce', 'crown leader premium top market leader', '*~P M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z;*C12 5 1;*C3 8 1;*C21 8 1'],
+  megaphone: ['Campaign', 'brand', 'blink', 'megaphone campaign announce promotion advertising', 'P M3 10v4a1 1 0 0 0 1 1h2l8 5V4L6 9H4a1 1 0 0 0-1 1z;*P M17.5 8.5a5 5 0 0 1 0 7;*P M20 6a8.5 8.5 0 0 1 0 12'],
+  ribbon: ['Award', 'brand', 'spin', 'award ribbon recognition activation', 'C12 9 6;*C12 9 3;P M8.5 13.8L7 22l5-3 5 3-1.5-8.2', '12px 9px'],
+  medal: ['Medal', 'brand', 'spin', 'medal achievement winner', 'P M8 2l3 6M16 2l-3 6;C12 15 6;*~P M12 12l1 2.2 2.3.3-1.7 1.6.4 2.4-2-1.2-2 1.2.4-2.4-1.7-1.6 2.3-.3z', '12px 15px'],
+  trophy: ['Trophy', 'brand', 'bounce', 'trophy win target achieved best', '*P M8 21h8;*P M12 17v4;*~P M7 4h10v5a5 5 0 0 1-10 0z;*P M7 6H4a3 3 0 0 0 3 4;*P M17 6h3a3 3 0 0 1-3 4'],
+  palette: ['Creative', 'brand', 'blink', 'palette creative design colour style', 'P M12 3a9 9 0 0 0 0 18c1.5 0 2-1 2-2s-1-2 0-3 2-.5 3-.5a4 4 0 0 0 4-4c0-4.7-4-8.5-9-8.5z;*~C7.5 11 1.2;*~C10 7 1.2;*~C15 7.5 1.2'],
+  sparkles: ['Sparkle', 'brand', 'beat', 'sparkle new innovative magic ai', '*~P M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z;*~P M19 15l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z'],
+  trademark: ['Trademark', 'brand', 'draw', 'trademark registered brand protection', 'C12 12 9;*P M9.5 16.5v-9H13a2.5 2.5 0 0 1 0 5H9.5m3.5 0l2.5 4'],
+  copyright: ['Copyright', 'brand', 'draw', 'copyright design protection', 'C12 12 9;*P M15 9.5a4 4 0 1 0 0 5'],
+  eye: ['Awareness', 'brand', 'slide', 'eye awareness visibility observe observation see', 'P M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z;*~C12 12 3'],
+  thumbsup: ['Approval', 'brand', 'bounce', 'thumbs up approve like positive', '*P M7 10v11H4V10z;*~P M7 10l4-7a2 2 0 0 1 3 2l-1 4h5.5a2 2 0 0 1 2 2.3l-1.2 7a2 2 0 0 1-2 1.7H7'],
+  smile: ['Satisfaction', 'brand', 'bounce', 'smile satisfaction csat happy customer experience', 'C12 12 9;*P M8 14s1.5 2.5 4 2.5 4-2.5 4-2.5;*C9 9.5 .8;*C15 9.5 .8'],
+  magnet: ['Loyalty', 'brand', 'bounce', 'magnet loyalty attract retention pull', '*P M6 3v8a6 6 0 0 0 12 0V3h-4v8a2 2 0 0 1-4 0V3z;*L6 7 10 7;*L14 7 18 7'],
+  brandtree: ['Brand architecture', 'brand', 'draw', 'brand architecture portfolio hierarchy master brand', '~R9 2.5 6 5 1;R2.5 16.5 6 5 1;R15.5 16.5 6 5 1;*P M12 7.5v4.5M5.5 16.5V14h13v2.5'],
+  stamp: ['Guideline', 'brand', 'bounce', 'stamp guideline approval compliance standard', 'P M5 21h14;*~P M6 17h12v-3a2 2 0 0 0-2-2h-2.5V9.5a2.5 2.5 0 1 0-3 0V12H8a2 2 0 0 0-2 2z'],
+  book: ['Playbook', 'brand', 'rise', 'book guide playbook knowledge base compendium', '*P M12 6c-2-1.5-5-2-8-1.5V19c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V4.5c-3-.5-6 0-8 1.5z;*L12 6 12 20.5'],
+  verified: ['Verified', 'brand', 'draw', 'verified badge certified checked quality', '~P M12 2.5l2.4 1.8 3-.2.9 2.8 2.5 1.7-1 2.9 1 2.9-2.5 1.7-.9 2.8-3-.2L12 21.5l-2.4-1.8-3 .2-.9-2.8-2.5-1.7 1-2.9-1-2.9 2.5-1.7.9-2.8 3 .2z;*P M8.5 12l2.5 2.5 4.5-5'],
+  /* market & customers */
+  pie: ['Market share', 'mkt', 'pop', 'pie market share portion split', '*~P M12 3v9h9A9 9 0 0 0 12 3z;P M10 5.2A8 8 0 1 0 18.8 14H10z'],
+  donut: ['Share of wallet', 'mkt', 'spin', 'donut share mix composition', 'C12 12 8.5;C12 12 4;*~P M12 3.5A8.5 8.5 0 0 1 20.5 12H16a4 4 0 0 0-4-4z'],
+  globe: ['Market', 'mkt', 'turn', 'globe market world 360 industry international', 'C12 12 9;P M3 12h18;*P M12 3c2.5 2.5 3.8 5.5 3.8 9s-1.3 6.5-3.8 9c-2.5-2.5-3.8-5.5-3.8-9S9.5 5.5 12 3z'],
+  pin: ['Location', 'mkt', 'bounce', 'pin location geography region territory', '*~P M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z;*C12 9.5 2.5'],
+  map: ['Field map', 'mkt', 'pulse', 'map field visit route coverage geographic', 'P M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z;L9 3 9 18;L15 6 15 21;*~C18 10.5 1.3', '18px 10.5px'],
+  compass: ['Direction', 'mkt', 'spin', 'compass direction navigate orientation', 'C12 12 9;*~P M15.5 8.5l-2 5-5 2 2-5z'],
+  binoculars: ['Competitors', 'mkt', 'slide', 'binoculars competitor competition benchmark intelligence watch', '*C6.5 16 3.5;*C17.5 16 3.5;P M10 16h4;P M3.5 15l2-9h3l1.5 7M20.5 15l-2-9h-3L14 13'],
+  crosshair: ['Targeting', 'mkt', 'pulse', 'crosshair targeting focus precision', 'C12 12 8;*~C12 12 3;L12 2 12 6;L12 18 12 22;L2 12 6 12;L18 12 22 12'],
+  radar: ['Radar', 'mkt', 'spin', 'radar scan monitor intelligence 360', 'C12 12 9;C12 12 5;*P M12 12l6.4-6.4;*~C16 8.5 1'],
+  search: ['Research', 'mkt', 'slide', 'search research discovery find explore survey', '*C10.5 10.5 6.5;*L15.5 15.5 21 21'],
+  store: ['Retail', 'mkt', 'rise', 'store shop retail outlet dealer channel', 'P M3 9l1.5-5h15L21 9;P M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0;P M5 11.5V21h14v-9.5;*~R9.5 15 5 6 .5'],
+  truck: ['Distribution', 'mkt', 'slide', 'truck distribution logistics supply chain delivery', '*P M2 6h11v10H2z;*P M13 9h4l4 4v3h-8z;*C6 18 1.8;*C17 18 1.8'],
+  box: ['Product', 'mkt', 'rise', 'box product portfolio packaging sku 3d', '*~P M12 2.5l8.5 4.5v10L12 21.5 3.5 17V7z;*P M3.5 7L12 11.5 20.5 7;*L12 11.5 12 21.5'],
+  elasticity: ['Elasticity', 'mkt', 'draw', 'elasticity spring price sensitivity response', '*P M3 12h3l2-5 3 10 3-10 3 10 2-5h2'],
+  funnel: ['Funnel', 'mkt', 'bounce', 'funnel conversion pipeline lead filter', '*~P M3 4h18l-7 8.5V19l-4 2v-8.5z'],
+  users: ['Customers', 'mkt', 'rise', 'users people customers team audience', 'C9 8 3.2;P M3 20a6 6 0 0 1 12 0;*C17 9 2.5;*P M16.5 14.2A5 5 0 0 1 21 19'],
+  icp: ['Ideal customer', 'mkt', 'pulse', 'icp ideal customer profile persona segment target', 'C10 8 3.5;P M3.5 20a6.5 6.5 0 0 1 11-4.6;C18.5 17.5 2.8;*~C18.5 17.5 1', '18.5px 17.5px'],
+  usercheck: ['Customer insight', 'mkt', 'draw', 'customer understanding knowing profile insight', 'C10 8 3.5;P M3.5 20a6.5 6.5 0 0 1 13 0;*P M16 11l2 2 4-4'],
+  churn: ['Churn', 'mkt', 'slide', 'churn lost dealer leave attrition minus', 'C10 8 3.5;P M3.5 20a6.5 6.5 0 0 1 13 0;*L16 11 22 11'],
+  dealer: ['Dealers', 'mkt', 'bounce', 'dealer distributor partner network channel', 'P M3 10l9-6 9 6;*~R6 10 12 10 1;*R10 14 4 6 .5'],
+  layers: ['Portfolio', 'mkt', 'rise', 'layers portfolio stack levels mix', '~P M12 3l9 5-9 5-9-5z;*P M3 12.5l9 5 9-5;*P M3 16.5l9 5 9-5'],
+  matrix: ['BCG matrix', 'mkt', 'pulse', 'bcg matrix quadrant portfolio 2x2 prioritise', 'R3 3 18 18 1.5;L12 3 12 21;L3 12 21 12;*~C7.5 7.5 1.8;*~C16.5 16.5 1.2;*~C16.5 7.5 1.5'],
+  pawn: ['Strategy', 'mkt', 'rise', 'chess pawn strategy competitive move game', '*C12 6 2.5;*P M10 8.5l-1 6h6l-1-6;*~P M7 21h10l-1-4H8z'],
+  /* cross-functional & governance */
+  network: ['Coordination', 'cross', 'draw', 'network coordination cross functional connect nodes', '~C12 12 2.5;C4.5 5 2;C19.5 5 2;C4.5 19 2;C19.5 19 2;*P M10.2 10.2L6 6.5M13.8 10.2L18 6.5M10.2 13.8L6 17.5M13.8 13.8L18 17.5'],
+  link: ['Link', 'cross', 'slide', 'link chain connect integrate', '*P M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1;P M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1'],
+  puzzle: ['Fit', 'cross', 'bounce', 'puzzle fit alignment solution', '*~P M4 8h4a2 2 0 1 1 4 0h4v4a2 2 0 1 1 0 4v4H4v-4a2 2 0 1 0 0-4z'],
+  gear: ['Operations', 'cross', 'spin', 'gear settings process operations system operating', '~C12 12 3;*C12 12 6.5;*P M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8'],
+  flow: ['Process', 'cross', 'draw', 'process flow workflow sop steps', '~R3 4 6 5 1;R15 15 6 5 1;*P M9 6.5h4a2 2 0 0 1 2 2V15;*P M13 13l2 2 2-2'],
+  swap: ['Exchange', 'cross', 'slide', 'swap exchange share handover transfer', '*P M4 8h14l-3-3M20 16H6l3 3'],
+  branch: ['Alignment', 'cross', 'draw', 'branch merge align integrate', 'C6 5 2;C6 19 2;~C18 12 2;L6 7 6 17;*P M6 7c0 4 4 5 10 5'],
+  chat: ['Communication', 'cross', 'bounce', 'chat message communication sms stakeholder', '*~P M4 5h12a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H9l-4 3v-3H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z;*P M20 9h.5a1.5 1.5 0 0 1 1.5 1.5V16a1.5 1.5 0 0 1-1.5 1.5H20V20l-3-2.5h-4'],
+  calendar: ['Schedule', 'cross', 'blink', 'calendar schedule monthly meeting date plan', 'R3 5 18 16 2;L3 10 21 10;L8 3 8 7;L16 3 16 7;*~R7 13 3 3 .5'],
+  clock: ['Timeliness', 'cross', 'spin', 'clock time daily deadline turnaround', 'C12 12 9;*P M12 7v5l3.5 2'],
+  hourglass: ['Time', 'cross', 'flip', 'hourglass time wait pending', '*P M6 3h12M6 21h12;*P M7 3c0 5 10 5 10 9s-10 4-10 9;*P M17 3c0 5-10 5-10 9s10 4 10 9'],
+  checklist: ['Checklist', 'cross', 'draw', 'checklist readiness tasks submission status', '*P M4 6l1.5 1.5L8 5M4 12l1.5 1.5L8 11M4 18l1.5 1.5L8 17;L11 6.5 20 6.5;L11 12.5 20 12.5;L11 18.5 20 18.5'],
+  clipboard: ['Review', 'cross', 'draw', 'clipboard review audit assessment check', 'R5 4 14 18 2;~R9 2.5 6 3.5 1;*P M8.5 13l2.5 2.5 4.5-5'],
+  kanban: ['Task board', 'cross', 'grow', 'kanban task board tracker productivity update', 'R3 3 18 18 2;*~R6 6 3 9 .5;*~R10.5 6 3 5 .5;*~R15 6 3 12 .5'],
+  gavel: ['Policy', 'cross', 'swing', 'gavel policy rule governance law decision', '*P M14 4l6 6M11 7l6 6M12.5 5.5l-4 4 6 6 4-4;*L10.5 13.5 3 21', '15px 9px'],
+  document: ['Document', 'cross', 'draw', 'document file report sheet record', 'P M6 3h10l4 4v14H6z;P M16 3v4h4;*P M9 12h7M9 15.5h7M9 9h3'],
+  folder: ['Files', 'cross', 'rise', 'folder files source repository tracker', '*~P M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z;*L7 13 17 13'],
+  pen: ['Drafting', 'cross', 'slide', 'pen write draft sign signature edit', '*P M16.5 3.5l4 4L8 20H4v-4z;P M3 21.5h18'],
+  idcard: ['Role profile', 'cross', 'draw', 'id card role profile employee jd job description', 'R2.5 5 19 14 2;~C8.5 11 2.2;P M5 16.5a3.5 3.5 0 0 1 7 0;*L14 10 19 10;*L14 13.5 18 13.5'],
+  orgchart: ['Organogram', 'cross', 'draw', 'org chart organogram structure hierarchy team', '~R9 2.5 6 4.5 1;R2.5 17 6 4.5 1;R15.5 17 6 4.5 1;R9 17 6 4.5 1;*P M12 7v10M5.5 17v-2.5h13V17'],
+  mail: ['Correspondence', 'cross', 'draw', 'mail email letter message', 'R3 5 18 14 2;*P M3 7l9 6 9-6'],
+  headset: ['Contact centre', 'cross', 'blink', 'headset call centre contact support crm', 'P M4 14v-2a8 8 0 0 1 16 0v2;~R3 13 4 6 1.5;~R17 13 4 6 1.5;*P M19 19a3 3 0 0 1-3 2.5h-2.5'],
+  meeting: ['Meeting', 'cross', 'bounce', 'meeting minutes discussion review table', '*C6 7 2;*C12 6 2;*C18 7 2;P M3 13h18;P M5 13v7M19 13v7;P M8 10.5h8'],
+  lock: ['Controls', 'cross', 'rise', 'lock control segregation duties security access', '~R5 10.5 14 10.5 2;*P M8 10.5V7a4 4 0 0 1 8 0v3.5;C12 15.5 1.4'],
+  key: ['Authority', 'cross', 'swing', 'key authority delegation doa access', '*C8 15 4.5;*P M11.2 11.8L20 3M16.5 6.5l2.5 2.5M14.5 8.5l2 2', '8px 15px'],
+  license: ['Licence', 'cross', 'blink', 'licence license certificate legal registration', 'R3 3.5 18 13 1.5;*~C15.5 14.5 2.5;P M14 16.8l-1 4.7 2.5-1.5 2.5 1.5-1-4.7;L7 8 17 8;L7 11 12 11'],
+  graduation: ['Training', 'cross', 'swing', 'training learning capability education course', '*~P M12 4L2 9l10 5 10-5z;P M6 11v5c0 1.5 3 3 6 3s6-1.5 6-3v-5;*P M22 9v5', '12px 9px'],
+  userplus: ['Recruitment', 'cross', 'pulse', 'recruit hiring manpower add employee', 'C10 8 3.5;P M3.5 20a6.5 6.5 0 0 1 13 0;*P M19 8v6M16 11h6', '19px 11px'],
+  retention: ['Retention', 'cross', 'beat', 'retention employee care engagement keep', 'C10 8 3.5;P M3.5 20a6.5 6.5 0 0 1 10-5.5;*~P M18 21s-4-2.4-4-5.2A2.2 2.2 0 0 1 18 14.4a2.2 2.2 0 0 1 4 1.4C22 18.6 18 21 18 21z', '18px 17.5px'],
+  alert: ['Issues', 'cross', 'blink', 'alert issue problem risk warning gap', '~P M12 3l9.5 17h-19z;*L12 10 12 14;*C12 17 .6'],
+  timeline: ['Timeline', 'cross', 'blink', 'timeline milestones schedule history', 'L3 12 21 12;*~C6 12 1.8;*~C12 12 1.8;*~C18 12 1.8;P M6 9V6M12 15v3M18 9V6'],
+  /* strategy & initiatives */
+  rocket: ['Launch', 'init', 'rise', 'rocket launch initiative boost go to market gtm', '*~P M12 2.5c3.5 2 5 5.5 5 9.5l-2 4H9l-2-4c0-4 1.5-7.5 5-9.5z;*C12 9.5 1.8;*P M9 16l-3 3.5 3.5-.5M15 16l3 3.5-3.5-.5;*P M12 18v3.5'],
+  flag: ['Goal', 'init', 'swing', 'flag goal objective milestone', 'L5 21 5 3;*~P M5 4h12l-2 4 2 4H5', '5px 4px'],
+  summit: ['Ambition', 'init', 'swing', 'mountain summit ambition peak vision 5 year', 'P M2 20l7-11 4 6 2.5-3.5L22 20z;*~P M9 9V3.5l4 1.5-4 1.5', '9px 9px'],
+  stairs: ['Milestones', 'init', 'draw', 'stairs steps milestones maturity levels progress', '*P M3 20h4v-4h4v-4h4V8h4V4h2'],
+  target: ['Target', 'init', 'pulse', 'target goal objective aim kpi', 'C12 12 9;C12 12 5;*~C12 12 1.6'],
+  goal: ['Hit the target', 'init', 'slide', 'target arrow hit goal achievement', 'C11 13 8;C11 13 4;*P M11 13L20 4M16 4h4v4'],
+  chip: ['AI', 'init', 'pulse', 'ai chip intelligence machine learning model', 'R6.5 6.5 11 11 2;*~R9.5 9.5 5 5 1;P M9 3v3.5M15 3v3.5M9 17.5V21M15 17.5V21M3 9h3.5M3 15h3.5M17.5 9H21M17.5 15H21'],
+  robot: ['AI agent', 'init', 'blink', 'robot agent ai automation bot assistant', '~R4.5 8 15 11 3;L12 4 12 8;*C12 3.2 1.2;*C9 13 1.3;*C15 13 1.3;P M9.5 16.5h5;P M2.5 12v3M21.5 12v3'],
+  wand: ['Automation', 'init', 'blink', 'wand automation magic automate skill', 'L4 20 15 9;*P M17 3v3M15.5 4.5h3M20 8v2.5M18.8 9.2h2.5M12.5 2.5v2M11.5 3.5h2'],
+  bolt: ['Flash', 'init', 'bounce', 'bolt flash fast quick energy daily', '*~P M13 2.5L5 13.5h6l-1 8 8-11h-6z'],
+  telescope: ['Vision', 'init', 'swing', 'telescope vision future outlook foresight', '*P M3.5 13l12-6 2 4-12 6z;*P M17.5 6.5l2.5-1.2 1.5 3-2.5 1.2;P M9.5 15l-2.5 6M11.5 14l2.5 7', '10px 12px'],
+  bulb: ['Idea', 'init', 'blink', 'idea lightbulb innovation insight solution', '~P M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.3 1 2.1v1h5v-1c0-.8.4-1.6 1-2.1A6 6 0 0 0 12 3z;P M10 20.5h4;*P M4 4l1 1M20 4l-1 1M2 11h1.2M20.8 11H22'],
+  blueprint: ['Blueprint', 'init', 'dash', 'blueprint plan design framework architecture model', 'R3 4 18 16 2;*!P M7 8h10M7 12h6;~C16.5 15 2'],
+  plug: ['Integration', 'init', 'bounce', 'plug integration connector gateway api connect', 'P M9 2.5v4M15 2.5v4;*~P M6 6.5h12v4a6 6 0 0 1-12 0z;*P M12 16.5v5'],
+  stopwatch: ['Turnaround', 'init', 'spin', 'stopwatch speed turnaround tat timer', 'C12 13.5 7.5;L10 2.5 14 2.5;L12 2.5 12 6;*P M12 13.5l3-3', '12px 13.5px'],
+  seedling: ['New venture', 'init', 'swing', 'seedling grow new venture business plan start', 'P M12 21v-9;*~P M12 12C12 7 8 5 4 5c0 4 3 7 8 7z;*~P M12 14c0-4 3-6 7-6 0 3.5-3 6-7 6z', '12px 21px'],
+  signpost: ['Decision', 'init', 'swing', 'signpost decision choice direction strategic', 'L12 3 12 21;*~P M12 5h7l2 2.5-2 2.5h-7z;*~P M12 12H5l-2 2.5L5 17h7', '12px 12px'],
+  cycle: ['Operating system', 'init', 'spin', 'cycle operating system loop continuous improvement', '*P M20 11a8 8 0 0 0-14.5-4.5L4 8;*P M4 3v5h5;*P M4 13a8 8 0 0 0 14.5 4.5L20 16;*P M20 21v-5h-5'],
+  /* analytics & BI */
+  barchart: ['Bar chart', 'bi', 'grow', 'bar chart analysis comparison performance', 'P M3 3v18h18;*~R6.5 12 3 6 .6;*~R11.5 8 3 10 .6;*~R16.5 5 3 13 .6'],
+  linechart: ['Trend', 'bi', 'draw', 'line chart trend time series analysis', 'P M3 3v18h18;*P M6.5 15l4-5 3.5 3 5-6'],
+  areachart: ['Area chart', 'bi', 'grow', 'area chart volume cumulative mtd', 'P M3 3v18h18;*~P M6 18v-5l4-4 3.5 3L19 6v12z'],
+  scatter: ['Correlation', 'bi', 'blink', 'scatter correlation distribution pattern', 'P M3 3v18h18;*~C8 15 1.3;*~C11 10 1.3;*~C14.5 13 1.3;*~C17.5 7 1.3'],
+  dashboard: ['Dashboard', 'bi', 'blink', 'dashboard overview cockpit control tower panels', '~R3 3 8 10 1.5;R13 3 8 6 1.5;R13 11 8 10 1.5;*~R3 15 8 6 1.5'],
+  kpicard: ['KPI', 'bi', 'draw', 'kpi card scorecard metric tracker', 'R3 4 18 16 2;*P M6.5 15.5l3-3.5 2.5 2 5-5.5;L6.5 8 11 8'],
+  database: ['Data', 'bi', 'blink', 'database data warehouse dwh records information', '~P M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3z;P M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6;*P M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3'],
+  server: ['Server', 'bi', 'blink', 'server erp system backend mcp', 'R3 3.5 18 7 1.5;R3 13.5 18 7 1.5;*~C7 7 .9;*~C7 17 .9;L11 7 17 7;L11 17 17 17'],
+  sheet: ['Spreadsheet', 'bi', 'blink', 'spreadsheet table excel sheet grid data entry', 'R3 4 18 16 2;L3 9.5 21 9.5;L3 15 21 15;L9 4 9 20;*~R10.5 11 9 2.5 .4'],
+  heatmap: ['Heatmap', 'bi', 'blink', 'heatmap matrix intensity density', '~R4 4 4.5 4.5 1;R9.75 4 4.5 4.5 1;~R15.5 4 4.5 4.5 1;R4 9.75 4.5 4.5 1;*~R9.75 9.75 4.5 4.5 1;R15.5 9.75 4.5 4.5 1;~R4 15.5 4.5 4.5 1;R9.75 15.5 4.5 4.5 1;*~R15.5 15.5 4.5 4.5 1'],
+  sliders: ['Parameters', 'bi', 'slide', 'sliders parameters settings scenario model', 'L4 6 20 6;L4 12 20 12;L4 18 20 18;*~C9 6 2;*~C15 12 2;*~C7 18 2'],
+  sync: ['Refresh', 'bi', 'spin', 'sync refresh etl update reload', '*P M19.5 11a7.5 7.5 0 0 0-13.6-4.2L4.5 8.5;*P M4.5 3.5v5h5;*P M4.5 13a7.5 7.5 0 0 0 13.6 4.2l1.4-1.7;*P M19.5 20.5v-5h-5'],
+  pipeline: ['Pipeline', 'bi', 'flow', 'pipeline etl extraction data flow', '~R2.5 9 5 6 1;~R16.5 9 5 6 1;P M7.5 12h9;*C9.8 12 .9;*C13.2 12 .9'],
+  code: ['Code', 'bi', 'slide', 'code api developer build script html', '*P M8 7l-5 5 5 5M16 7l5 5-5 5;L13.5 5 10.5 19'],
+  terminal: ['Command line', 'bi', 'blink', 'terminal command cli setup guide', 'R2.5 4 19 16 2;*P M6.5 9l3 3-3 3;*L11.5 15 16.5 15'],
+  cloud: ['Cloud', 'bi', 'rise', 'cloud online hosted web saas', '~P M7 18.5a4.5 4.5 0 0 1-.6-9 6 6 0 0 1 11.5 1.5 3.8 3.8 0 0 1-.4 7.5z;*P M12 11v5M10 14l2 2 2-2'],
+  download: ['Export', 'bi', 'bounce', 'download export excel save', 'P M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3;*P M12 3v12M7.5 10.5L12 15l4.5-4.5'],
+  upload: ['Upload', 'bi', 'rise', 'upload import submit data upload ibp', 'P M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3;*P M12 15V3M7.5 7.5L12 3l4.5 4.5'],
+  survey: ['Survey', 'bi', 'blink', 'survey questionnaire form responses audit', 'R5 4 14 18 2;~R9 2.5 6 3.5 1;*~C9 11 .9;*~C9 15 .9;L11.5 11 16 11;L11.5 15 16 15'],
+  insight: ['Insight', 'bi', 'grow', 'insight analysis magnify deep dive diagnostic', 'C10.5 10.5 6.5;L15.5 15.5 21 21;*P M7.5 12.5v-2M10.5 12.5v-5M13.5 12.5v-3'],
+  report: ['Report', 'bi', 'grow', 'report chart document summary analysis', 'P M6 2.5h8l4 4v15H6z;P M14 2.5v4h4;*P M9 18v-3M12 18v-6M15 18v-4'],
+  presentation: ['Presentation', 'bi', 'draw', 'presentation slides deck pitch', 'R3 3.5 18 12 1.5;L12 15.5 12 19;P M8 21l4-2 4 2;*P M7 12l3-3 2.5 2 4-4'],
+  speedometer: ['Cockpit', 'bi', 'needle', 'cockpit speedometer intelligence monitor', 'P M3.5 16a8.5 8.5 0 1 1 17 0;*L12 16 8 10;~C12 16 1.5;P M3.5 19.5h17', '12px 16px'],
+  website: ['Website', 'bi', 'draw', 'website web page digital online browser', 'R2.5 4 19 16 2;L2.5 8.5 21.5 8.5;C5 6.3 .5;C7 6.3 .5;*P M7 15l3-3 3 2 4-4'],
+  phone: ['App', 'bi', 'blink', 'app mobile phone application productivity', 'R6.5 2.5 11 19 2;L10.5 18.5 13.5 18.5;*~R9 6 6 8 1'],
+  /* businesses (SBUs) */
+  building: ['Business unit', 'ind', 'blink', 'building sbu company corporate business unit', 'R4 3 10 18 1;P M14 9h5a1 1 0 0 1 1 1v11H14;*P M7.5 7h3M7.5 11h3M7.5 15h3'],
+  factory: ['Factory', 'ind', 'rise', 'factory manufacturing plant industry production', 'P M2 21V10l5 3V10l5 3V10l5 3V4h4v17z;*~C19 2.2 1'],
+  cluster: ['Business cluster', 'ind', 'draw', 'cluster group business units grouping', '~C12 5 2.5;C5 18 2.5;C19 18 2.5;*P M10.8 7.2L6.2 15.8M13.2 7.2l4.6 8.6M7.5 18h9'],
+  wheat: ['Agro & feed', 'ind', 'swing', 'wheat agro feed agriculture farm crop', 'P M12 21V8;*~P M12 8c-2-1-3-3-3-5 2 1 3 3 3 5zm0 0c2-1 3-3 3-5-2 1-3 3-3 5zm0 4c-2-1-3.5-3-3.5-5 2 1 3.5 3 3.5 5zm0 0c2-1 3.5-3 3.5-5-2 1-3.5 3-3.5 5zm0 4c-2-1-3.5-3-3.5-5 2 1 3.5 3 3.5 5zm0 0c2-1 3.5-3 3.5-5-2 1-3.5 3-3.5 5z', '12px 21px'],
+  pill: ['Pharmacy', 'ind', 'swing', 'pharmacy pill medicine health', '*~P M10.5 20.5l10-10a5 5 0 0 0-7-7l-10 10a5 5 0 0 0 7 7z;*L8.5 8.5 15.5 15.5'],
+  dining: ['Restaurant', 'ind', 'swing', 'restaurant food dining chain', 'P M7 3v18M4 3v5a3 3 0 0 0 6 0V3;*P M17 21V3c-2 1.5-3 4-3 7s1 4 3 4', '17px 3px'],
+  molecule: ['Oxygen & gas', 'ind', 'spin', 'oxygen gas molecule chemical', '*~C7 7 2.5;*C17 7 2.5;*C12 17 2.5;*P M9.2 8.2l1.8 6.5M14.8 8.2L13 14.7M9.5 7h5'],
+  tower: ['Telecom', 'ind', 'blink', 'telecom tower signal network mobile', 'P M12 10v11M9 21h6;~C12 8 1.5;*P M8.5 4.5a5 5 0 0 0 0 7M15.5 4.5a5 5 0 0 1 0 7;*P M6 2a8.5 8.5 0 0 0 0 12M18 2a8.5 8.5 0 0 1 0 12'],
+  laptop: ['Technology', 'ind', 'draw', 'laptop technology infotech it computer software', 'R4 4.5 16 11 1.5;P M2 19.5h20;*P M8 11l2-2 2 2 3-3'],
+  construction: ['Construction', 'ind', 'bounce', 'construction building materials cement steel ispat ready mix concrete', 'P M2 21h20;~R4 14 6 7 .5;R12 10 8 11 .5;*P M3 7h16M17 7v3M5 7l2-3h10l2 3'],
+  ship: ['Shipping', 'ind', 'swing', 'ship shipping logistics sea vessel', 'P M2 19c2 1.5 4 1.5 6 0s4-1.5 6 0 4 1.5 6 0;*~P M4 15l1.5-5h13L20 15z;*P M12 10V4l4 3', '12px 15px']
+};
+
+/* ---------------- Work Register (Strategic Planning & Analysis) ----------------
+   A card per piece of work the team delivered: name, objective, an animated icon, and the whole card
+   opens the original file. Stored as the 'workregister' document (Strategic Planning and the CBDO
+   and above can read it; the team and the System Admin change it), so links and figures never sit
+   in the page itself. state.workRegister = { cats: [{ id, label, icon, tone, subs }], items: [...] }
+   item: { id, title, objective, url, cat, focus, icon, sl, added } */
+const WR_DEFAULT_CATS = [
+  { id: 'rev', label: 'Revenue, Brand Equity & Market Share', icon: 'growth', tone: 'amber', subs: ['Revenue', 'Brand Equity', 'Market Share'] },
+  { id: 'cross', label: 'Cross-Functional', icon: 'network', tone: 'teal', subs: [] },
+  { id: 'init', label: 'Strategic Initiative', icon: 'rocket', tone: 'violet', subs: [] },
+  { id: 'bi', label: 'Analytics & BI', icon: 'dashboard', tone: 'blue', subs: [] }
+];
+const WR_TONES = ['amber', 'rose', 'emerald', 'teal', 'violet', 'blue', 'sky', 'slate'];
+const WR_VIEW = 'workregister';
+const wr = { tilt: null };
+function wrDefault() { return { cats: clone(WR_DEFAULT_CATS), items: [] }; }
+function wrNormalize(v) {
+  const out = v && typeof v === 'object' && !Array.isArray(v) ? v : wrDefault();
+  if (!Array.isArray(out.cats) || !out.cats.length) out.cats = clone(WR_DEFAULT_CATS);
+  out.cats = out.cats.filter(c => c && c.id && c.label).map(c => ({ id: String(c.id), label: String(c.label), icon: WR_ICONS[c.icon] ? c.icon : 'target', tone: WR_TONES.indexOf(c.tone) !== -1 ? c.tone : 'blue', subs: Array.isArray(c.subs) ? c.subs.map(String).filter(Boolean) : [] }));
+  out.items = Array.isArray(out.items) ? out.items.filter(x => x && x.id && x.title) : [];
+  return out;
+}
+function wrData() { const w = state.workRegister; if (!w || !Array.isArray(w.items) || !Array.isArray(w.cats) || !w.cats.length) state.workRegister = wrNormalize(w); return state.workRegister; }
+function wrCat(id) { return wrData().cats.find(c => c.id === id) || null; }
+function wrCanEdit() { return canWriteDoc('workregister') && !isGuest(); }
+function wrSafeUrl(u) { const s = String(u || '').trim(); return /^https?:\/\/[^\s"'<>]+$/i.test(s) ? s : ''; }
+/* where the link goes, in words */
+function wrHost(u) {
+  let h = '', p = '';
+  try { const x = new URL(u); h = x.hostname.replace(/^www\./, ''); p = x.pathname; } catch (e) { return 'Link'; }
+  if (h === 'docs.google.com') return /^\/spreadsheets/.test(p) ? 'Google Sheets' : /^\/presentation/.test(p) ? 'Google Slides' : /^\/forms/.test(p) ? 'Google Forms' : 'Google Docs';
+  if (h === 'drive.google.com') return 'Google Drive';
+  if (/(^|\.)(lookerstudio|datastudio)\.google\.com$/.test(h)) return 'Looker Studio';
+  if (h === 'claude.ai') return 'Claude';
+  if (/\.(vercel\.app|pages\.dev|netlify\.app|github\.io)$/.test(h)) return 'Web app';
+  return h || 'Link';
+}
+
+/* ---- icons ---- */
+const WR_ANIMS = ['spin', 'bounce', 'rise', 'slide', 'pulse', 'beat', 'draw', 'dash', 'grow', 'blink', 'swing', 'needle', 'turn', 'flip', 'pop', 'flow'];
+function wrIconSvg(key, size) {
+  const d = WR_ICONS[key] || WR_ICONS.target;
+  const piv = d[5] ? ` style="transform-origin:${d[5]};transform-box:view-box"` : '';
+  const parts = d[4].split(';').map(raw => {
+    let s = raw.trim(), cls = '';
+    if (s[0] === '*') { cls += ' m'; s = s.slice(1); }
+    if (s[0] === '~') { cls += ' f'; s = s.slice(1); }
+    if (s[0] === '!') { cls += ' k'; s = s.slice(1); }
+    const t = s[0], a = s.slice(1).trim();
+    const c = cls ? ` class="${cls.trim()}"` : '';
+    const pl = cls.indexOf('m') !== -1 && d[2] === 'draw' ? ' pathLength="1"' : '';
+    const n = a.split(/[\s,]+/);
+    if (t === 'P') return `<path${c}${pl} d="${a}"/>`;
+    if (t === 'C') return `<circle${c}${pl} cx="${n[0]}" cy="${n[1]}" r="${n[2]}"/>`;
+    if (t === 'R') return `<rect${c}${pl} x="${n[0]}" y="${n[1]}" width="${n[2]}" height="${n[3]}" rx="${n[4] || 0}"/>`;
+    if (t === 'L') return `<line${c}${pl} x1="${n[0]}" y1="${n[1]}" x2="${n[2]}" y2="${n[3]}"/>`;
+    return '';
+  }).join('');
+  return `<svg class="wr-glyph" viewBox="0 0 24 24" width="${size || 28}" height="${size || 28}" aria-hidden="true" focusable="false"><g${piv}>${parts}</g></svg>`;
+}
+function wrIconTile(key, tone, size) {
+  const d = WR_ICONS[key] || WR_ICONS.target;
+  return `<span class="wr-ico wr-t-${tone || WR_THEMES[d[1]].tone} wr-a-${d[2]}${size === 'sm' ? ' sm' : ''}">${wrIconSvg(key, size === 'sm' ? 18 : 28)}</span>`;
+}
+/* the icon that fits a work best: its own pick, else the closest match by words, else its category's */
+function wrAutoIcon(text, catId) {
+  const words = String(text || '').toLowerCase().replace(/[^a-z0-9& ]+/g, ' ').split(/\s+/).filter(w => w.length > 2);
+  if (!words.length) return (wrCat(catId) || {}).icon || 'target';
+  let best = '', score = 0;
+  Object.keys(WR_ICONS).forEach(k => {
+    const tags = WR_ICONS[k][3].split(' ');
+    let s = 0;
+    words.forEach((w, i) => { if (tags.indexOf(w) !== -1) s += i < 8 ? 3 : 1; else if (tags.some(t => t.length > 3 && (w.indexOf(t) === 0 || t.indexOf(w) === 0))) s += i < 8 ? 1.5 : .5; });
+    if (s > score) { score = s; best = k; }
+  });
+  return score >= 2 ? best : ((wrCat(catId) || {}).icon || 'target');
+}
+function wrIconOf(it) { return WR_ICONS[it.icon] ? it.icon : wrAutoIcon(it.title + ' ' + (it.objective || ''), it.cat); }
+
+/* ---- page ---- */
+function wrTabsHtml(active, regTab) {
+  const n = wrData().items.length;
+  return `<div class="wr-pagetabs">${renderTabs('fn-sp', [{ id: regTab, label: 'Workspace' }, { id: WR_VIEW, label: 'Work Register' + (n ? ' (' + n + ')' : '') }], active)}</div>`;
+}
+function renderWorkRegister(regTab) {
+  const data = wrData(), edit = wrCanEdit();
+  const q = String(F('wr-q') || '').trim().toLowerCase(), catF = F('wr-cat') || '', focusF = F('wr-focus') || '', sortF = F('wr-sort') || 'sl';
+  const all = data.items;
+  const count = id => all.filter(x => x.cat === id).length;
+  let list = all.filter(x => (!catF || x.cat === catF) && (!focusF || x.focus === focusF) &&
+    (!q || [x.title, x.objective, x.focus, (wrCat(x.cat) || {}).label].join(' ').toLowerCase().indexOf(q) !== -1));
+  list = list.slice().sort(sortF === 'az' ? (a, b) => String(a.title).localeCompare(String(b.title))
+    : sortF === 'new' ? (a, b) => String(b.added || '').localeCompare(String(a.added || '')) || (Number(b.sl) || 0) - (Number(a.sl) || 0)
+    : (a, b) => (Number(a.sl) || 1e9) - (Number(b.sl) || 1e9) || String(a.title).localeCompare(String(b.title)));
+  const actions = edit ? `<button type="button" class="btn" data-action="wr-cats">${icon('settings', 15)}<span>Categories</span></button>
+      <button type="button" class="btn" data-action="wr-import">${icon('upload', 15)}<span>Import</span></button>
+      ${all.length ? `<button type="button" class="btn" data-action="wr-export">${icon('download', 15)}<span>Export</span></button>` : ''}
+      <button type="button" class="btn primary" data-action="wr-add">${icon('plus', 15)}<span>Add work</span></button>
+      <input type="file" id="wrImportFile" accept=".json,application/json" hidden>` : '';
+  const pill = (id, label, ic, tone, n) => `<button type="button" class="wr-pill${catF === id ? ' on' : ''}" data-action="wr-cat" data-cat="${esc(id)}" aria-pressed="${catF === id}">
+      ${ic ? wrIconTile(ic, tone, 'sm') : `<span class="wr-ico wr-t-slate sm">${wrIconSvg('layers', 18)}</span>`}
+      <span class="wr-pill-l">${esc(label)}</span><span class="wr-pill-n">${n}</span></button>`;
+  const pills = pill('', 'All work', '', '', all.length) + data.cats.map(c => pill(c.id, c.label, c.icon, c.tone, count(c.id))).join('');
+  const cat = catF ? wrCat(catF) : null;
+  const focusOpts = cat ? cat.subs : [].concat.apply([], data.cats.map(c => c.subs));
+  const cards = list.map((x, i) => wrCardHtml(x, edit, i)).join('');
+  const body = all.length
+    ? (cards ? `<div class="wr-grid">${cards}</div>` : emptyState('search', 'No work matches', 'Try another word, or clear the category filter.'))
+    : emptyState('folder', 'The Work Register is empty', edit ? 'Import the task-list file, or use “Add work” for the first one.' : 'The Strategic Planning & Analysis team has not added any work yet.');
+  return `
+    ${pageHead('Strategic Planning & Analysis', 'Work Register', 'Every piece of work the team has delivered, by category. Click a card to open the original file.', actions)}
+    ${wrTabsHtml(WR_VIEW, regTab)}
+    <div class="wr-pills" role="group" aria-label="Category">${pills}</div>
+    <div class="toolbar wr-toolbar">
+      ${searchInput('wr-q', 'Search work, objective…')}
+      ${focusOpts.length ? filterSelect('wr-focus', opt(focusOpts), 'All focus areas') : ''}
+      <select class="input filter-select" data-filter="wr-sort" aria-label="Sort">
+        ${[['sl', 'Register order'], ['new', 'Newest first'], ['az', 'Name A–Z']].map(o => `<option value="${o[0]}"${sortF === o[0] ? ' selected' : ''}>${o[1]}</option>`).join('')}
+      </select>
+      <span class="muted small wr-count">${list.length === all.length ? all.length + ' works' : list.length + ' of ' + all.length + ' works'}</span>
+    </div>
+    ${body}`;
+}
+function wrCardHtml(x, edit, i) {
+  const c = wrCat(x.cat), tone = c ? c.tone : 'slate', url = wrSafeUrl(x.url), ic = wrIconOf(x);
+  const head = `<div class="wr-card-top">${wrIconTile(ic, tone)}<span class="wr-cat wr-c-${tone}" title="${esc(c ? c.label : 'Uncategorised')}">${esc(x.focus || (c ? c.label : 'Uncategorised'))}</span></div>`;
+  const title = url ? `<a class="wr-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(x.title)}<span class="sr-only"> (opens in a new tab)</span></a>` : esc(x.title);
+  return `<article class="wr-card wr-c-${tone}" style="--i:${Math.min(i, 24)}" data-wr-card>
+      ${head}
+      <h3 class="wr-title">${title}</h3>
+      <p class="wr-obj">${esc(x.objective || 'No objective written yet.')}</p>
+      <div class="wr-foot">
+        <span class="wr-host">${url ? esc(wrHost(url)) : 'No link'}</span>
+        <span class="wr-open" aria-hidden="true">Open work ${icon('external', 13)}</span>
+      </div>
+      ${edit ? `<div class="wr-tools">${iconBtn('wr-edit', x.id, 'edit', 'Edit')}${iconBtn('wr-del', x.id, 'trash', 'Delete', 'danger-hover')}</div>` : ''}
+    </article>`;
+}
+
+/* ---- editing ---- */
+function wrIconOptions() {
+  return Object.keys(WR_ICONS).map(k => ({ value: k, label: WR_ICONS[k][0], group: WR_THEMES[WR_ICONS[k][1]].label }));
+}
+function wrForm(item) {
+  const data = wrData();
+  const subs = [].concat.apply([], data.cats.map(c => c.subs.map(s => ({ value: s, label: s, group: c.label }))));
+  openFormModal({
+    title: item ? 'Edit work' : 'Add work', size: 'lg',
+    subtitle: 'The whole card opens the link. Pick an icon, or leave Automatic to match it from the name.',
+    fields: [
+      { name: 'title', label: 'Work name', type: 'text', required: true, full: true },
+      { name: 'objective', label: 'Objective', type: 'textarea', rows: 3, full: true, placeholder: 'What this work answers or changes' },
+      { name: 'url', label: 'Link to the work', type: 'url', required: true, full: true, placeholder: 'https://docs.google.com/…' },
+      { name: 'cat', label: 'Category', type: 'select', required: true, options: data.cats.map(c => ({ value: c.id, label: c.label })) },
+      { name: 'focus', label: 'Focus area', type: 'select', options: [{ value: '', label: '—' }].concat(subs) },
+      { name: 'icon', label: 'Icon', type: 'select', full: true, options: [{ value: '', label: 'Automatic (matched from the name)' }].concat(wrIconOptions()) }
+    ],
+    values: item ? Object.assign({}, item) : { cat: F('wr-cat') || data.cats[0].id },
+    onSubmit: v => {
+      const url = wrSafeUrl(v.url);
+      if (!url) { toast('Give a full web link that starts with https://', 'warning'); return false; }
+      const dup = data.items.find(o => o.url === url && (!item || o.id !== item.id));
+      if (dup) { toast('That link is already in the register: “' + dup.title + '”.', 'warning'); return false; }
+      const rec = { title: v.title, objective: v.objective || '', url, cat: v.cat, focus: v.focus || '', icon: v.icon || '' };
+      if (item) Object.assign(item, rec);
+      else data.items.push(Object.assign({ id: uid('wr'), sl: data.items.reduce((m, o) => Math.max(m, Number(o.sl) || 0), 0) + 1, added: todayISO() }, rec));
+      save(); renderView(); toast(item ? 'Work updated' : 'Work added', 'success');
+    }
+  });
+  wrPickerInit(item);
+}
+/* a visual picker under the Icon list: click a tile to choose it */
+function wrPickerInit(item) {
+  const form = $('#modalForm');
+  const sel = form && form.elements.namedItem('icon');
+  if (!sel) return;
+  const box = document.createElement('div');
+  box.className = 'wr-picker';
+  box.setAttribute('role', 'listbox');
+  box.setAttribute('aria-label', 'Icon pack');
+  box.innerHTML = Object.keys(WR_THEMES).map(t => `<div class="wr-pick-sec">${esc(WR_THEMES[t].label)}</div>` +
+    Object.keys(WR_ICONS).filter(k => WR_ICONS[k][1] === t).map(k => `<button type="button" class="wr-pick" data-wr-pick="${k}" role="option" title="${esc(WR_ICONS[k][0])}" aria-label="${esc(WR_ICONS[k][0])}" aria-selected="false">${wrIconTile(k, WR_THEMES[t].tone, 'sm')}</button>`).join('')).join('');
+  sel.closest('.field').appendChild(box);
+  const mark = () => $$('.wr-pick', box).forEach(b => { const on = b.dataset.wrPick === sel.value; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+  box.addEventListener('click', e => { const b = e.target.closest('[data-wr-pick]'); if (!b) return; sel.value = sel.value === b.dataset.wrPick ? '' : b.dataset.wrPick; mark(); });
+  sel.addEventListener('change', mark);
+  mark();
+}
+function wrCatsForm() {
+  const data = wrData();
+  const text = data.cats.map(c => c.label + (c.subs.length ? ' | ' + c.subs.join(', ') : '')).join('\n');
+  openFormModal({
+    title: 'Work Register categories',
+    subtitle: 'One category per line. After a “|”, list its focus areas with commas. Renaming a line keeps its works; removing one leaves its works as Uncategorised.',
+    fields: [{ name: 'cats', label: 'Categories', type: 'textarea', rows: 7, full: true, required: true }],
+    values: { cats: text },
+    onSubmit: v => {
+      const lines = String(v.cats).split('\n').map(s => s.trim()).filter(Boolean);
+      if (!lines.length) { toast('Keep at least one category.', 'warning'); return false; }
+      const old = data.cats.slice();
+      data.cats = lines.map((ln, i) => {
+        const [label, subs] = ln.split('|').map(s => s.trim());
+        const prev = old.find(c => c.label.toLowerCase() === label.toLowerCase()) || (old[i] && !lines.some(l => l.split('|')[0].trim().toLowerCase() === old[i].label.toLowerCase()) ? old[i] : null);
+        return { id: prev ? prev.id : uid('wc'), label, icon: prev ? prev.icon : 'target', tone: prev ? prev.tone : WR_TONES[i % WR_TONES.length], subs: subs ? subs.split(',').map(s => s.trim()).filter(Boolean) : [] };
+      });
+      save(); renderView(); toast('Categories saved', 'success');
+    }
+  });
+}
+function wrImport(file) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    let src;
+    try {
+      src = JSON.parse(String(reader.result));
+      if (src && src.workRegister) src = src.workRegister;
+      if (Array.isArray(src)) src = { items: src };
+      if (!src || !Array.isArray(src.items) || !src.items.length) throw new Error('bad');
+    } catch (e) { toast('That file is not a Work Register file.', 'danger'); return; }
+    const data = wrData();
+    const cats = Array.isArray(src.cats) && src.cats.length ? wrNormalize({ cats: src.cats, items: [] }).cats : null;
+    const have = new Set(data.items.map(x => x.url));
+    const fresh = [];
+    src.items.forEach(x => {
+      const url = wrSafeUrl(x && x.url);
+      if (!x || !x.title || !url || have.has(url)) return;
+      have.add(url);
+      fresh.push({ id: uid('wr'), sl: Number(x.sl) || 0, added: x.added || todayISO(), title: String(x.title).slice(0, 300), objective: String(x.objective || '').slice(0, 1200), url, cat: String(x.cat || ''), focus: String(x.focus || ''), icon: WR_ICONS[x.icon] ? x.icon : '' });
+    });
+    const skipped = src.items.length - fresh.length;
+    if (!fresh.length) { toast('Nothing new: every work in the file is already in the register.', 'info'); return; }
+    confirmDialog({
+      title: 'Import ' + fresh.length + ' work' + (fresh.length === 1 ? '' : 's') + '?',
+      message: fresh.length + ' new work' + (fresh.length === 1 ? '' : 's') + ' from "' + file.name + '" will be added' + (skipped ? ' (' + skipped + ' skipped: already here, or no name or web link)' : '') + '.' + (cats ? ' The file\'s categories replace the current ones.' : ''),
+      confirmLabel: 'Import',
+      onConfirm: () => {
+        if (cats) data.cats = cats;
+        const ids = new Set(data.cats.map(c => c.id));
+        fresh.forEach(x => { if (!ids.has(x.cat)) x.cat = data.cats[0].id; });
+        data.items = data.items.concat(fresh);
+        save(); renderView(); toast(fresh.length + ' works imported', 'success');
+      }
+    });
+  };
+  reader.readAsText(file);
+}
+function wrAction(action, id, el) {
+  const data = wrData();
+  if (action === 'wr-cat') { ui.filters['wr-cat'] = ui.filters['wr-cat'] === el.dataset.cat ? '' : el.dataset.cat; ui.filters['wr-focus'] = ''; renderView(); return; }
+  if (action === 'wr-add') { if (wrCanEdit()) wrForm(null); return; }
+  if (action === 'wr-edit') { const it = data.items.find(x => x.id === id); if (it && wrCanEdit()) wrForm(it); return; }
+  if (action === 'wr-del') {
+    const it = data.items.find(x => x.id === id);
+    if (!it || !wrCanEdit()) return;
+    confirmDialog({ title: 'Delete this work?', message: '“' + it.title + '” leaves the Work Register for everyone. The file it links to is not touched.', confirmLabel: 'Delete', danger: true,
+      onConfirm: () => { data.items = data.items.filter(x => x.id !== id); save(); renderView(); toast('Work deleted', 'success'); } });
+    return;
+  }
+  if (action === 'wr-cats') { if (wrCanEdit()) wrCatsForm(); return; }
+  if (action === 'wr-import') { const f = document.getElementById('wrImportFile'); if (f) f.click(); return; }
+  if (action === 'wr-export') {
+    const blob = new Blob([JSON.stringify({ workRegister: data }, null, 1)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = 'work-register-' + todayISO() + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+}
+document.addEventListener('change', e => {
+  if (e.target && e.target.id === 'wrImportFile') { const f = e.target.files && e.target.files[0]; if (f) wrImport(f); e.target.value = ''; }
+});
+/* 3D tilt: the card leans toward the pointer and the icon floats above it */
+const wrReduce = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+document.addEventListener('pointermove', e => {
+  if (e.pointerType === 'touch' || wrReduce()) return;
+  const card = e.target && e.target.closest ? e.target.closest('[data-wr-card]') : null;
+  if (wr.tilt && wr.tilt !== card) { wr.tilt.style.removeProperty('--rx'); wr.tilt.style.removeProperty('--ry'); wr.tilt.style.removeProperty('--mx'); wr.tilt.style.removeProperty('--my'); wr.tilt = null; }
+  if (!card) return;
+  const r = card.getBoundingClientRect(), px = (e.clientX - r.left) / r.width - .5, py = (e.clientY - r.top) / r.height - .5;
+  card.style.setProperty('--rx', (-py * 7).toFixed(2) + 'deg');
+  card.style.setProperty('--ry', (px * 9).toFixed(2) + 'deg');
+  card.style.setProperty('--mx', ((px + .5) * 100).toFixed(1) + '%');
+  card.style.setProperty('--my', ((py + .5) * 100).toFixed(1) + '%');
+  wr.tilt = card;
+}, { passive: true });
 
 /* ---- Team data for the function dashboards and the Documentation tab: everyone's calendar the
    viewer may see (the database enforces the same rule), with the month's sign-off counts and leave ---- */
@@ -12771,6 +13371,7 @@ function navOrder() {
   return out.filter(o => navVisible(o.view));
 }
 function pagerNeighbours(view) {
+  if (view === 'fn-sp' && ui.tabs['fn-sp'] === WR_VIEW) view = 'fn-sp/workregister';
   const list = navOrder();
   const i = list.findIndex(x => x.view === view);
   if (i < 0) return { prev: null, next: null };
@@ -13044,7 +13645,7 @@ function updateChrome() {
   const fnG = fnGroupOf(view);
   const caret = fnG && document.querySelector('.nav-caret[data-key="fn:' + fnG + '"]');
   if (caret && !caret.classList.contains('open') && !(state.settings.navOpen && state.settings.navOpen['fn:' + fnG] === false)) buildNav();
-  const navView = ['users', 'settings', 'processes'].indexOf(view) !== -1 && $('[data-nav="admin"]') ? 'admin' : view;
+  const navView = ['users', 'settings', 'processes'].indexOf(view) !== -1 && $('[data-nav="admin"]') ? 'admin' : view === 'fn-sp' && ui.tabs['fn-sp'] === WR_VIEW ? 'fn-sp/workregister' : view;
   $$('[data-nav]').forEach(a => a.classList.toggle('active', a.dataset.nav === navView));
   const act = document.querySelector('.nav-item.active');
   if (act && act.offsetParent) {
@@ -13933,6 +14534,7 @@ function handleAction(action, id, el) {
     case 'add-process': processForm(null); return;
     case 'edit-process': { const p = find(state.processes); if (p) processForm(p); return; }
     case 'org-profile': case 'org-hit': case 'org-toggle': case 'org-zoom': case 'org-fit': case 'org-full': case 'org-expand': case 'org-add': case 'org-edit': case 'org-move': case 'org-del': case 'org-export': case 'org-import': orgAction(action, id, el); return;
+    case 'wr-cat': case 'wr-add': case 'wr-edit': case 'wr-del': case 'wr-cats': case 'wr-import': case 'wr-export': wrAction(action, id, el); return;
     case 'flow-step-add': case 'flow-step-edit': case 'flow-step-move': case 'flow-step-del':
     case 'flow-node-add': case 'flow-node-edit': case 'flow-node-del': case 'flow-reset': flowAction(el.dataset.action, id, el); return;
     case 'delete-process': { const p = find(state.processes); if (p) askDelete('process', p.name, () => { state.processes = state.processes.filter(x => x.id !== id); }); return; }
@@ -28376,7 +28978,8 @@ const CLOUD_DOCS = {
   martech:    { fn: null,    label: 'MarTech Stack', keys: ['martech'] },
   pr:         { fn: 'pr',    label: 'PR & Media registers', keys: ['levels', 'providers', 'awardTasks', 'awards', 'submissions', 'winloss', 'releases', 'coverage', 'incidents', 'spokespeople', 'statements', 'drills', 'stakeholders', 'media'] },
   brand:      { fn: 'brand', label: 'Brand registers (gateway, campaigns)', keys: ['sbus', 'campaigns', 'checklist'] },
-  orgchart:   { fn: 'sp',    label: 'Organogram', keys: ['orgChart'] }   /* People Management; the System Admin changes it */
+  orgchart:   { fn: 'sp',    label: 'Organogram', keys: ['orgChart'] },   /* People Management; the System Admin changes it */
+  workregister: { fn: 'sp',  label: 'Work Register', keys: ['workRegister'] }   /* Strategic Planning & Analysis work cards and their links */
 };
 /* Pages → the document they edit (for the read-only notice). */
 const VIEW_DOC = {
@@ -28438,6 +29041,7 @@ function canWriteOp(op) {
 /* Shown in the sidebar / pager: allowed, and Users & Roles only once signed in. */
 function navVisible(view) { return viewAllowed(view) && (view !== 'users' || cloudSignedIn()); }
 function viewAllowed(view) {
+  if (view === 'fn-sp/workregister') return viewAllowed('fn-sp') && canReadDoc('workregister');
   if (view === 'architecture') return cloudSignedIn() && !isGuest() && (seesAll() || isStrategic());
   if (view === 'cbdo') return cloudSignedIn() && !isGuest() && (seesAll() || isStrategic());
   if (view === 'org') return cloudSignedIn() && !isGuest() && (seesAll() || isStrategic());   /* Strategic Planning & Analysis, and the CBDO and above */
@@ -29032,7 +29636,7 @@ async function cloudLoadAll() {
   martechList();
   /* snapshot what was loaded (after tidying), so only real edits are saved */
   Object.keys(CLOUD_DOCS).forEach(key => {
-    cloud.snap.docs[key] = got[key] || !canWriteDoc(key) || key === 'orgchart' ? JSON.stringify(cloudPick(key)) : '';   /* '' → first owner's visit publishes it (never an empty organogram) */
+    cloud.snap.docs[key] = got[key] || !canWriteDoc(key) || key === 'orgchart' || key === 'workregister' ? JSON.stringify(cloudPick(key)) : '';   /* '' → first owner's visit publishes it (never an empty organogram) */
   });
 
   state.fnOps = (ops.data || []).map(opFromRow);
