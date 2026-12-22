@@ -1508,6 +1508,9 @@ html, body { overscroll-behavior-y: contain; }
     .fnx-emp { min-width: 210px; }
     .ev-cell { max-width: 320px; word-break: break-word; }
     .ev-link { word-break: break-all; }
+    .cal-move-tag { background: var(--info-soft); color: var(--info); }
+    .cal-move-tag.asked { background: var(--surface); color: var(--text-2); border: 1px dashed var(--info); }
+    .cu-leave.cu-move { background: var(--info-soft); color: var(--info); }
     .cal-leave-tag.asked { background: var(--surface); color: var(--text-2); border: 1px dashed var(--warning); }
     .cal-day.leave-asked { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--warning) 45%, transparent); }
     .cal-day.on-leave { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--warning-soft) 70%, var(--surface)) 0 8px, var(--surface) 8px 16px); }
@@ -10779,7 +10782,7 @@ function openCalendarDay(ds) {
       <div class="modal-head">
         <div>
           <h2>Activities — ${esc(fmtDate(ds))}</h2>
-          <p>${items.length ? items.length + ' activity(ies) scheduled on this day' : 'No activities scheduled on this day'}${leaveSetOf(leaveViewedEnroll())[ds] ? ' · ' + badge('On leave', 'warning') + ' approved leave — not counted in the scorecard' : (leaveSetOf(leaveViewedEnroll(), null, 'pending')[ds] ? ' · ' + badge('Leave asked', 'neutral') + ' waiting for approval — counted as usual until approved' : '')}</p>
+          <p>${items.length ? items.length + ' activity(ies) scheduled on this day' : 'No activities scheduled on this day'}${leaveSetOf(leaveViewedEnroll())[ds] ? ' · ' + badge('On leave', 'warning') + ' approved leave — not counted in the scorecard' : (leaveSetOf(leaveViewedEnroll(), null, 'pending')[ds] ? ' · ' + badge('Leave asked', 'neutral') + ' waiting for approval — counted as usual until approved' : '')}${(() => { const m = mvSetOf(leaveViewedEnroll())[ds]; return m ? ' · ' + badge(mvKind(m), 'info') + ' ' + esc(m.location) + ', ' + esc(mvRange(m)) : ''; })()}</p>
         </div>
         <button type="button" class="icon-btn" data-action="close-modal" aria-label="Close">${icon('close', 18)}</button>
       </div>
@@ -10813,6 +10816,7 @@ function renderCalendar() {
   const todayStr = todayISO();
 
   const lvSet = leaveSetOf(leaveViewedEnroll()), lvAsk = leaveSetOf(leaveViewedEnroll(), null, 'pending');
+  const mvSet = mvSetOf(leaveViewedEnroll()), mvAsk = mvSetOf(leaveViewedEnroll(), 'pending');
   const cells = [];
   for (let i = 0; i < totalCells; i++) {
     let dayNum, cYear = year, cMonth = month, inMonth = true;
@@ -10847,7 +10851,7 @@ function renderCalendar() {
     }).join('') + (moreCount > 0 ? `<div class="cal-more" data-action="cal-day-detail" data-date="${ds}">+${moreCount} more</div>` : '');
     const onLeave = !!lvSet[ds], leaveAsked = !onLeave && !!lvAsk[ds];
     cells.push(`<div class="cal-day${inMonth ? '' : ' other-month'}${onLeave ? ' on-leave' : ''}${leaveAsked ? ' leave-asked' : ''}${ds === todayStr ? ' today' : ''}${dow === 5 || dow === 6 ? ' weekend' : ''}" data-action="cal-day-detail" data-date="${ds}" title="View activities on ${esc(fmtDate(ds))}">
-      <div class="cal-day-head"><span class="cal-day-num">${dayNum}</span>${dayHrs > 0 ? '<span class="cal-day-hrs' + dayHrsCls + '">' + dayHrs + 'h</span>' : ''}${ds === todayStr ? '<span class="cal-today-tag">Today</span>' : ''}${onLeave ? '<span class="cal-leave-tag" title="Approved leave — not counted in the scorecard">Leave</span>' : ''}${leaveAsked ? '<span class="cal-leave-tag asked" title="Leave asked for — waiting for approval">Leave asked</span>' : ''}</div>
+      <div class="cal-day-head"><span class="cal-day-num">${dayNum}</span>${dayHrs > 0 ? '<span class="cal-day-hrs' + dayHrsCls + '">' + dayHrs + 'h</span>' : ''}${ds === todayStr ? '<span class="cal-today-tag">Today</span>' : ''}${onLeave ? '<span class="cal-leave-tag" title="Approved leave — not counted in the scorecard">Leave</span>' : ''}${leaveAsked ? '<span class="cal-leave-tag asked" title="Leave asked for — waiting for approval">Leave asked</span>' : ''}${mvSet[ds] ? '<span class="cal-leave-tag cal-move-tag" title="' + esc(mvKind(mvSet[ds]) + ' · ' + mvSet[ds].location + ' · ' + mvRange(mvSet[ds])) + '">' + esc(MOVE_SHORT[mvSet[ds].kind]) + '</span>' : (mvAsk[ds] ? '<span class="cal-leave-tag cal-move-tag asked" title="' + esc(mvKind(mvAsk[ds]) + ' asked for — waiting for approval') + '">' + esc(MOVE_SHORT[mvAsk[ds].kind]) + ' asked</span>' : '')}</div>
       <div class="cal-events">${chips}</div>
     </div>`);
   }
@@ -10890,7 +10894,7 @@ function renderCalendar() {
       <span><i style="background: var(--warning)"></i>In progress</span>
       <span><i style="background: var(--danger)"></i>Blocked</span>
       <span><i style="background: var(--text-3)"></i>Not started</span>
-      <span class="muted">· Each activity has its own colour · ✦ = Innovative task · Striped day = approved leave (not counted) · Outlined day = leave asked, waiting for approval · Click any day or activity to see the full list</span>
+      <span class="muted">· Each activity has its own colour · ✦ = Innovative task · Striped day = approved leave (not counted) · Outlined day = leave asked, waiting for approval · Tour / Out station = approved movement (still counted) · Click any day or activity to see the full list</span>
     </div>
     ${undatedHtml}
   </div>`;
@@ -13613,6 +13617,10 @@ function handleAction(action, id, el) {
     case 'leave-decide': leaveDecideAsk([id], el.dataset.decision); return;
     case 'leave-decide-all': leaveDecideAsk(leaveToDecide().map(l => l.id), el.dataset.decision); return;
     case 'leave-cancel': leaveCancel(id); return;
+    case 'movement-new': movementNew(); return;
+    case 'movement-decide': movementDecideAsk([id], el.dataset.decision); return;
+    case 'movement-decide-all': movementDecideAsk(mvToDecide().map(m => m.id), el.dataset.decision); return;
+    case 'movement-cancel': movementCancel(id); return;
     case 'so-decide-all': signoffDecideAsk(soToDecide().map(x => x.id), el.dataset.decision); return;
     case 'desktop-notify': desktopToggle(); return;
     case 'so-seen-all': signoffMarkSeen(soUnseen().map(x => x.id)); return;
@@ -29124,8 +29132,8 @@ function renderCloudUser() {
   box.hidden = false;
   const wasOpen = !!($('#cuTray') && !$('#cuTray').hidden);
   const onLeave = !isGuest() && leaveOnDay(cloud.me.enroll, todayISO());
-  box.innerHTML = `<button type="button" class="cu-chip" data-action="cu-tray" aria-haspopup="true" aria-expanded="${wasOpen}" aria-controls="cuTray" title="Your account and leave">
-      <span class="cu-name">${esc(cloud.me.name)}</span><span class="cu-role">${esc(ROLE_LABELS[myRole()] || myRole())}</span>${onLeave ? '<span class="cu-leave">On leave</span>' : ''}${icon('chevron', 12)}</button>
+  box.innerHTML = `<button type="button" class="cu-chip" data-action="cu-tray" aria-haspopup="true" aria-expanded="${wasOpen}" aria-controls="cuTray" title="Your account, leave and movement">
+      <span class="cu-name">${esc(cloud.me.name)}</span><span class="cu-role">${esc(ROLE_LABELS[myRole()] || myRole())}</span>${onLeave ? '<span class="cu-leave">On leave</span>' : (!isGuest() && mvOnDay(cloud.me.enroll, todayISO()) ? '<span class="cu-leave cu-move">' + esc(MOVE_SHORT[mvOnDay(cloud.me.enroll, todayISO()).kind]) + '</span>' : '')}${icon('chevron', 12)}</button>
     <button type="button" class="icon-btn" data-action="cloud-signout" title="Sign out" aria-label="Sign out"><svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l5-5-5-5"/><path d="M15 12H4"/></svg></button>
     <div class="cu-tray" id="cuTray" role="dialog" aria-label="Your account"${wasOpen ? '' : ' hidden'}>${cuTrayHtml()}</div>`;
 }
@@ -29137,14 +29145,21 @@ function cuTrayHtml() {
   const onLeave = !guest && leaveOnDay(me.enroll, today);
   const mine = guest ? [] : leaveMine().slice(0, 4);
   const lst = mine.map(l => `<div class="cu-t-leave"><span class="grow">${esc(leaveRange(l))}</span>${leaveBadge(l)}${leaveCanCancel(l) ? `<button type="button" class="btn sm" data-action="leave-cancel" data-id="${esc(l.id)}">Cancel</button>` : ''}</div>`).join('');
+  const mvNow = guest ? null : mvOnDay(me.enroll, today);
+  const mvLst = (guest ? [] : mvMine().slice(0, 4)).map(m => `<div class="cu-t-leave"><span class="grow">${esc(MOVE_SHORT[m.kind] || mvKind(m))} · ${esc(mvRange(m))}</span>${mvBadge(m)}${mvCanCancel(m) ? `<button type="button" class="btn sm" data-action="movement-cancel" data-id="${esc(m.id)}">Cancel</button>` : ''}</div>`).join('');
   return `<div class="cu-t-role">${esc(ROLE_LABELS[myRole()] || myRole())}</div>
     <div class="cu-t-name">${esc(me.name)}</div>
     <div class="cu-t-mail">${esc(email)}</div>
-    ${guest ? '' : `<div class="cu-t-meta">${me.joined_on ? 'Start day in the app: ' + esc(fmtDate(me.joined_on)) + '<br>' : ''}Leave goes to: ${esc(appr ? appr.name : 'System Admin (no supervisor on file)')}</div>
+    ${guest ? '' : `<div class="cu-t-meta">${me.joined_on ? 'Start day in the app: ' + esc(fmtDate(me.joined_on)) + '<br>' : ''}Leave and movement go to: ${esc(appr ? appr.name : 'System Admin (no supervisor on file)')}</div>
     <div class="cu-t-sec">
       ${onLeave ? `<div class="cu-t-leave"><span class="cu-leave">On leave today</span></div>` : ''}
       <button type="button" class="btn ${onLeave ? '' : 'primary'}" data-action="leave-new">${icon('calendar', 15)}<span>${onLeave ? 'Ask for more leave' : 'On leave today'}</span></button>
       ${lst ? `<div class="muted small">Your leave</div>${lst}` : ''}
+    </div>
+    <div class="cu-t-sec">
+      ${mvNow ? `<div class="cu-t-leave"><span class="cu-leave cu-move">${esc(mvKind(mvNow))} today</span></div>` : ''}
+      <button type="button" class="btn" data-action="movement-new">${icon('send', 15)}<span>Movement</span></button>
+      ${mvLst ? `<div class="muted small">Your movement</div>${mvLst}` : ''}
     </div>`}
     <div class="cu-t-sec"><button type="button" class="btn" data-action="cloud-signout">Sign out</button></div>`;
 }
@@ -29260,6 +29275,120 @@ function leaveTabHtml() {
     body: body || emptyState('calendar', 'No leave requests', 'Use On leave from your account menu (top right). Requests from people who report to you appear here.') };
 }
 
+/* ---- Movement: Official Tour or Out Station Duty, asked for and approved like leave (same approver).
+   Approved movement is marked on the calendar; it is working time, so the scorecard still counts it ---- */
+const movement = { list: [], missing: false };
+const MOVE_KINDS = { official_tour: 'Official Tour', out_station: 'Out Station Duty' };
+const MOVE_SHORT = { official_tour: 'Tour', out_station: 'Out station' };
+function mvKind(m) { return MOVE_KINDS[m.kind] || m.kind; }
+function mvTime(t) {
+  const p = String(t || '').split(':'), h = Number(p[0]), mi = p[1] || '00';
+  if (isNaN(h)) return '';
+  return ((h % 12) || 12) + ':' + mi + (h < 12 ? ' AM' : ' PM');
+}
+function mvDays(m) { return Math.round((parseLocalDate(m.to_date) - parseLocalDate(m.from_date)) / 864e5) + 1; }
+function mvRange(m) {
+  return m.from_date === m.to_date
+    ? fmtDate(m.from_date) + ', ' + mvTime(m.start_time) + ' – ' + mvTime(m.end_time)
+    : fmtDate(m.from_date) + ' ' + mvTime(m.start_time) + ' – ' + fmtDate(m.to_date) + ' ' + mvTime(m.end_time) + ' (' + mvDays(m) + ' days)';
+}
+function mvBadge(m) { return leaveBadge(m); }
+function mvStartPassed(m) {
+  const now = new Date(Date.now() + 6 * 36e5).toISOString().slice(0, 16).replace('T', ' ');   /* Dhaka time */
+  return (m.from_date + ' ' + String(m.start_time).slice(0, 5)) <= now;
+}
+function mvMine() { return movement.list.filter(m => m.enroll === cloud.me.enroll).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))); }
+function mvMineUnseen() { return mvMine().filter(m => (m.status === 'approved' || m.status === 'rejected') && !m.owner_seen_at); }
+function mvToDecide() {
+  const me = cloud.me.enroll, admin = myRole() === 'admin';
+  return movement.list.filter(m => m.status === 'pending' && m.enroll !== me && (m.approver_enroll === me || (admin && !m.approver_enroll)));
+}
+function mvCanCancel(m) { return m.enroll === cloud.me.enroll && (m.status === 'pending' || (m.status === 'approved' && !mvStartPassed(m))); }
+function mvOnDay(enroll, ds) { return movement.list.find(m => m.enroll === enroll && m.status === 'approved' && m.from_date <= ds && ds <= m.to_date) || null; }
+/* the movement of one person on each day, as a lookup: date → request */
+function mvSetOf(enroll, status) {
+  const set = {};
+  movement.list.filter(m => m.enroll === enroll && m.status === (status || 'approved')).forEach(m => {
+    for (let d = parseLocalDate(m.from_date); todayISOOf(d) <= m.to_date; d.setDate(d.getDate() + 1)) set[todayISOOf(d)] = m;
+  });
+  return set;
+}
+function movementNew() {
+  if (!cloudSignedIn() || isGuest()) { toast('Only registered employees can ask for movement.', 'warning'); return; }
+  if (movement.missing) { toast('Movement is not switched on in the database yet. Ask the System Admin to run supabase/movement.sql.', 'warning'); return; }
+  cuTrayToggle(false);
+  const appr = leaveApprover(), t = todayISO();
+  openFormModal({
+    title: 'Movement',
+    subtitle: 'Goes to ' + (appr ? appr.name + ' (your supervisor)' : 'the System Admin — no supervisor is on file for you') + ' for approval, the same way as leave. Approved movement is marked on your calendar; it is working time, so your scorecard still counts it.',
+    submitLabel: 'Send for approval',
+    fields: [
+      { name: 'kind', label: 'Movement type', type: 'select', required: true, full: true, options: [{ value: '', label: 'Choose…' }, { value: 'official_tour', label: 'Official Tour' }, { value: 'out_station', label: 'Out Station Duty' }] },
+      { name: 'from', label: 'From date', type: 'date', required: true },
+      { name: 'to', label: 'To date', type: 'date', required: true, hint: 'Same day for one day only.' },
+      { name: 'start', label: 'Start time', type: 'time', required: true, hint: 'On the from date.' },
+      { name: 'end', label: 'End time', type: 'time', required: true, hint: 'On the to date.' },
+      { name: 'location', label: 'Location', required: true, full: true, placeholder: 'e.g. Chattogram factory, Gazipur depot' },
+      { name: 'reason', label: 'Reason', type: 'textarea', required: true, full: true, rows: 2 }
+    ],
+    values: { kind: '', from: t, to: t, start: '09:00', end: '18:00' },
+    onSubmit: v => {
+      if (!v.kind) { toast('Choose the movement type.', 'warning'); return false; }
+      if (v.to < v.from) { toast('The to date is before the from date.', 'warning'); return false; }
+      if (v.to + ' ' + v.end <= v.from + ' ' + v.start) { toast('The end time must be after the start time.', 'warning'); return false; }
+      if (!String(v.location || '').trim() || !String(v.reason || '').trim()) { toast('Write the location and the reason.', 'warning'); return false; }
+      cloud.sb.rpc('movement_request', { p_kind: v.kind, p_from: v.from, p_to: v.to, p_start: v.start, p_end: v.end, p_location: v.location.trim(), p_reason: v.reason.trim() }).then(r => {
+        if (r.error) { toast('Not sent: ' + (r.error.message || r.error), 'danger'); return; }
+        toast('Movement request sent to ' + (appr ? appr.name : 'the System Admin') + '.', 'success');
+        ordersLoad(false);
+      });
+    }
+  });
+}
+async function movementDecide(ids, decision, note) {
+  if (!ids.length) return;
+  const r = await cloud.sb.rpc('movement_decide', { p_ids: ids, p_decision: decision, p_note: note || null });
+  if (r.error) { toast('Not saved: ' + (r.error.message || r.error), 'danger'); return; }
+  toast((r.data || 0) + ' movement request(s) ' + (decision === 'approved' ? 'approved' : 'not approved') + '.', decision === 'approved' ? 'success' : 'info');
+  await ordersLoad(false);
+}
+function movementDecideAsk(ids, decision) {
+  if (decision === 'approved') { movementDecide(ids, 'approved'); return; }
+  openFormModal({ title: 'Do not approve movement', submitLabel: 'Send', fields: [{ name: 'note', label: 'Reason (optional)', type: 'textarea', full: true, rows: 2 }],
+    onSubmit: v => { movementDecide(ids, 'rejected', v.note); } });
+}
+async function movementCancel(id) {
+  const r = await cloud.sb.rpc('movement_cancel', { p_id: id });
+  if (r.error || !r.data) { toast('Could not cancel it' + (r.error ? ': ' + r.error.message : ' — movement that has started cannot be cancelled.'), 'warning'); return; }
+  toast('Movement request cancelled.', 'info');
+  await ordersLoad(false);
+}
+function movementRows(list, mode) {
+  return list.map(m => {
+    const who = mode === 'decide' ? `<div class="cell-title">${esc(nameOfEnroll(m.enroll))}</div><div class="cell-sub">${esc((rosterBy('enroll', m.enroll) || {}).designation || '')}</div>` : '';
+    const act = mode === 'decide' && m.status === 'pending'
+      ? `<button type="button" class="btn sm primary" data-action="movement-decide" data-id="${esc(m.id)}" data-decision="approved">Approve</button> <button type="button" class="btn sm danger-hover" data-action="movement-decide" data-id="${esc(m.id)}" data-decision="rejected">Reject</button>`
+      : mvCanCancel(m) ? `<button type="button" class="btn sm" data-action="movement-cancel" data-id="${esc(m.id)}">Cancel</button>` : '';
+    return `<tr>${mode === 'decide' ? `<td>${who}</td>` : ''}<td><div class="cell-title">${esc(mvKind(m))}</div><div class="cell-sub">${esc(mvRange(m))}</div></td>
+      <td>${esc(m.location || '—')}</td><td>${esc(m.reason || '—')}${m.decision_note ? `<div class="cell-sub">Note: ${esc(m.decision_note)}</div>` : ''}</td>
+      <td class="nowrap">${mvBadge(m)}${m.decided_by && m.status !== 'cancelled' ? `<div class="cell-sub">by ${esc(nameOfEnroll(m.decided_by))}</div>` : ''}</td><td class="right nowrap">${act}</td></tr>`;
+  }).join('');
+}
+function movementTabHtml() {
+  const me = cloud.me.enroll, admin = myRole() === 'admin';
+  const toDo = mvToDecide();
+  const decided = movement.list.filter(m => m.enroll !== me && m.status !== 'pending' && (m.approver_enroll === me || (admin && !m.approver_enroll) || m.decided_by === me)).slice(0, 20);
+  const mine = mvMine();
+  const tools = toDo.length > 1 ? `<button type="button" class="btn primary sm" data-action="movement-decide-all" data-decision="approved">Approve all (${toDo.length})</button>` : '';
+  const sec = (title, list, mode, head) => list.length ? `<h3 class="mt-12" style="font-size:14px">${esc(title)}</h3><table class="data-table"><thead><tr>${head}</tr></thead><tbody>${movementRows(list, mode)}</tbody></table>` : '';
+  const tail = '<th scope="col">Movement</th><th scope="col">Location</th><th scope="col">Reason</th><th scope="col">Status</th><th scope="col" class="right"><span class="sr-only">Actions</span></th>';
+  const dHead = '<th scope="col">Person</th>' + tail, mHead = tail;
+  const body = sec('To approve', toDo, 'decide', dHead) + sec('Your movement', mine, 'mine', mHead) + sec('Decided by you', decided, 'decide', dHead);
+  return { tools: tools + `<button type="button" class="btn sm" data-action="movement-new">${icon('send', 14)}<span>Movement…</span></button>`,
+    body: movement.missing ? emptyState('send', 'Movement is not switched on yet', 'The System Admin needs to run supabase/movement.sql in the database once.')
+      : body || emptyState('send', 'No movement requests', 'Use Movement from your account menu (top right). Requests from people who report to you appear here.') };
+}
+
 /* ---- Task orders: supervisors (and Strategic Planning) send tasks; the recipient receives them ---- */
 const orders = { list: [], so: [], loaded: false, tab: '', started: false };
 function normName(s) { return String(s || '').split(' (')[0].toLowerCase().replace(/[^a-z]/g, ''); }
@@ -29369,23 +29498,26 @@ async function sendOrders(people, v) {
 async function ordersLoad(notify) {
   if (!cloudSignedIn() || isGuest()) return;
   const me = cloud.me.enroll;
-  let r, e, lv;
+  let r, e, lv, mv;
   try {
     [r, e] = await Promise.all([
       cloud.sb.from('task_orders').select('*').or('to_enroll.eq.' + me + ',from_enroll.eq.' + me).order('created_at', { ascending: false }).limit(300),
       cloud.sb.from('signoff_events').select('*').or('signoff_enroll.eq.' + me + ',owner_enroll.eq.' + me).order('created_at', { ascending: false }).limit(500),
-      cloud.sb.from('leave_requests').select('*').order('created_at', { ascending: false }).limit(500)
-    ]).then(x => { lv = x[2]; return x; });
+      cloud.sb.from('leave_requests').select('*').order('created_at', { ascending: false }).limit(500),
+      cloud.sb.from('movement_requests').select('*').order('created_at', { ascending: false }).limit(500)
+    ]).then(x => { lv = x[2]; mv = x[3]; return x; });
   } catch (err) { return; }
   const before = {};
-  orders.list.concat(orders.so).concat(leave.list).forEach(o => { before[o.id] = o.decision || o.status || true; });
-  const leaveSig = () => leave.list.map(l => l.id + ':' + l.status).join(',');
+  orders.list.concat(orders.so).concat(leave.list).concat(movement.list).forEach(o => { before[o.id] = o.decision || o.status || true; });
+  const leaveSig = () => leave.list.concat(movement.list).map(l => l.id + ':' + l.status).join(',');
   const leaveBefore = leaveSig();
   const sig = () => orders.so.map(x => x.id + ':' + (x.decision || '')).join(',');
   const sigBefore = sig();
   if (r && !r.error) orders.list = r.data || [];
   if (e && !e.error) orders.so = e.data || [];
   if (lv && !lv.error) leave.list = lv.data || [];
+  if (mv && !mv.error) { movement.list = mv.data || []; movement.missing = false; }
+  else if (mv && mv.error && /movement_requests|does not exist|schema cache/i.test(mv.error.message || '')) movement.missing = true;
   if (notify && orders.loaded) {
     const msgs = [];
     const newOrders = orders.list.filter(o => o.to_enroll === me && o.status === 'sent' && !before[o.id]);
@@ -29398,6 +29530,10 @@ async function ordersLoad(notify) {
     if (newLeave.length) msgs.push(newLeave.length > 1 ? newLeave.length + ' leave requests to approve' : 'Leave request from ' + nameOfEnroll(newLeave[0].enroll) + ': ' + leaveRange(newLeave[0]));
     const leaveDec = leaveMine().filter(l => (l.status === 'approved' || l.status === 'rejected') && before[l.id] && before[l.id] !== l.status);
     if (leaveDec.length) msgs.push('Your leave ' + leaveRange(leaveDec[0]) + ' was ' + (leaveDec[0].status === 'approved' ? 'approved' : 'not approved') + (leaveDec[0].decided_by ? ' by ' + nameOfEnroll(leaveDec[0].decided_by) : ''));
+    const newMv = mvToDecide().filter(m => !before[m.id]);
+    if (newMv.length) msgs.push(newMv.length > 1 ? newMv.length + ' movement requests to approve' : mvKind(newMv[0]) + ' request from ' + nameOfEnroll(newMv[0].enroll) + ': ' + mvRange(newMv[0]));
+    const mvDec = mvMine().filter(m => (m.status === 'approved' || m.status === 'rejected') && before[m.id] && before[m.id] !== m.status);
+    if (mvDec.length) msgs.push('Your ' + mvKind(mvDec[0]).toLowerCase() + ' ' + mvRange(mvDec[0]) + ' was ' + (mvDec[0].status === 'approved' ? 'approved' : 'not approved') + (mvDec[0].decided_by ? ' by ' + nameOfEnroll(mvDec[0].decided_by) : ''));
     if (msgs.length) { toast(msgs.join(' · ') + ' — open the bell to see.', 'info'); desktopNotify(msgs); }
   }
   orders.loaded = true;
@@ -29437,6 +29573,7 @@ function ordersLive() {
     ch.on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'task_orders' }, kick);
     /* leave: row security decides which requests reach this page */
     ch.on('postgres_changes', { event: '*', schema: 'public', table: 'leave_requests' }, kick);
+    ch.on('postgres_changes', { event: '*', schema: 'public', table: 'movement_requests' }, kick);
     ch.subscribe(status => {
       orders.live = status === 'SUBSCRIBED';
       if (status === 'SUBSCRIBED') ordersLoad(false);
@@ -29453,13 +29590,13 @@ function soMineUnseen() { return soMine().filter(x => x.decision !== 'pending' &
 /* the resubmission that answers an item sent back for revision, if any */
 function soResubOf(x) { return orders.so.find(o => o.prev_id === x.id) || null; }
 function notifCounts() {
-  return { orders: ordersWaiting().length, so: soToDecide().length + soUnseen().length, mine: soMineUnseen().length, leave: leaveToDecide().length + leaveMineUnseen().length };
+  return { orders: ordersWaiting().length, so: soToDecide().length + soUnseen().length, mine: soMineUnseen().length, leave: leaveToDecide().length + leaveMineUnseen().length, move: mvToDecide().length + mvMineUnseen().length };
 }
 function renderOrdersBell() {
   const b = $('#ordersBell');
   if (!b) return;
   if (!cloudSignedIn() || isGuest()) { b.hidden = true; return; }
-  const c = notifCounts(), n = c.orders + c.so + c.mine + c.leave;
+  const c = notifCounts(), n = c.orders + c.so + c.mine + c.leave + c.move;
   const parts = [];
   if (c.orders) parts.push(c.orders + ' task order(s) to receive');
   if (soToDecide().length) parts.push(soToDecide().length + ' activity(ies) to sign off');
@@ -29467,6 +29604,8 @@ function renderOrdersBell() {
   if (c.mine) parts.push(c.mine + ' review result(s)');
   if (leaveToDecide().length) parts.push(leaveToDecide().length + ' leave request(s) to approve');
   if (leaveMineUnseen().length) parts.push(leaveMineUnseen().length + ' leave result(s)');
+  if (mvToDecide().length) parts.push(mvToDecide().length + ' movement request(s) to approve');
+  if (mvMineUnseen().length) parts.push(mvMineUnseen().length + ' movement result(s)');
   b.hidden = false;
   b.title = parts.length ? parts.join(' · ') : 'Notifications';
   b.setAttribute('aria-label', b.title);
@@ -29820,7 +29959,7 @@ function renderOrdersModal() {
   const sent = orders.list.filter(o => o.from_enroll === me);
   const soList = soForMe().slice().sort((a, b) => ((b.kind === 'done' && b.decision === 'pending') - (a.kind === 'done' && a.decision === 'pending')) || String(b.created_at).localeCompare(String(a.created_at)));
   const mine = soMine().slice().sort((a, b) => ((b.decision === 'revision' && !soResubOf(b)) - (a.decision === 'revision' && !soResubOf(a))) || String(b.created_at).localeCompare(String(a.created_at)));
-  const tab = ['in', 'so', 'mine', 'out', 'leave'].indexOf(orders.tab) !== -1 ? orders.tab : 'in';
+  const tab = ['in', 'so', 'mine', 'out', 'leave', 'move'].indexOf(orders.tab) !== -1 ? orders.tab : 'in';
   const c = notifCounts();
   const toDecide = soToDecide(), unseen = soUnseen(), mineUnseen = soMineUnseen();
   const tabBtn = (id, label, n) => `<button type="button" class="tab${tab === id ? ' active' : ''}" data-action="orders-tab" data-tab="${id}">${esc(label)}${n ? ' (' + n + ')' : ''}</button>`;
@@ -29833,6 +29972,11 @@ function renderOrdersModal() {
     tools = lt.tools; body = lt.body;
     const unseenL = leaveMineUnseen();
     if (unseenL.length) cloud.sb.rpc('leave_mark_seen', { p_ids: unseenL.map(l => l.id) }).then(() => { unseenL.forEach(l => { l.owner_seen_at = new Date().toISOString(); }); renderOrdersBell(); });
+  } else if (tab === 'move') {
+    const mt = movementTabHtml();
+    tools = mt.tools; body = mt.body;
+    const unseenM = mvMineUnseen();
+    if (unseenM.length) cloud.sb.rpc('movement_mark_seen', { p_ids: unseenM.map(m => m.id) }).then(() => { unseenM.forEach(m => { m.owner_seen_at = new Date().toISOString(); }); renderOrdersBell(); });
   } else if (tab === 'out') {
     body = sent.length ? `<table class="data-table"><thead><tr><th scope="col">Task</th><th scope="col">When</th><th scope="col">Status</th><th scope="col" class="right"></th></tr></thead><tbody>${orderRows(sent, 'out')}</tbody></table>`
       : emptyState('send', 'You have not sent any task orders', 'Use Assign task on the calendar.');
@@ -29847,14 +29991,14 @@ function renderOrdersModal() {
     body = mine.length ? `<table class="data-table"><thead><tr><th scope="col">Activity</th><th scope="col">Result</th><th scope="col" class="right"></th></tr></thead><tbody>${soRows(mine, 'mine')}</tbody></table>`
       : emptyState('check', 'No reviews yet', 'When you mark an activity done, your sign-off person reviews it and the result appears here.');
   }
-  const summary = [c.orders ? c.orders + ' task order(s) to receive' : '', toDecide.length ? toDecide.length + ' to sign off' : '', unseen.length ? unseen.length + ' new update(s)' : '', leaveToDecide().length ? leaveToDecide().length + ' leave request(s) to approve' : '', leaveMineUnseen().length ? leaveMineUnseen().length + ' leave result(s)' : '', c.mine ? c.mine + ' new review result(s)' : ''].filter(Boolean).join(' · ') || 'You are all caught up';
+  const summary = [c.orders ? c.orders + ' task order(s) to receive' : '', toDecide.length ? toDecide.length + ' to sign off' : '', unseen.length ? unseen.length + ' new update(s)' : '', leaveToDecide().length ? leaveToDecide().length + ' leave request(s) to approve' : '', leaveMineUnseen().length ? leaveMineUnseen().length + ' leave result(s)' : '', mvToDecide().length ? mvToDecide().length + ' movement request(s) to approve' : '', mvMineUnseen().length ? mvMineUnseen().length + ' movement result(s)' : '', c.mine ? c.mine + ' new review result(s)' : ''].filter(Boolean).join(' · ') || 'You are all caught up';
   box.innerHTML = `
     <div class="modal-head">
       <div><h2>Notifications</h2><p>${esc(summary)}</p></div>
       <button type="button" class="icon-btn" data-action="close-modal" aria-label="Close">${icon('close', 18)}</button>
     </div>
     <div class="modal-body">
-      <div class="tabs">${tabBtn('in', 'Task orders', c.orders)}${tabBtn('so', 'Sign-off', c.so)}${tabBtn('mine', 'My reviews', c.mine)}${tabBtn('leave', 'Leave', c.leave)}${tabBtn('out', 'Sent by me', 0)}</div>
+      <div class="tabs">${tabBtn('in', 'Task orders', c.orders)}${tabBtn('so', 'Sign-off', c.so)}${tabBtn('mine', 'My reviews', c.mine)}${tabBtn('leave', 'Leave', c.leave)}${tabBtn('move', 'Movement', c.move)}${tabBtn('out', 'Sent by me', 0)}</div>
       ${(tools || desktopButton()) ? `<div class="order-actions mt-12" style="justify-content:flex-start">${tools}<span style="flex:1"></span>${desktopButton()}</div>` : ''}
       <div class="table-wrap flat mt-12">${body}</div>
     </div>
