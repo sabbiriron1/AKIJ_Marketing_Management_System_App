@@ -1618,6 +1618,26 @@ body.arch-present .arch-calc-side { top: 16px; }
 .arch-sys-app .s4 { font-size: 12px; font-weight: 700; fill: var(--c); text-decoration: underline; }
 /* People Management: organogram */
 .org-bar { margin-bottom: 8px; }
+/* full size: indented top-to-bottom lists under each team */
+.org-tree li.org-vroot { align-items: flex-start; }
+.org-tree li.org-vroot > .org-node, .org-tree li.org-vroot > .org-toggle { align-self: center; }
+.org-tree ul.org-vlist { display: block; padding: 6px 0 0 16px; margin: 0 0 0 12px; border-left: 1.5px solid var(--border-strong); }
+.org-tree ul.org-vlist::before { display: none; }
+.org-tree li.org-vroot { padding-left: 10px; padding-right: 10px; }
+.org-tree li.org-vroot > ul.org-vlist { align-self: stretch; }
+.org-tree ul.org-vlist > li { display: block; padding: 4px 0 4px 0; position: relative; }
+.org-tree ul.org-vlist > li::before { content: ''; position: absolute; left: -16px; top: 22px; width: 14px; height: 0; right: auto; border-top: 1.5px solid var(--border-strong); border-left: 0; border-radius: 0; display: block; }
+.org-tree ul.org-vlist > li::after { display: none; }
+.org-tree ul.org-vlist > li:last-child::after { content: ''; display: block; position: absolute; left: -18px; top: 23px; bottom: 0; width: 4px; border: 0; background: var(--surface-2); }
+.org-tree ul.org-vlist > li > .org-toggle { position: absolute; left: 190px; top: 12px; margin: 0; border-radius: 8px; }
+.org-tree ul.org-vlist > li { width: max-content; padding-right: 44px; }
+.org-wrap.is-full .org-canvas { background: var(--surface-2); }
+.org-wrap.is-full { position: fixed; inset: 0; z-index: 90; background: var(--surface); padding: 14px 20px 16px; display: flex; flex-direction: column; overflow: hidden; }
+.org-wrap.is-full .org-canvas { flex: 1; height: auto; min-height: 0; max-height: none; }
+.org-full-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 10px; }
+.org-full-head h2 { margin: 0 0 2px; font-size: 18px; }
+body.org-full { overflow: hidden; }
+body.org-full .pager, body.org-full .pager-top { display: none !important; }
 .org-admin-btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; flex: 0 0 auto; }
 .org-zoom { display: inline-flex; align-items: center; gap: 4px; }
 .org-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0 0 10px; }
@@ -7545,7 +7565,7 @@ function renderDashboard() {
    A post whose enroll number is in the roster is a system user: their box opens their profile.
    Stored in the database as the 'orgchart' document (Strategic Planning, CBDO and above can read it);
    only the System Admin changes it, in Admin Panel → Organogram. */
-const org = { open: null, zoom: 1, drag: null };
+const org = { open: null, zoom: 1, drag: null, full: false, keep: null };
 function orgList() { return Array.isArray(state.orgChart) ? state.orgChart : []; }
 function orgKids() {
   const k = {};
@@ -7624,11 +7644,23 @@ function orgCard(n, kids, ctx) {
     : `<div class="${cls}" data-org="${esc(n.id)}">${body}${tools}</div>`;
   return inner + toggle;
 }
-function orgBranch(n, kids, ctx) {
+/* full size: below the teams of a section, boxes go top-to-bottom as an indented tree, so the chart is not too wide to read */
+function orgVBranch(n, kids, ctx) {
+  const ch = kids[n.id] || [];
+  const below = ctx.open[n.id] && ch.length ? `<ul class="org-vlist">${ch.map(c => orgVBranch(c, kids, ctx)).join('')}</ul>` : '';
+  return `<li>${orgCard(n, kids, ctx)}${below}</li>`;
+}
+function orgBranch(n, kids, ctx, sec) {
   const ch = kids[n.id] || [];
   const open = ctx.open[n.id] && ch.length;
+  const isSec = n.kind === 'unit' && /^Section:/i.test(n.title);
   let below = '';
-  if (open) {
+  if (open && ctx.full && (sec || isSec)) {
+    /* a section's teams sit side by side; each team runs downwards */
+    below = isSec
+      ? `<ul>${ch.map(c => `<li class="org-vroot">${orgCard(c, kids, ctx)}${ctx.open[c.id] && (kids[c.id] || []).length ? `<ul class="org-vlist">${kids[c.id].map(g => orgVBranch(g, kids, ctx)).join('')}</ul>` : ''}</li>`).join('')}</ul>`
+      : `<ul class="org-vlist">${ch.map(c => orgVBranch(c, kids, ctx)).join('')}</ul>`;
+  } else if (open) {
     /* a team of single boxes is stacked in a column, so the chart stays readable */
     const leaves = ch.length >= 3 && ch.every(c => !(kids[c.id] || []).length);
     below = leaves
@@ -7643,17 +7675,21 @@ function orgChartHtml(edit) {
   const open = Object.assign({}, org.open);
   let hits = 0;
   if (q) orgList().forEach(n => { if (orgMatches(n, q)) { hits++; orgAncestors(n.id).forEach(a => { open[a.id] = true; }); } });
-  const ctx = { open, q, edit };
+  const ctx = { open, q, edit, full: org.full };
   const roots = kids[''] || [];
   const tree = roots.length ? `<ul class="org-root">${roots.map(r => orgBranch(r, kids, ctx)).join('')}</ul>` : '';
-  const z = org.zoom;
-  return `
+  const z = org.zoom, full = org.full;
+  return `<div class="org-wrap${full ? ' is-full' : ''}"${full ? ' role="dialog" aria-modal="true" aria-label="Organogram in full size"' : ''}>
+    ${full ? `<div class="org-full-head"><div><h2>Organogram — full size</h2><p class="muted small">Every team is open. Drag to move around, zoom with − and +, or press Esc to close.</p></div>
+      <button type="button" class="btn" data-action="org-full">${icon('close', 15)}<span>Exit full size</span></button></div>` : ''}
     <div class="toolbar org-bar">
       ${searchInput('org-q', 'Find a name, position or enroll no.')}
       ${q ? `<span class="muted small" role="status">${hits} match${hits === 1 ? '' : 'es'}</span>` : ''}
       <span class="toolbar-spacer"></span>
+      ${full ? '' : `<button type="button" class="btn sm primary" data-action="org-full">${icon('external', 14)}<span>View in full size</span></button>`}
       <button type="button" class="btn sm" data-action="org-expand" data-dir="all">Expand all</button>
       <button type="button" class="btn sm" data-action="org-expand" data-dir="sections">Sections only</button>
+      <button type="button" class="btn sm" data-action="org-fit" title="Fit the whole width on screen">Fit</button>
       <span class="org-zoom" role="group" aria-label="Zoom">
         <button type="button" class="icon-btn sm" data-action="org-zoom" data-dir="-1" aria-label="Zoom out" title="Zoom out">−</button>
         <span class="small muted">${Math.round(z * 100)}%</span>
@@ -7666,7 +7702,8 @@ function orgChartHtml(edit) {
       <span><i class="org-key vacant"></i>Vacant position</span>
       <span><i class="org-key mkt"></i>Marketing</span><span><i class="org-key bd"></i>Business Development</span>
     </div>
-    <div class="org-canvas" data-org-canvas><div class="org-tree" style="zoom:${z}">${tree}</div></div>`;
+    <div class="org-canvas" data-org-canvas><div class="org-tree" style="zoom:${z}">${tree}</div></div>
+  </div>`;
 }
 
 function renderOrgPage() {
@@ -7834,7 +7871,9 @@ function orgForm(node, parentId) {
 function orgAction(action, id, el) {
   if (action === 'org-profile') { orgProfileModal(id); return; }
   if (action === 'org-toggle') { org.open = org.open || orgDefaultOpen(); org.open[id] = !org.open[id]; renderView(); return; }
-  if (action === 'org-zoom') { org.zoom = Math.max(0.4, Math.min(1.4, Math.round((org.zoom + 0.1 * Number(el.dataset.dir)) * 10) / 10)); renderView(); return; }
+  if (action === 'org-zoom') { org.zoom = orgZoomTo(org.zoom * (Number(el.dataset.dir) > 0 ? 1.25 : 0.8)); renderView(); return; }
+  if (action === 'org-fit') { orgFit(); return; }
+  if (action === 'org-full') { orgFull(!org.full); return; }
   if (action === 'org-expand') {
     if (el.dataset.dir === 'all') { org.open = {}; const k = orgKids(); orgList().forEach(n => { if (k[n.id]) org.open[n.id] = true; }); }
     else org.open = orgDefaultOpen();
@@ -7875,6 +7914,46 @@ function orgAction(action, id, el) {
   }
   if (action === 'org-import') { const f = document.getElementById('orgImportFile'); if (f) f.click(); return; }
 }
+function orgZoomTo(z) { return Math.max(0.1, Math.min(1.5, Math.round(z * 100) / 100)); }
+/* zoom so the whole width fits the visible area */
+function orgFit(least) {
+  const c = document.querySelector('[data-org-canvas]'), t = c && c.querySelector('.org-tree');
+  if (!t) return;
+  const natural = t.scrollWidth / (org.zoom || 1) || 1;   /* scrollWidth is already zoomed */
+  org.zoom = orgZoomTo(Math.max(least || 0, Math.min(1, (c.clientWidth - 30) / natural)));
+  renderView();
+  const c2 = document.querySelector('[data-org-canvas]');
+  if (c2) { c2.scrollLeft = (c2.scrollWidth - c2.clientWidth) / 2; c2.scrollTop = 0; }
+}
+/* full size: the chart covers the screen with every team open; leaving puts back what was open before */
+function orgFull(on) {
+  if (on === org.full) return;
+  if (on) {
+    org.keep = { open: org.open, zoom: org.zoom };
+    org.open = {}; const k = orgKids(); orgList().forEach(n => { if (k[n.id]) org.open[n.id] = true; });
+    org.full = true; org.zoom = 1;
+    document.body.classList.add('org-full');
+    try { if (document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); } catch (e) { /* optional */ }
+    renderView();
+    orgFit(0.45);
+    const b = document.querySelector('.org-wrap.is-full [data-action="org-full"]'); if (b) b.focus();
+  } else {
+    org.full = false;
+    if (org.keep) { org.open = org.keep.open; org.zoom = org.keep.zoom; org.keep = null; }
+    document.body.classList.remove('org-full');
+    try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {}); } catch (e) { /* optional */ }
+    renderView();
+  }
+}
+/* Esc leaves full size (a pop-up on top closes first); leaving the page or browser full screen leaves it too */
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || !org.full) return;
+  if ($('#modalRoot') && $('#modalRoot').innerHTML.trim()) return;
+  if (e.target && e.target.matches && e.target.matches('input[data-filter="org-q"]') && e.target.value) return;
+  e.stopPropagation(); orgFull(false);
+}, true);
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && org.full) orgFull(false); });
+window.addEventListener('hashchange', () => { if (org.full && !/^#\/(org|admin)/.test(location.hash)) { org.full = false; org.keep = null; document.body.classList.remove('org-full'); } });
 function orgImport(file) {
   const reader = new FileReader();
   reader.onload = () => {
@@ -13765,7 +13844,7 @@ function handleAction(action, id, el) {
     /* Marketing collections */
     case 'add-process': processForm(null); return;
     case 'edit-process': { const p = find(state.processes); if (p) processForm(p); return; }
-    case 'org-profile': case 'org-toggle': case 'org-zoom': case 'org-expand': case 'org-add': case 'org-edit': case 'org-move': case 'org-del': case 'org-export': case 'org-import': orgAction(action, id, el); return;
+    case 'org-profile': case 'org-toggle': case 'org-zoom': case 'org-fit': case 'org-full': case 'org-expand': case 'org-add': case 'org-edit': case 'org-move': case 'org-del': case 'org-export': case 'org-import': orgAction(action, id, el); return;
     case 'flow-step-add': case 'flow-step-edit': case 'flow-step-move': case 'flow-step-del':
     case 'flow-node-add': case 'flow-node-edit': case 'flow-node-del': case 'flow-reset': flowAction(el.dataset.action, id, el); return;
     case 'delete-process': { const p = find(state.processes); if (p) askDelete('process', p.name, () => { state.processes = state.processes.filter(x => x.id !== id); }); return; }
