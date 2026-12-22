@@ -11350,13 +11350,21 @@ const ARCH_JOURNEY = {
 };
 const ARCH = { data: null, loading: false, error: '', at: 0, pick: 'revenue', step: 0, timer: null, role: 'employee', sub: 'revenue', month: '', calc: {} };
 
+/* SBUs no longer covered by the system (left out of every figure, list and count) */
+const ARCH_RETIRED = /nextjobz/i;
+function archDropRetired(d) {
+  if (!d) return d;
+  if (d.revenue && Array.isArray(d.revenue.rows)) d.revenue.rows = d.revenue.rows.filter(r => !ARCH_RETIRED.test(r.sbu || ''));
+  if (d.equity && Array.isArray(d.equity.brands)) d.equity.brands = d.equity.brands.filter(b => !ARCH_RETIRED.test(b.brand || ''));
+  return d;
+}
 async function archLoad(force) {
   if (!cloudSignedIn() || ARCH.loading || (!force && ARCH.at && Date.now() - ARCH.at < 300000)) return;
   ARCH.loading = true;
   try {
     const r = await cloud.sb.from('docs').select('data').eq('key', 'architecture').maybeSingle();
     if (r.error) throw r.error;
-    ARCH.data = r.data ? r.data.data : null;
+    ARCH.data = r.data ? archDropRetired(r.data.data) : null;
     ARCH.error = '';
   } catch (e) {
     ARCH.error = (e && e.message) || String(e);
@@ -11467,7 +11475,7 @@ function archHeadline(k) {
   if (!d) return '';
   if (k === 'revenue' && d.revenue) {
     const m = archRevMonth(d.revenue.months || []);
-    return `<div class="arch-big success">BDT ${archFmt(archRevTotal(d.revenue, m))} Cr</div><div class="muted small">Monthly revenue target for ${esc(archMonthLabel(m))}, across ${(d.revenue.rows || []).length} SBU groups</div>`;
+    return `<div class="arch-big success">BDT ${archFmt(archRevTotal(d.revenue, m))} Cr</div><div class="muted small">Monthly Marketing Led Revenue target for ${esc(archMonthLabel(m))}, across ${(d.revenue.rows || []).length} SBU groups</div>`;
   }
   if (k === 'share' && d.share) {
     const best = d.share.slice().sort((a, b) => b.series[b.series.length - 1][1] - a.series[a.series.length - 1][1])[0];
@@ -11929,7 +11937,7 @@ function archRevenue(d) {
   return `
     <div class="callout success-soft">${icon('chart', 18)}<div><strong>Monthly revenue targets by SBU.</strong> Pick a month. One target per SBU, taken from the supervisor on the Brand team who owns it. Cement, Ispat and Ready Mix share one supervisor and one combined target. Source: ${esc(d.sources && d.sources.revenue || '')}.</div></div>
     <div class="stat-grid mt-16">
-      ${statCard('Monthly target · ' + archMonthLabel(m), 'BDT ' + archFmt(tot) + ' Cr', 'All SBUs, ' + archMonthLabel(m), 'success')}
+      ${statCard('Monthly Marketing Led Revenue target · ' + archMonthLabel(m), 'BDT ' + archFmt(tot) + ' Cr', 'All SBUs, ' + archMonthLabel(m), 'success')}
       ${statCard('SBU groups', String(rows.length), rows.filter(r => !r.targets).length + ' without a target yet')}
       ${statCard('Largest', rows[0] ? rows[0].sbu.split(' (')[0] : '—', rows[0] && tot ? Math.round((val(rows[0]) || 0) / tot * 100) + '% of the total' : '')}
     </div>
@@ -17940,7 +17948,7 @@ const EMPLOYEE_DATA = {
       "designation": "Senior Officer — Digital Management",
       "department": "Marketing",
       "section": "Digital Management",
-      "sbu": "Nextjobz, Akij Air, Akij Ready Mix, Akij Automobiles, Benzol, Akij Feed, Akij Shipping",
+      "sbu": "Akij Air, Akij Ready Mix, Akij Automobiles, Benzol, Akij Feed, Akij Shipping",
       "supervisor": "Head of Digital Management",
       "location": "AKIJ Resource Head Office, Dhaka",
       "purpose": "Run paid and organic digital marketing across Meta, Google, LinkedIn and TikTok — campaign execution, budget monitoring, performance optimisation, tracking and reporting for assigned business units."
@@ -23150,7 +23158,7 @@ const EMPLOYEE_DATA = {
       "designation": "Deputy Manager — Digital Management",
       "department": "Marketing",
       "section": "Digital Management",
-      "sbu": "Nextjobz, Akij Air, Akij Ready Mix, Akij Automobiles (AOLONG TYRES), Benzol, Akij Feed, Akij Shipping",
+      "sbu": "Akij Air, Akij Ready Mix, Akij Automobiles (AOLONG TYRES), Benzol, Akij Feed, Akij Shipping",
       "supervisor": "Head of Digital Management",
       "location": "Corporate HQ, Dhaka",
       "purpose": "Lead and execute digital marketing for the assigned brand portfolio — planning, implementing, monitoring and optimising digital campaigns for awareness, acquisition, lead generation and ROI."
