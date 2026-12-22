@@ -12329,9 +12329,7 @@ const NAV = [
     { view: 'reference', label: 'Reference & Glossary', icon: 'search' }
   ] },
   { section: 'Admin', items: [
-    { view: 'admin', label: 'Admin Panel', icon: 'shield' },
-    { view: 'users', label: 'Users & Roles', icon: 'users' },
-    { view: 'settings', label: 'Settings', icon: 'settings' }
+    { view: 'admin', label: 'Admin Panel', icon: 'shield' }   /* Users & Roles and Settings open from the Admin Panel */
   ] }
 ];
 
@@ -12420,7 +12418,8 @@ function updateChrome() {
   const fnG = fnGroupOf(view);
   const caret = fnG && document.querySelector('.nav-caret[data-key="fn:' + fnG + '"]');
   if (caret && !caret.classList.contains('open') && !(state.settings.navOpen && state.settings.navOpen['fn:' + fnG] === false)) buildNav();
-  $$('[data-nav]').forEach(a => a.classList.toggle('active', a.dataset.nav === view));
+  const navView = ['users', 'settings', 'processes'].indexOf(view) !== -1 && $('[data-nav="admin"]') ? 'admin' : view;
+  $$('[data-nav]').forEach(a => a.classList.toggle('active', a.dataset.nav === navView));
   const act = document.querySelector('.nav-item.active');
   if (act && act.offsetParent) {
     const nav = $('#nav'), r = act.getBoundingClientRect(), nr = nav.getBoundingClientRect();
