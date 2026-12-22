@@ -186,3 +186,14 @@ Blank out `url` and `anonKey` in `MMS_CLOUD_CONFIG` and push. The app goes back 
 - Passwords are stored by Supabase, never in the app or this database's tables. Each person can reset their own password, but the admin cannot see it.
 - The sign-in page can tell a visitor whether an email is registered. This allows a clear "ask the admin" message, but it also lets someone test whether an address is on the list.
 - Microsoft (Azure AD) sign-in is built in, but needs IT to register the app in Azure first. Then turn it on in **Authentication → Providers → Azure** and set `microsoft: true`.
+
+## Marketing Led Revenue (ROMI in the MMS)
+
+Brand Custodians (offline gate), Digital and PR report each month's marketing-led revenue per SBU on the 1st–5th; their supervisor approves, asks for a revision, or rejects it in Sign-off. Every employee's Marketing-Led Revenue KPI is worked out from the approved figures (Brand and supporting functions: all three gates of their SBUs; Digital and PR: their own gate only). This is the one approved exception to the "no currency" rule; the figures are seen only by the reporting team, approvers, Strategic Planning and management.
+
+1. SQL Editor: run `supabase/mlr.sql`, then `supabase/mlr_seed.sql` (both safe to re-run). The seed loads the 11 SBUs, who covers which SBU (from the KPI sheet's "SBU Mapping" tab) and the F01 targets for Dec 2026–Mar 2027.
+2. Deploy the site with `mlr.js` next to `index.html` (the page loads it).
+3. System Admin → Marketing Led Revenue → "Key for the Google ROMI sheet": copy the key into the ROMI Apps Script (Script Properties → `MMS_KEY`), add `MMS.gs` to that project and run `installMmsSync()` once. The ROMI Analysis sheet then gets the tab "Marketing Led Revenue" with the calculation, refreshed hourly.
+4. Coverage changes: System Admin → Marketing Led Revenue → "Edit coverage".
+5. How the Offline gate is calculated: Brand Custodians do not type a revenue figure. They enter the SBU's total sales, gross profit %, one method (customer source × credit %, the share % from Strategic Planning, total sales − expected sales without offline marketing, or traced only) and their offline campaigns (spend, staff effort, months it keeps working, traced revenue + evidence). Offline revenue = the larger of the estimate and the traced revenue; each campaign's cost is spread over its months; ROMI = (revenue × GP% − this month's cost) ÷ cost. The credit % (60) and the "Profitable" bar (20%) are under System Admin → "Calculation settings". The detailed ROMI sheet link can be attached at submission or later from the report.
+6. `mlr.sql` can be run again safely on a database that already has the first version: it adds the new columns, the `mlr_settings` table and the functions `mlr_offline_calc` and `mlr_set_link`.
