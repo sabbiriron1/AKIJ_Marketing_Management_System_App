@@ -36,3 +36,7 @@ create policy ops_delete on public.fn_ops for delete to authenticated using (
 
 update public.employees set role = 'admin', email = 'sabbir04@akijresource.com' where enroll = '566332';
 commit;
+
+-- Check: every rule below should mention admin.
+select tablename, policyname, cmd, coalesce(with_check, qual) like '%admin%' as admin_allowed
+from pg_policies where schemaname = 'public' and tablename in ('docs', 'fn_ops') and cmd in ('INSERT', 'UPDATE', 'DELETE') order by 1, 2;
