@@ -17,6 +17,8 @@
   --surface-2: #f7f9fc;
   --border: #e2e8f0;
   --border-strong: #cbd5e1;
+  --org-line: #64748b;
+  --org-card: #94a3b8;
   --text: #0f172a;
   --text-2: #475569;
   --text-3: #5b6b82;
@@ -53,6 +55,8 @@
   --surface-2: #152138;
   --border: #22314d;
   --border-strong: #33476d;
+  --org-line: #8ea3c7;
+  --org-card: #5a6f96;
   --text: #e7eefb;
   --text-2: #a5b3cb;
   --text-3: #8496b6;
@@ -1620,16 +1624,16 @@ body.arch-present .arch-calc-side { top: 16px; }
 .arch-sys-app { cursor: pointer; } .arch-sys-app:hover > rect { stroke-width: 3; } .arch-sys-app:focus { outline: none; } .arch-sys-app:focus-visible > rect { stroke-width: 4; }
 .arch-sys-app .s4 { font-size: 12px; font-weight: 700; fill: var(--c); text-decoration: underline; }
 /* People Management: organogram */
-.org-bar { margin-bottom: 8px; }
+.org-bar { margin-bottom: 8px; scroll-margin-top: 84px; }
 /* full size: indented top-to-bottom lists under each team */
 .org-tree li.org-vroot { align-items: flex-start; }
 .org-tree li.org-vroot > .org-node, .org-tree li.org-vroot > .org-toggle { align-self: center; }
-.org-tree ul.org-vlist { display: block; padding: 6px 0 0 16px; margin: 0 0 0 12px; border-left: 1.5px solid var(--border-strong); }
+.org-tree ul.org-vlist { display: block; padding: 6px 0 0 16px; margin: 0 0 0 12px; border-left: 2px solid var(--org-line); }
 .org-tree ul.org-vlist::before { display: none; }
 .org-tree li.org-vroot { padding-left: 10px; padding-right: 10px; }
 .org-tree li.org-vroot > ul.org-vlist { align-self: stretch; }
 .org-tree ul.org-vlist > li { display: block; padding: 4px 0 4px 0; position: relative; }
-.org-tree ul.org-vlist > li::before { content: ''; position: absolute; left: -16px; top: 22px; width: 14px; height: 0; right: auto; border-top: 1.5px solid var(--border-strong); border-left: 0; border-radius: 0; display: block; }
+.org-tree ul.org-vlist > li::before { content: ''; position: absolute; left: -16px; top: 22px; width: 14px; height: 0; right: auto; border-top: 2px solid var(--org-line); border-left: 0; border-radius: 0; display: block; }
 .org-tree ul.org-vlist > li::after { display: none; }
 .org-tree ul.org-vlist > li:last-child::after { content: ''; display: block; position: absolute; left: -18px; top: 23px; bottom: 0; width: 4px; border: 0; background: var(--surface-2); }
 .org-tree ul.org-vlist > li > .org-toggle { position: absolute; left: 190px; top: 12px; margin: 0; border-radius: 8px; }
@@ -1639,45 +1643,45 @@ body.arch-present .arch-calc-side { top: 16px; }
 .org-wrap.is-full .org-canvas { flex: 1; height: auto; min-height: 0; max-height: none; }
 .org-full-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 10px; }
 .org-full-head h2 { margin: 0 0 2px; font-size: 18px; }
-body.org-full { overflow: hidden; }
+body.org-full, html:has(body.org-full) { overflow: hidden; }
 body.org-full .pager, body.org-full .pager-top { display: none !important; }
 .org-admin-btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; flex: 0 0 auto; }
 .org-zoom { display: inline-flex; align-items: center; gap: 4px; }
 .org-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0 0 10px; }
 .org-legend span { display: inline-flex; align-items: center; gap: 6px; }
-.org-key { width: 14px; height: 10px; border-radius: 3px; border: 1.5px solid var(--border-strong); display: inline-block; }
+.org-key { width: 14px; height: 10px; border-radius: 3px; border: 1.5px solid var(--org-card); display: inline-block; }
 .org-key.user { border-color: var(--primary); background: var(--primary-soft); }
 .org-key.person { background: var(--surface); }
 .org-key.vacant { border-style: dashed; background: var(--surface-2); }
 .org-key.mkt { background: #6366f1; border-color: #6366f1; }
 .org-key.bd { background: #0d9488; border-color: #0d9488; }
-.org-canvas { overflow: auto; height: calc(100vh - 150px); min-height: 440px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); cursor: grab; padding: 18px 12px 24px; }
+.org-canvas { overscroll-behavior: contain; overflow: auto; height: calc(100vh - 150px); min-height: 440px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); cursor: grab; padding: 18px 12px 24px; }
 .org-canvas.dragging { cursor: grabbing; user-select: none; }
 .org-tree { width: max-content; min-width: 100%; }
 .org-tree ul { display: flex; justify-content: center; padding: 18px 0 0; margin: 0; position: relative; }
 .org-tree ul.org-root { padding-top: 0; }
 .org-tree li { list-style: none; position: relative; padding: 18px 5px 0; display: flex; flex-direction: column; align-items: center; }
-.org-tree li::before, .org-tree li::after { content: ''; position: absolute; top: 0; right: 50%; width: 50%; height: 18px; border-top: 1.5px solid var(--border-strong); }
-.org-tree li::after { right: auto; left: 50%; border-left: 1.5px solid var(--border-strong); }
+.org-tree li::before, .org-tree li::after { content: ''; position: absolute; top: 0; right: 50%; width: 50%; height: 18px; border-top: 2px solid var(--org-line); }
+.org-tree li::after { right: auto; left: 50%; border-left: 2px solid var(--org-line); }
 .org-tree li:only-child::before, .org-tree li:only-child::after { display: none; }
 .org-tree li:only-child { padding-top: 0; }
 .org-tree li:first-child::before, .org-tree li:last-child::after { border: 0 none; }
-.org-tree li:last-child::before { border-right: 1.5px solid var(--border-strong); border-radius: 0 6px 0 0; }
+.org-tree li:last-child::before { border-right: 2px solid var(--org-line); border-radius: 0 6px 0 0; }
 .org-tree li:first-child::after { border-radius: 6px 0 0 0; }
-.org-tree ul ul::before { content: ''; position: absolute; top: 0; left: 50%; height: 18px; border-left: 1.5px solid var(--border-strong); }
+.org-tree ul ul::before { content: ''; position: absolute; top: 0; left: 50%; height: 18px; border-left: 2px solid var(--org-line); }
 .org-tree ul.org-root > li { padding-top: 0; }
 .org-tree ul.org-root > li::before, .org-tree ul.org-root > li::after { display: none; }
 /* a team of single boxes: one column */
 .org-tree ul.org-stack { flex-direction: column; align-items: center; gap: 8px; padding-top: 18px; }
 .org-tree ul.org-stack > li { padding: 0; }
 .org-tree ul.org-stack > li::before, .org-tree ul.org-stack > li::after { display: none; }
-.org-tree ul.org-stack::after { content: ''; position: absolute; top: 18px; bottom: 18px; left: 50%; border-left: 1.5px dashed var(--border-strong); z-index: 0; }
-.org-node { position: relative; z-index: 1; width: 184px; box-sizing: border-box; text-align: left; background: var(--surface); border: 1.5px solid var(--border-strong); border-radius: 10px; padding: 8px 10px; font: inherit; color: var(--text); }
+.org-tree ul.org-stack::after { content: ''; position: absolute; top: 18px; bottom: 18px; left: 50%; border-left: 2px dashed var(--org-line); z-index: 0; }
+.org-node { position: relative; z-index: 1; width: 196px; box-sizing: border-box; text-align: left; background: var(--surface); border: 1.5px solid var(--org-card); box-shadow: 0 1px 3px rgba(15,23,42,.14); border-radius: 10px; padding: 8px 10px; font: inherit; color: var(--text); }
 .org-unit { text-align: center; border-top-width: 4px; background: var(--surface); }
 .org-unit.org-top { border-top-color: #f59e0b; }
 .org-unit.org-mkt { border-top-color: #6366f1; }
 .org-unit.org-bd { border-top-color: #0d9488; }
-.org-unit-title { font-weight: 700; font-size: 12.5px; line-height: 1.3; }
+.org-unit-title { font-weight: 700; font-size: 13px; line-height: 1.3; }
 .org-count { display: block; margin-top: 3px; font-size: 11px; color: var(--text-3); }
 .org-post { display: flex; gap: 8px; align-items: flex-start; border-left-width: 4px; }
 .org-post.org-top { border-left-color: #f59e0b; }
@@ -1689,18 +1693,21 @@ body.org-full .pager, body.org-full .pager-top { display: none !important; }
 .org-post.org-user:focus-visible { box-shadow: 0 0 0 3px var(--primary-soft), 0 0 0 5px var(--primary); }
 .org-av { flex: 0 0 auto; width: 28px; height: 28px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; background: var(--neutral-soft); color: var(--text-2); text-transform: uppercase; }
 .org-user .org-av { background: var(--primary); color: #fff; }
-.org-av.vacant { background: transparent; border: 1.5px dashed var(--border-strong); }
+.org-av.vacant { background: transparent; border: 2px dashed var(--org-line); }
 .org-av.lg { width: 46px; height: 46px; font-size: 16px; background: var(--primary); color: #fff; }
 .org-txt { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.org-name { font-weight: 700; font-size: 12.5px; line-height: 1.25; }
+.org-name { font-weight: 700; font-size: 13px; line-height: 1.25; }
 .org-vacant .org-name { font-weight: 600; font-style: italic; }
-.org-title { font-size: 11.5px; color: var(--text-2); line-height: 1.25; }
+.org-title { font-size: 12px; color: var(--text-2); line-height: 1.25; }
 .org-meta { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
 .org-enroll { font-family: var(--mono); font-size: 10.5px; color: var(--text-3); }
 .org-co { font-size: 10px; font-weight: 700; color: var(--purple); background: var(--purple-soft); border-radius: 4px; padding: 0 4px; }
 .org-open { position: absolute; top: 6px; right: 6px; color: var(--primary); }
-.org-hit { box-shadow: 0 0 0 3px #fde047; }
-.org-toggle { position: relative; z-index: 2; margin-top: -1px; min-width: 30px; padding: 1px 8px; font: inherit; font-size: 11px; font-weight: 700; color: var(--text-2); background: var(--surface); border: 1.5px solid var(--border-strong); border-radius: 0 0 8px 8px; cursor: pointer; }
+.org-hit { box-shadow: 0 0 0 3px #facc15; }
+.org-hit.org-cur { box-shadow: 0 0 0 4px #f97316, 0 0 0 9px rgba(249,115,22,.28); animation: org-pulse 1.1s ease-out 2; }
+@keyframes org-pulse { 0% { box-shadow: 0 0 0 4px #f97316, 0 0 0 0 rgba(249,115,22,.55); } 100% { box-shadow: 0 0 0 4px #f97316, 0 0 0 18px rgba(249,115,22,0); } }
+.org-find { display: inline-flex; align-items: center; gap: 4px; }
+.org-toggle { position: relative; z-index: 2; margin-top: -1px; min-width: 30px; padding: 1px 8px; font: inherit; font-size: 11.5px; font-weight: 700; color: var(--text); background: var(--surface); border: 1.5px solid var(--org-line); border-radius: 0 0 8px 8px; cursor: pointer; }
 .org-toggle:hover, .org-toggle:focus-visible { color: var(--primary); border-color: var(--primary); outline: none; }
 .org-tools { display: flex; gap: 2px; justify-content: center; margin-top: 6px; padding-top: 5px; border-top: 1px solid var(--border); flex-wrap: wrap; }
 .org-post .org-tools { position: absolute; left: 0; right: 0; bottom: -2px; transform: translateY(100%); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 3px; margin: 0; z-index: 3; display: none; }
@@ -1713,7 +1720,7 @@ body.org-full .pager, body.org-full .pager-top { display: none !important; }
 .org-pf-h { margin: 16px 0 6px; }
 .org-pf-purpose { margin: 0; line-height: 1.55; color: var(--text-2); }
 @media (max-width: 640px) { .org-pf-row { grid-template-columns: 1fr; gap: 2px; } .org-canvas { max-height: none; } }
-@media (prefers-reduced-motion: reduce) { .org-post.org-user:hover { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .org-post.org-user:hover { transform: none; } .org-hit.org-cur { animation: none; } }
 .admin-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 16px; }
 .admin-link { display: flex; gap: 12px; align-items: center; padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface, #fff); color: inherit; text-decoration: none; }
 .admin-link:hover { border-color: var(--primary, #2563eb); }
@@ -7568,7 +7575,7 @@ function renderDashboard() {
    A post whose enroll number is in the roster is a system user: their box opens their profile.
    Stored in the database as the 'orgchart' document (Strategic Planning, CBDO and above can read it);
    only the System Admin changes it, in Admin Panel → Organogram. */
-const org = { open: null, zoom: 1, drag: null, full: false, keep: null };
+const org = { open: null, zoom: 1, drag: null, full: false, keep: null , hit: 0, q: '' };
 function orgList() { return Array.isArray(state.orgChart) ? state.orgChart : []; }
 function orgKids() {
   const k = {};
@@ -7683,16 +7690,16 @@ function orgChartHtml(edit) {
   const tree = roots.length ? `<ul class="org-root">${roots.map(r => orgBranch(r, kids, ctx)).join('')}</ul>` : '';
   const z = org.zoom, full = org.full;
   return `<div class="org-wrap${full ? ' is-full' : ''}"${full ? ' role="dialog" aria-modal="true" aria-label="Organogram in full size"' : ''}>
-    ${full ? `<div class="org-full-head"><div><h2>Organogram — full size</h2><p class="muted small">Every team is open. Drag to move around, zoom with − and +, or press Esc to close.</p></div>
+    ${full ? `<div class="org-full-head"><div><h2>Organogram — full size</h2><p class="muted small">Every team is open. Scroll or drag to move around, zoom with − and + (or Ctrl + mouse wheel), find a person with the search, Esc to close.</p></div>
       <button type="button" class="btn" data-action="org-full">${icon('close', 15)}<span>Exit full size</span></button></div>` : ''}
     <div class="toolbar org-bar">
       ${searchInput('org-q', 'Find a name, position or enroll no.')}
-      ${q ? `<span class="muted small" role="status">${hits} match${hits === 1 ? '' : 'es'}</span>` : ''}
+      ${q ? (hits ? `<span class="org-find"><button type="button" class="icon-btn sm" data-action="org-hit" data-dir="-1" aria-label="Previous match" title="Previous match">‹</button><span class="small" role="status"><strong>${Math.min(org.hit, hits - 1) + 1}</strong> of ${hits}</span><button type="button" class="icon-btn sm" data-action="org-hit" data-dir="1" aria-label="Next match" title="Next match (Enter)">›</button></span>` : `<span class="muted small" role="status">No match</span>`) : ''}
       <span class="toolbar-spacer"></span>
       ${full ? '' : `<button type="button" class="btn sm primary" data-action="org-full">${icon('external', 14)}<span>View in full size</span></button>`}
       <button type="button" class="btn sm" data-action="org-expand" data-dir="all">Expand all</button>
       <button type="button" class="btn sm" data-action="org-expand" data-dir="sections">Sections only</button>
-      <button type="button" class="btn sm" data-action="org-fit" title="Fit the whole width on screen">Fit</button>
+      <button type="button" class="btn sm" data-action="org-fit" title="Zoom out to see the whole width">Fit</button>
       <span class="org-zoom" role="group" aria-label="Zoom">
         <button type="button" class="icon-btn sm" data-action="org-zoom" data-dir="-1" aria-label="Zoom out" title="Zoom out">−</button>
         <span class="small muted">${Math.round(z * 100)}%</span>
@@ -7873,9 +7880,9 @@ function orgForm(node, parentId) {
 }
 function orgAction(action, id, el) {
   if (action === 'org-profile') { orgProfileModal(id); return; }
-  if (action === 'org-toggle') { org.open = org.open || orgDefaultOpen(); org.open[id] = !org.open[id]; renderView(); return; }
-  if (action === 'org-zoom') { org.zoom = orgZoomTo(org.zoom * (Number(el.dataset.dir) > 0 ? 1.25 : 0.8)); renderView(); return; }
-  if (action === 'org-fit') { orgFit(); return; }
+  if (action === 'org-toggle') { org.open = org.open || orgDefaultOpen(); org.open[id] = !org.open[id]; orgRerender(id); return; }
+  if (action === 'org-zoom') { const z0 = org.zoom; org.zoom = orgZoomTo(org.zoom * (Number(el.dataset.dir) > 0 ? 1.25 : 0.8)); orgRerender(null, z0); return; }
+  if (action === 'org-fit') { orgFit(org.full ? 0.6 : 0); return; }
   if (action === 'org-full') { orgFull(!org.full); return; }
   if (action === 'org-expand') {
     if (el.dataset.dir === 'all') { org.open = {}; const k = orgKids(); orgList().forEach(n => { if (k[n.id]) org.open[n.id] = true; }); }
@@ -7908,6 +7915,7 @@ function orgAction(action, id, el) {
     });
     return;
   }
+  if (action === 'org-hit') { orgStep(Number(el.dataset.dir) || 1); return; }
   if (action === 'org-export') {
     const blob = new Blob([JSON.stringify(orgList(), null, 1)], { type: 'application/json' });
     const a = document.createElement('a');
@@ -7916,6 +7924,47 @@ function orgAction(action, id, el) {
     return;
   }
   if (action === 'org-import') { const f = document.getElementById('orgImportFile'); if (f) f.click(); return; }
+}
+/* bring the current search match into the middle of the chart, readable */
+function orgGoHit(smooth) {
+  const c = document.querySelector('[data-org-canvas]');
+  if (!c) return;
+  const hits = [...c.querySelectorAll('.org-hit')];
+  if (!hits.length) return;
+  org.hit = ((org.hit % hits.length) + hits.length) % hits.length;
+  hits.forEach(h => h.classList.remove('org-cur'));
+  const el = hits[org.hit];
+  el.classList.add('org-cur');
+  /* on the page (not full size), first bring the chart itself on screen, with the search bar above it */
+  if (!org.full) { const cb = c.getBoundingClientRect(), bar = document.querySelector('.org-bar'); if ((cb.bottom > innerHeight || cb.top < 0) && bar) bar.scrollIntoView({ block: 'start', behavior: smooth ? 'smooth' : 'auto' }); }
+  /* centre it in the part of the chart that is on screen (below the top bar, above the window's bottom) */
+  const cr = c.getBoundingClientRect(), r = el.getBoundingClientRect();
+  const tb = org.full ? 0 : ((document.querySelector('.topbar') || {}).getBoundingClientRect ? document.querySelector('.topbar').getBoundingClientRect().bottom : 0);
+  const top = Math.max(cr.top, tb), bottom = Math.min(cr.bottom, innerHeight), mid = bottom > top + r.height ? (top + bottom) / 2 : cr.top + cr.height / 2;
+  c.scrollTo({ left: c.scrollLeft + r.left - cr.left - (cr.width - r.width) / 2, top: c.scrollTop + (r.top + r.height / 2) - mid, behavior: smooth ? 'smooth' : 'auto' });
+}
+/* typing in the search: go to the first match, at a zoom where the names can be read */
+function orgSearched() {
+  const q = String(F('org-q')).trim().toLowerCase();
+  if (q === org.q) return;
+  org.q = q; org.hit = 0;
+  if (!q) return;
+  if (org.zoom < 0.9) { org.zoom = 0.9; renderView({ focusSelector: 'input[data-filter="org-q"]' }); }
+  orgGoHit(false);
+}
+/* re-draw the chart without losing your place: the box you opened or closed stays where it was; a zoom keeps the middle in the middle */
+function orgRerender(anchorId, z0) {
+  const c = document.querySelector('[data-org-canvas]');
+  if (!c) { renderView(); return; }
+  const a = anchorId ? c.querySelector('[data-org="' + CSS.escape(anchorId) + '"]') : null;
+  const r1 = a && a.getBoundingClientRect();
+  const z = z0 || org.zoom, cx = (c.scrollLeft + c.clientWidth / 2) / z, cy = (c.scrollTop + c.clientHeight / 2) / z;
+  renderView();
+  const c2 = document.querySelector('[data-org-canvas]');
+  if (!c2) return;
+  const a2 = anchorId ? c2.querySelector('[data-org="' + CSS.escape(anchorId) + '"]') : null;
+  if (r1 && a2) { c2.scrollLeft = c.scrollLeft; c2.scrollTop = c.scrollTop; const r2 = a2.getBoundingClientRect(); c2.scrollLeft += r2.left - r1.left; c2.scrollTop += r2.top - r1.top; }
+  else { c2.scrollLeft = cx * org.zoom - c2.clientWidth / 2; c2.scrollTop = cy * org.zoom - c2.clientHeight / 2; }
 }
 function orgZoomTo(z) { return Math.max(0.1, Math.min(1.5, Math.round(z * 100) / 100)); }
 /* zoom so the whole width fits the visible area */
@@ -7934,11 +7983,13 @@ function orgFull(on) {
   if (on) {
     org.keep = { open: org.open, zoom: org.zoom };
     org.open = {}; const k = orgKids(); orgList().forEach(n => { if (k[n.id]) org.open[n.id] = true; });
-    org.full = true; org.zoom = 1;
+    org.full = true; org.zoom = 0.85;
     document.body.classList.add('org-full');
     try { if (document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); } catch (e) { /* optional */ }
     renderView();
-    orgFit(0.45);
+    const c = document.querySelector('[data-org-canvas]');
+    if (c) { c.scrollLeft = (c.scrollWidth - c.clientWidth) / 2; c.scrollTop = 0; }
+    if (org.q) orgGoHit(false);
     const b = document.querySelector('.org-wrap.is-full [data-action="org-full"]'); if (b) b.focus();
   } else {
     org.full = false;
@@ -7956,6 +8007,31 @@ document.addEventListener('keydown', e => {
   e.stopPropagation(); orgFull(false);
 }, true);
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && org.full) orgFull(false); });
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || !e.target || !e.target.matches || !e.target.matches('input[data-filter="org-q"]')) return;
+  e.preventDefault(); orgStep(e.shiftKey ? -1 : 1);
+});
+function orgStep(dir) {
+  const c = document.querySelector('[data-org-canvas]'), n = c ? c.querySelectorAll('.org-hit').length : 0;
+  if (!n) return;
+  org.hit = (org.hit + dir + n) % n;
+  const st = document.querySelector('.org-find [role="status"]');
+  if (st) st.innerHTML = '<strong>' + (org.hit + 1) + '</strong> of ' + n;
+  orgGoHit(true);
+}
+/* Ctrl + mouse wheel zooms the chart around the pointer; a plain wheel scrolls it */
+document.addEventListener('wheel', e => {
+  const c = e.target.closest && e.target.closest('[data-org-canvas]');
+  if (!c || !e.ctrlKey) return;
+  e.preventDefault();
+  const z0 = org.zoom, z1 = orgZoomTo(z0 * (e.deltaY < 0 ? 1.1 : 0.9));
+  if (z1 === z0) return;
+  const cr = c.getBoundingClientRect(), px = e.clientX - cr.left, py = e.clientY - cr.top;
+  const x = (c.scrollLeft + px) / z0, y = (c.scrollTop + py) / z0;
+  org.zoom = z1; renderView();
+  const c2 = document.querySelector('[data-org-canvas]');
+  if (c2) { c2.scrollLeft = x * z1 - px; c2.scrollTop = y * z1 - py; }
+}, { passive: false });
 window.addEventListener('hashchange', () => { if (org.full && !/^#\/(org|admin)/.test(location.hash)) { org.full = false; org.keep = null; document.body.classList.remove('org-full'); } });
 function orgImport(file) {
   const reader = new FileReader();
@@ -13852,7 +13928,7 @@ function handleAction(action, id, el) {
     /* Marketing collections */
     case 'add-process': processForm(null); return;
     case 'edit-process': { const p = find(state.processes); if (p) processForm(p); return; }
-    case 'org-profile': case 'org-toggle': case 'org-zoom': case 'org-fit': case 'org-full': case 'org-expand': case 'org-add': case 'org-edit': case 'org-move': case 'org-del': case 'org-export': case 'org-import': orgAction(action, id, el); return;
+    case 'org-profile': case 'org-hit': case 'org-toggle': case 'org-zoom': case 'org-fit': case 'org-full': case 'org-expand': case 'org-add': case 'org-edit': case 'org-move': case 'org-del': case 'org-export': case 'org-import': orgAction(action, id, el); return;
     case 'flow-step-add': case 'flow-step-edit': case 'flow-step-move': case 'flow-step-del':
     case 'flow-node-add': case 'flow-node-edit': case 'flow-node-del': case 'flow-reset': flowAction(el.dataset.action, id, el); return;
     case 'delete-process': { const p = find(state.processes); if (p) askDelete('process', p.name, () => { state.processes = state.processes.filter(x => x.id !== id); }); return; }
@@ -30413,6 +30489,7 @@ function init() {
     const key = el.dataset.filter;
     ui.filters[key] = el.value;
     renderView({ focusSelector: 'input[data-filter="' + key + '"]' });
+    if (key === 'org-q') orgSearched();
   });
 
   document.addEventListener('keydown', e => {
