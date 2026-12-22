@@ -11220,19 +11220,22 @@ function archEngineSvg() {
 /* achievement against the baseline or target, for each objective's box in the diagram ("--" until it is reported) */
 function archBoxFigure(k) {
   const d = ARCH.data, NA = '--';
+  /* the month being reported: this month if it has a revenue target, else the first target month */
+  const m = d && d.revenue ? archRevMonth(d.revenue.months || []) : todayISO().slice(0, 7);
+  const mon = archMonthLabel(m).split(' ')[0];
   if (k === 'revenue') {
-    const m = d && d.revenue ? archRevMonth(d.revenue.months || []) : '';
-    const t = m ? archRevTotal(d.revenue, m) : 0;
-    return { text: NA + ' / ' + (t ? archFmt(t) + ' Cr' : NA), tip: 'Revenue achieved' + (m ? ' in ' + archMonthLabel(m) : '') + ' against the target' + (t ? ' of BDT ' + archFmt(t) + ' Cr' : '') };
+    const t = d && d.revenue ? archRevTotal(d.revenue, m) : 0;
+    return { text: mon + ' · ' + NA + ' / ' + (t ? archFmt(t) + ' Cr' : NA), tip: 'Revenue achieved in ' + archMonthLabel(m) + ' against the target' + (t ? ' of BDT ' + archFmt(t) + ' Cr' : '') };
   }
   if (k === 'share') {
     const best = d && d.share && d.share.length ? d.share.slice().sort((a, b) => b.series[b.series.length - 1][1] - a.series[a.series.length - 1][1])[0] : null;
-    const v = best ? best.series[best.series.length - 1][1] : null;
-    return { text: (v != null ? archFmt(v) + '%' : NA) + ' \u2192 ' + NA + '%', tip: 'Market share now' + (best ? ' (' + best.brand + ', ' + archFmt(v) + '%)' : '') + ' and the share achieved' };
+    const last = best ? best.series[best.series.length - 1] : null;
+    const was = last ? String(last[0]).split("'")[0] : '';
+    return { text: (last ? was + ' ' + archFmt(last[1]) + '%' : NA) + ' \u2192 ' + mon + ' ' + NA + '%', tip: 'Market share' + (last ? ' in ' + last[0].replace("'", " 20") + ' (' + best.brand + ', ' + archFmt(last[1]) + '%)' : '') + ' and the share achieved in ' + archMonthLabel(m) };
   }
   const b = d && d.equity ? (d.equity.brands || []) : [];
   const avg = b.length ? Math.round(b.reduce((a, x) => a + x.health, 0) / b.length) : null;
-  return { text: (avg != null ? String(avg) : NA) + ' \u2192 ' + NA, tip: 'Brand health now' + (avg != null ? ' (' + avg + '/100 average)' : '') + ' and the health achieved' };
+  return { text: (avg != null ? String(avg) : NA) + ' \u2192 ' + mon + ' ' + NA, tip: 'Brand health from the FY 2026-27 Brand Marketing Pack' + (avg != null ? ' (' + avg + '/100 average)' : '') + ' and the health achieved in ' + archMonthLabel(m) };
 }
 function archHeadline(k) {
   const d = ARCH.data;
