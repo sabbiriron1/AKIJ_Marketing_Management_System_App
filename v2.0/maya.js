@@ -1986,7 +1986,7 @@
     f.step = 'confirm';
     const n = MEET.signedIn() ? MEET.resolveInvitees(d.fns, d.people).length : 0;
     say(`<p>Here's the meeting — shall I ${n ? 'send the invites' : 'add it'}?</p><ul>
-      <li><b>${escH(d.title)}</b>${d.agenda && d.agenda !== d.title ? ' — ' + escH(d.agenda) : ''}</li>
+      <li><b>${escH(d.title)}</b>${d.agenda && d.agenda.trim().toLowerCase() !== d.title.trim().toLowerCase() ? ' — ' + escH(d.agenda) : ''}</li>
       <li>${escH(dayName(d.date))}, ${escH(fmtD(d.date))} · ${escH(MEET.fmtTime(d.time))}, ${escH(d.hours)}h${workingDay(d.date) ? '' : ' <span class="m-muted">(not a working day)</span>'}</li>
       <li>🔗 ${escH(d.link)}</li>
       ${n ? `<li>👥 ${inviteeSummary(d)}: <b>${plural(n, 'person', 'people')}</b></li>` : MEET.signedIn() ? '' : '<li class="m-muted">Not signed in: it goes into this browser\'s calendar only.</li>'}</ul>`,
