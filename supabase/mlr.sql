@@ -786,6 +786,8 @@ grant execute on function public.mlr_kpi(date) to authenticated;
 grant select on public.mlr_sbus, public.mlr_cover, public.mlr_targets, public.mlr_reports to authenticated;
 grant insert, update, delete on public.mlr_sbus, public.mlr_cover, public.mlr_targets to authenticated;
 grant delete on public.mlr_reports to authenticated;
+-- Brand registers: row rules (app.mlr_reg_can) decide which brand each person sees
+grant select, insert, update, delete on public.mlr_demarc, public.mlr_campaigns, public.mlr_offers to authenticated;
 
 drop trigger if exists mlr_reports_audit on public.mlr_reports;
 create trigger mlr_reports_audit after insert or update or delete on public.mlr_reports
