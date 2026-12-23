@@ -242,6 +242,16 @@
     const v = k => esc(it[k] == null ? '' : it[k]);
     return `<div class="card mlr-sbu" data-sbu="${esc(it.sbu)}" data-gate="offline" style="padding:14px;margin-bottom:12px">
       <h3 style="margin:0">${esc(sbuLabel(it.sbu))}</h3>
+      <label class="check-field" style="margin-top:8px"><input type="checkbox" class="mlr-direct-on"${m === 'direct' ? ' checked' : ''}><span><b>Direct entry</b> — only give the Marketing Led Revenue in BDT, an evidence file link and a note (no campaign details)</span></label>
+      <div class="mlr-direct" style="margin-top:10px;${m === 'direct' ? '' : 'display:none'}">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px">
+          <div class="field" style="margin:0"><label>Marketing Led Revenue (BDT)</label><input type="number" class="mlr-dtop" data-k="direct_revenue" min="0" step="1" value="${m === 'direct' ? v('method_value') : ''}"></div>
+          <div class="field" style="margin:0"><label>Evidence file link</label><input type="url" class="mlr-dtop" data-k="direct_evidence" value="${m === 'direct' ? v('romi_link') : ''}" placeholder="https://drive.google.com/…"></div>
+        </div>
+        <div class="field" style="margin:10px 0 0"><label>Note: how this revenue was found</label><textarea class="mlr-dtop" data-k="direct_note" rows="3" maxlength="1000">${m === 'direct' ? esc(it.notes || '') : ''}</textarea></div>
+        <p class="small muted" style="margin:6px 0 0">The approver sees these three things. No ROMI is worked out for a direct entry.</p>
+      </div>
+      <div class="mlr-full"${m === 'direct' ? ' style="display:none"' : ''}>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:10px">
         <div class="field" style="margin:0"><label>SBU total sales for the month (BDT)</label><input type="number" class="mlr-top" data-k="total_sales" min="0" step="1" value="${v('total_sales')}"></div>
         <div class="field" style="margin:0"><label>Gross profit %</label><input type="number" class="mlr-top" data-k="gp_pct" min="0" max="100" step="0.1" value="${v('gp_pct')}"></div>
@@ -265,6 +275,7 @@
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:10px">
         <div class="field" style="margin:0"><label>Detailed ROMI sheet link (optional — can be added later)</label><input type="url" class="mlr-top" data-k="romi_link" value="${v('romi_link')}" placeholder="https://docs.google.com/…"></div>
         <div class="field" style="margin:0"><label>Notes (optional)</label><textarea class="mlr-top" data-k="notes" rows="2" maxlength="1000">${esc(it.notes || '')}</textarea></div>
+      </div>
       </div>
     </div>`;
   }
@@ -295,6 +306,12 @@
       if (!off) it.no_revenue = sec.querySelector('.mlr-none').checked;
       $$('.mlr-top', sec).forEach(el => { it[el.dataset.k] = el.value.trim(); });
       if (off) { const m = sec.querySelector('.mlr-method:checked'); it.method = m ? m.value : ''; if (it.method === 'traced' || it.method === 'zones') it.method_value = ''; }
+      if (off && sec.querySelector('.mlr-direct-on') && sec.querySelector('.mlr-direct-on').checked) {   /* direct entry: revenue, evidence link and note only */
+        const dv = k => (sec.querySelector('[data-k=' + k + ']') || { value: '' }).value.trim();
+        it.method = 'direct'; it.method_value = dv('direct_revenue'); it.romi_link = dv('direct_evidence'); it.notes = dv('direct_note');
+        it.total_sales = ''; it.gp_pct = ''; it.new_customers = ''; it.zones = []; it.season_idx = ''; it.lines = [];
+        return it;
+      }
       if (off) {
         it.zones = $$('.mlr-zone', sec).map(tr => { const z = {}; $$('.mlr-zin', tr).forEach(el => { z[el.dataset.k] = el.type === 'checkbox' ? el.checked : el.value.trim(); }); return z; })
           .filter(z => z.zone !== '' || z.base !== '' || z.actual !== '');
@@ -389,10 +406,10 @@
     const sales = num(it.total_sales), gp = num(it.gp_pct) / 100, mv = num(it.method_value), credit = num((M.settings || {}).credit_pct || 60);
     const traced = it.lines.reduce((a, l) => a + num(l.revenue), 0);
     const zc = it.method === 'zones' ? zoneCalc(it) : null;
-    const est = zc ? zc.est : it.method === 'source' ? mv * credit / 100 : it.method === 'share' ? sales * mv / 100 : it.method === 'baseline' ? Math.max(sales - mv, 0) : 0;
+    const est = it.method === 'direct' ? mv : zc ? zc.est : it.method === 'source' ? mv * credit / 100 : it.method === 'share' ? sales * mv / 100 : it.method === 'baseline' ? Math.max(sales - mv, 0) : 0;
     const revenue = Math.max(est, traced);
     const costNew = it.lines.reduce((a, l) => a + (num(l.spend) + num(l.effort)) / Math.max(1, Math.round(num(l.months) || 1)), 0);
-    const carried = num((calcRow(it.sbu) || {}).cost_carried);
+    const carried = it.method === 'direct' ? 0 : num((calcRow(it.sbu) || {}).cost_carried);
     const cost = costNew + carried, profit = revenue * gp;
     const romi = cost > 0 ? (profit - cost) / cost * 100 : null;
     const bar = num((M.settings || {}).profit_bar_pct == null ? 20 : M.settings.profit_bar_pct);
@@ -454,6 +471,12 @@
   function updateSums(box) {
     let tr = 0, ts = 0;
     $$('.mlr-sbu', box).forEach(sec => {
+      const dOn = sec.querySelector('.mlr-direct-on');
+      if (dOn) {
+        sec.querySelector('.mlr-direct').style.display = dOn.checked ? '' : 'none';
+        sec.querySelector('.mlr-full').style.display = dOn.checked ? 'none' : '';
+        if (dOn.checked) { tr += num(sec.querySelector('[data-k=direct_revenue]').value); return; }
+      }
       if (sec.dataset.gate === 'offline') {
         let it = readSection(sec);
         if (it.method === 'zones' && regOn(it.sbu)) {
@@ -518,7 +541,7 @@
     if (!items.length) return 'Choose at least one SBU.';
     for (const it of items) {
       const nm = sbuLabel(it.sbu);
-      if (gate === 'offline' && !regOn(it.sbu)) return nm + ': set up the Demarcation Register first (Brand → Demarcation Register).';
+      if (gate === 'offline' && it.method !== 'direct' && !regOn(it.sbu)) return nm + ': set up the Demarcation Register first (Brand → Demarcation Register).';
       let rev = 0;
       for (const l of it.lines) {
         if (!l.activity) return nm + ': every ' + (gate === 'offline' ? 'campaign' : 'activity') + ' needs a name.';
@@ -539,6 +562,12 @@
       }
       if (gate !== 'offline') {
         if (!it.no_revenue && rev <= 0) return nm + ': add the activities that brought revenue, or tick “No marketing-led revenue this month”.';
+        continue;
+      }
+      if (it.method === 'direct') {
+        if (it.method_value === '' || isNaN(+it.method_value) || num(it.method_value) < 0) return nm + ': enter the Marketing Led Revenue in BDT (0 or more).';
+        if (!/^https?:\/\//i.test(it.romi_link || '')) return nm + ': add the evidence file link (it must start with http).';
+        if (!(it.notes || '').trim()) return nm + ': write a note to explain how the revenue was found.';
         continue;
       }
       if (it.total_sales === '' || num(it.total_sales) < 0) return nm + ': enter the SBU’s total sales for the month.';
@@ -608,7 +637,7 @@
         const fresh = regLines(it.sbu, month), old = it.lines || [];
         it.lines = fresh.map(l => { const o = old.find(x => x.reg === l.reg); if (o && o.spend !== '' && o.spend != null) l.spend = o.spend; return l; });
         if (!(it.zones || []).length) it.zones = window.MLR_REG.zoneRows(it.sbu, month);
-        it.method = 'zones';
+        if (it.method !== 'direct') it.method = 'zones';
         const tot = (it.zones || []).reduce((a, z) => a + num(z.actual), 0);
         if ((it.total_sales === '' || it.total_sales == null) && tot > 0) it.total_sales = tot;
       });
@@ -745,6 +774,9 @@
 
   /* The Offline gate calculation as saved, for the report view */
   function offlineView(x) {
+    if (x.method === 'direct') return `<p class="small muted">Direct entry: only the revenue, an evidence link and a note were given. No ROMI is worked out.</p>
+      <p class="mt-8"><b>Marketing Led Revenue:</b> ${fmtBDT(x.revenue)} BDT</p>
+      <p class="small mt-8">Evidence file: ${x.romi_link ? linkify(x.romi_link) : '<span class="muted">none</span>'}</p>`;
     const it = { sbu: x.sbu, total_sales: x.total_sales, gp_pct: x.gp_pct, method: x.method, method_value: x.method_value, lines: x.lines || [], zones: x.zones || [], season_idx: x.season_idx };
     const c = calcOffline(it);
     if (x.credit_pct != null) c.credit = +x.credit_pct;
@@ -859,7 +891,7 @@
     /* Offline gate ROMI (cost spread over the months each campaign keeps working) */
     const calc = M.calcFor === month ? M.calc : [];
     const tone = v => v === 'Profitable' ? 'success' : v === 'Break-even' || v === 'No marketing cost' || v === 'No report yet' ? 'neutral' : 'warning';
-    const methodShort = { zones: 'Zone comparison', source: 'Customer source', share: 'Share from SP', baseline: 'Without marketing', traced: 'Traced only' };
+    const methodShort = { zones: 'Zone comparison', source: 'Customer source', share: 'Share from SP', baseline: 'Without marketing', traced: 'Traced only', direct: 'Direct entry' };
     const romiCard = calc.length ? `<div class="card mt-16"><div class="card-head"><div><h3>Offline gate ROMI — ${esc(monthLabel(month))}</h3>
         <p class="card-sub">Worked out from the Brand Custodians' inputs: revenue = the larger of the method's estimate and the revenue traced to campaigns; cost = this month's share of every offline campaign still running (spend + staff effort ÷ months it keeps working); ROMI = (revenue × gross profit % − cost) ÷ cost. “Profitable” needs ${fmtBDT((M.settings || {}).profit_bar_pct == null ? 20 : M.settings.profit_bar_pct)}% or more.</p></div></div>
       <div class="table-wrap flat"><table class="data-table"><thead><tr><th>SBU</th><th>Method</th><th class="num">Total sales</th><th class="num">Estimate</th><th class="num">Traced</th><th class="num">Offline revenue</th><th class="num">Cost this month</th><th class="num">Gross profit</th><th class="num">ROMI</th><th>Verdict</th><th>ROMI sheet</th></tr></thead><tbody>

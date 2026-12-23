@@ -100,7 +100,7 @@ alter table public.mlr_reports add column if not exists new_customers  integer c
 alter table public.mlr_reports add column if not exists romi_link      text;            -- detailed ROMI sheet (optional, may come later)
 -- Zone comparison (method 'zones')
 alter table public.mlr_reports drop constraint if exists mlr_reports_method_check;
-alter table public.mlr_reports add constraint mlr_reports_method_check check (method in ('zones','source','share','baseline','traced'));
+alter table public.mlr_reports add constraint mlr_reports_method_check check (method in ('zones','source','share','baseline','traced','direct'));
 alter table public.mlr_reports add column if not exists zones          jsonb not null default '[]'::jsonb;   -- [{zone, base, actual, active}]
 alter table public.mlr_reports add column if not exists season_idx     numeric(6,3);
 alter table public.mlr_reports add column if not exists zone_grade     text check (zone_grade in ('B','B-','C'));
@@ -461,7 +461,20 @@ begin
     if v_gate <> 'offline' and not v_none and v_rev <= 0 then
       raise exception '%: add the activities that brought revenue, or tick “no marketing-led revenue this month”', v_sbu;
     end if;
-    if v_gate = 'offline' then
+    if v_gate = 'offline' and lower(coalesce(trim(it->>'method'), '')) = 'direct' then
+      -- Direct entry: only the Marketing Led Revenue (BDT), an evidence file link and a note; no campaigns, zones or ROMI
+      v_none := false;
+      if jsonb_array_length(v_lines) > 0 then raise exception '%: a direct entry has no campaign lines', v_sbu; end if;
+      v_method := 'direct';
+      begin v_mval := nullif(trim(it->>'method_value'), '')::numeric;
+      exception when others then raise exception '%: the Marketing Led Revenue must be a number', v_sbu; end;
+      if v_mval is null or v_mval < 0 then raise exception '%: enter the Marketing Led Revenue in BDT (0 or more)', v_sbu; end if;
+      v_link := nullif(trim(coalesce(it->>'romi_link', '')), '');
+      if v_link is null or v_link !~* '^https?://' then raise exception '%: add the evidence file link (it must start with http)', v_sbu; end if;
+      if coalesce(trim(it->>'notes'), '') = '' then raise exception '%: write a note to explain how the revenue was found', v_sbu; end if;
+      v_sales := null; v_gp := null; v_est := v_mval; v_traced := 0; v_rev := v_mval; v_spend := 0;
+      v_ev := coalesce(v_ev, v_link);
+    elsif v_gate = 'offline' then
       v_none := false;
       begin
         v_sales := nullif(trim(it->>'total_sales'), '')::numeric;
