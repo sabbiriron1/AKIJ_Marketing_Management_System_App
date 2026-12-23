@@ -1645,6 +1645,34 @@ body.arch-present .arch-calc-side { top: 16px; }
 .org-full-head h2 { margin: 0 0 2px; font-size: 18px; }
 body.org-full, html:has(body.org-full) { overflow: hidden; }
 body.org-full .pager, body.org-full .pager-top { display: none !important; }
+.org-stage { display: flex; gap: 12px; align-items: stretch; }
+.org-stage > .org-canvas { flex: 1 1 auto; min-width: 0; }
+.org-wrap.is-full .org-stage { flex: 1; min-height: 0; }
+.org-wrap.is-full .org-stage > .org-canvas { height: auto; }
+.org-people { flex: 0 0 260px; display: flex; flex-direction: column; gap: 8px; height: calc(100vh - 150px); min-height: 440px; box-sizing: border-box; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: 10px; }
+.org-wrap.is-full .org-people { height: auto; }
+.org-people-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.org-people-hint { margin: 0; line-height: 1.4; }
+.org-people-free { display: flex; gap: 6px; align-items: center; }
+.org-people-list { list-style: none; margin: 0; padding: 0; overflow: auto; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+.org-person { display: flex; gap: 8px; align-items: flex-start; padding: 7px 8px; border: 1.5px solid var(--org-card); border-radius: 9px; background: var(--surface); cursor: grab; touch-action: none; user-select: none; }
+.org-person:hover { border-color: var(--primary); box-shadow: 0 1px 4px rgba(15,23,42,.14); }
+.org-person.is-placed { background: var(--surface-2); }
+.org-person.is-placed .org-av { background: var(--neutral-soft); }
+.org-placed { font-size: 10px; font-weight: 700; color: var(--success, #15803d); }
+.org-edit [data-org-drag] { cursor: grab; touch-action: none; user-select: none; }
+.org-dragging { opacity: .45; }
+body.org-dnd, body.org-dnd * { cursor: grabbing !important; user-select: none; }
+.org-drop-in { box-shadow: 0 0 0 3px var(--primary), 0 0 0 7px var(--primary-soft) !important; }
+.org-drop-before { box-shadow: -6px 0 0 0 var(--primary) !important; }
+.org-drop-after { box-shadow: 6px 0 0 0 var(--primary) !important; }
+.org-drop-no { box-shadow: 0 0 0 3px var(--danger, #dc2626) !important; }
+.org-edit.org-drop-top { outline: 3px dashed var(--primary); outline-offset: -6px; }
+.org-ghost { position: fixed; z-index: 200; pointer-events: none; max-width: 260px; display: flex; flex-direction: column; gap: 2px; padding: 7px 10px; border-radius: 9px; background: var(--surface); border: 1.5px solid var(--primary); box-shadow: 0 8px 24px rgba(15,23,42,.22); font-size: 12.5px; }
+.org-ghost span { color: var(--primary); font-size: 12px; }
+.org-ghost.no { border-color: var(--danger, #dc2626); }
+.org-ghost.no span { color: var(--danger, #dc2626); }
+@media (max-width: 900px) { .org-stage { flex-direction: column; } .org-people { flex: 0 0 auto; height: 360px; min-height: 0; } }
 .org-admin-btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; flex: 0 0 auto; }
 .org-zoom { display: inline-flex; align-items: center; gap: 4px; }
 .org-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0 0 10px; }
@@ -7711,7 +7739,7 @@ function renderDashboard() {
    A post whose enroll number is in the roster is a system user: their box opens their profile.
    Stored in the database as the 'orgchart' document (Strategic Planning, CBDO and above can read it);
    only the System Admin changes it, in Admin Panel → Organogram. */
-const org = { open: null, zoom: 1, drag: null, full: false, keep: null , hit: 0, q: '' };
+const org = { open: null, zoom: 1, drag: null, full: false, keep: null , hit: 0, q: '', dnd: null, undo: [], pq: '', pfree: false };
 function orgList() { return Array.isArray(state.orgChart) ? state.orgChart : []; }
 function orgKids() {
   const k = {};
@@ -7777,7 +7805,7 @@ function orgCard(n, kids, ctx) {
       ${iconBtn('org-del', n.id, 'trash', 'Delete ' + (n.name || n.title), 'danger-hover')}</div>` : '';
   if (n.kind === 'unit') {
     const sub = cnt && cnt.total ? `<span class="org-count">${cnt.filled} in post · ${cnt.total} position${cnt.total === 1 ? '' : 's'}</span>` : '';
-    return `<div class="org-node org-unit org-${tone}${hit}" data-org="${esc(n.id)}"><div class="org-unit-title">${esc(n.title)}</div>${sub}${tools}</div>${toggle}`;
+    return `<div class="org-node org-unit org-${tone}${hit}" data-org="${esc(n.id)}"${ctx.edit ? ' data-org-drag="box" title="Drag to move this box"' : ''}><div class="org-unit-title">${esc(n.title)}</div>${sub}${tools}</div>${toggle}`;
   }
   const user = orgUser(n.enroll);
   const vacant = !n.name;
@@ -7787,7 +7815,7 @@ function orgCard(n, kids, ctx) {
   const cls = `org-node org-post org-${tone}${vacant ? ' org-vacant' : ''}${user ? ' org-user' : ''}${hit}`;
   const inner = user && !ctx.edit
     ? `<button type="button" class="${cls}" data-action="org-profile" data-id="${esc(n.enroll)}" data-org="${esc(n.id)}" aria-label="${esc(n.name + ', ' + n.title + ' — open profile')}">${body}<span class="org-open" aria-hidden="true">${icon('external', 13)}</span></button>`
-    : `<div class="${cls}" data-org="${esc(n.id)}">${body}${tools}</div>`;
+    : `<div class="${cls}" data-org="${esc(n.id)}"${ctx.edit ? ' data-org-drag="box" title="Drag to move this box"' : ''}>${body}${tools}</div>`;
   return inner + toggle;
 }
 /* full size: below the teams of a section, boxes go top-to-bottom as an indented tree, so the chart is not too wide to read */
@@ -7848,7 +7876,8 @@ function orgChartHtml(edit) {
       <span><i class="org-key vacant"></i>Vacant position</span>
       <span><i class="org-key mkt"></i>Marketing</span><span><i class="org-key bd"></i>Business Development</span>
     </div>
-    <div class="org-canvas" data-org-canvas><div class="org-tree" style="zoom:${z}">${tree}</div></div>
+    ${edit ? `<div class="org-stage"><div class="org-canvas org-edit" data-org-canvas><div class="org-tree" style="zoom:${z}">${tree}</div></div>${orgPeopleHtml()}</div>`
+      : `<div class="org-canvas" data-org-canvas><div class="org-tree" style="zoom:${z}">${tree}</div></div>`}
   </div>`;
 }
 
@@ -7948,8 +7977,9 @@ function renderAdminOrgTab() {
   if (!orgEditor()) return `<div class="callout mt-16">${icon('shield', 18)}<div>Only the System Admin can change the organogram.</div></div>`;
   const n = orgList().length;
   return `<div class="card mt-16">
-    <div class="card-head"><div><h3>Organogram</h3><p class="card-sub">The organogram in People Management. Add a position or a person under any box, change who holds a position, move boxes, or remove them. Every change shows there straight away.</p></div>
+    <div class="card-head"><div><h3>Organogram</h3><p class="card-sub">The organogram in People Management. Drag any box onto another box to move it under that box, or onto its left or right edge to put it beside it; its whole team moves with it. Drag an employee from the list on the right to add them. Every change shows there straight away.</p></div>
       <div class="org-admin-btns">
+        ${org.undo.length ? `<button type="button" class="btn" data-action="org-undo" title="Undo the last change (Ctrl+Z)"><span aria-hidden="true">↶</span><span>Undo</span></button>` : ''}
         <button type="button" class="btn primary" data-action="org-add" data-id="">${icon('plus', 15)}<span>Add</span></button>
         <button type="button" class="btn" data-action="org-export">${icon('download', 15)}<span>Export</span></button>
         <button type="button" class="btn" data-action="org-import">${icon('upload', 15)}<span>Import</span></button>
@@ -8004,6 +8034,7 @@ function orgForm(node, parentId) {
         }
       }
       if (v.parent && !orgById(v.parent)) { toast('Choose where it belongs from the list.', 'warning'); return false; }
+      orgSnapshot();
       const rec = { id: node ? node.id : uid('o'), parent: v.parent || null, kind, title: v.title };
       if (kind === 'post') { if (name) rec.name = name; if (enroll) rec.enroll = enroll; if (v.company) rec.company = v.company; }
       if (node) { const i = orgList().indexOf(node); state.orgChart[i] = rec; }
@@ -8026,6 +8057,7 @@ function orgAction(action, id, el) {
     renderView(); return;
   }
   if (!orgEditor()) { toast('Only the System Admin can change the organogram.', 'warning'); return; }
+  if (action === 'org-undo') { orgUndo(); return; }
   if (action === 'org-add') { orgForm(null, id || ''); return; }
   if (action === 'org-edit') { const n = orgById(id); if (n) orgForm(n); return; }
   if (action === 'org-move') {
@@ -8035,7 +8067,7 @@ function orgAction(action, id, el) {
     if (j < 0 || j >= sib.length) return;
     const a = list.indexOf(n), b = list.indexOf(sib[j]);
     list[a] = sib[j]; list[b] = n;
-    state.orgChart = list; save(); renderView(); return;
+    orgSnapshot(); state.orgChart = list; save(); renderView(); return;
   }
   if (action === 'org-del') {
     const n = orgById(id); if (!n) return;
@@ -8045,6 +8077,7 @@ function orgAction(action, id, el) {
       message: 'This box is removed from the organogram.' + (under ? ' The ' + under + ' box' + (under === 1 ? '' : 'es') + ' under it move up one level.' : '') + ' Export first if you may want it back.',
       confirmLabel: 'Remove', danger: true,
       onConfirm: () => {
+        orgSnapshot();
         state.orgChart = orgList().filter(x => x.id !== n.id).map(x => x.parent === n.id ? Object.assign({}, x, { parent: n.parent || null }) : x);
         save(); renderView(); toast('Removed from the organogram', 'success');
       }
@@ -8185,6 +8218,7 @@ function orgImport(file) {
       message: 'The organogram is replaced by the ' + list.length + ' boxes in "' + file.name + '". Export the current one first if you may want it back.',
       confirmLabel: 'Replace', danger: true,
       onConfirm: () => {
+        orgSnapshot();
         state.orgChart = list.map(n => { const r = { id: String(n.id), parent: n.parent ? String(n.parent) : null, kind: n.kind, title: String(n.title) }; ['name', 'enroll', 'company'].forEach(k => { if (n[k]) r[k] = String(n[k]); }); return r; });
         org.open = null; save(); renderView(); toast('Organogram imported', 'success');
       }
@@ -8198,7 +8232,7 @@ document.addEventListener('change', e => {
 /* drag the chart to move around it */
 document.addEventListener('pointerdown', e => {
   const c = e.target.closest && e.target.closest('[data-org-canvas]');
-  if (!c || e.button !== 0 || e.target.closest('button, a, input, select')) return;
+  if (!c || e.button !== 0 || e.target.closest('button, a, input, select, [data-org-drag]')) return;
   org.drag = { c, x: e.clientX, y: e.clientY, l: c.scrollLeft, t: c.scrollTop };
   c.classList.add('dragging');
 });
@@ -8207,6 +8241,160 @@ document.addEventListener('pointermove', e => {
   d.c.scrollLeft = d.l - (e.clientX - d.x); d.c.scrollTop = d.t - (e.clientY - d.y);
 });
 document.addEventListener('pointerup', () => { if (org.drag) { org.drag.c.classList.remove('dragging'); org.drag = null; } });
+
+/* ---- Admin Panel → Organogram: drag a box to move it (its team goes with it), or drag an employee in from the list ----
+   Drop on the middle of a box: under it. On its left or right edge: beside it, before or after.
+   On an empty part of the chart: at the top level. An employee dropped on the middle of a vacant position fills it. */
+function orgSnapshot() { org.undo = org.undo.concat([JSON.stringify(orgList())]).slice(-20); }
+function orgUndo() {
+  if (!orgEditor() || !org.undo.length) return;
+  state.orgChart = JSON.parse(org.undo.pop());
+  save(); orgRerender(); toast('Last organogram change undone', 'success');
+}
+function orgRosterActive() {
+  return ((typeof cloud !== 'undefined' && cloud.roster) || []).filter(e => e.active !== false).slice().sort((a, b) => String(a.name).localeCompare(String(b.name)));
+}
+function orgPeopleHtml() {
+  const placed = new Map(orgList().filter(n => n.enroll).map(n => [String(n.enroll), n]));
+  const ros = orgRosterActive(), q = org.pq.toLowerCase();
+  const free = ros.filter(e => !placed.has(String(e.enroll))).length;
+  const items = ros.map(e => {
+    const at = placed.get(String(e.enroll));
+    const key = [e.name, e.designation, e.enroll].join(' ').toLowerCase();
+    const hide = (q && !key.includes(q)) || (org.pfree && at);
+    return `<li class="org-person${at ? ' is-placed' : ''}" data-org-drag="person" data-enroll="${esc(e.enroll)}" data-q="${esc(key)}"${hide ? ' hidden' : ''} title="${esc(at ? 'In the chart as ' + at.title + ' — drag to move them' : 'Drag onto a box to add ' + e.name)}">
+      <span class="org-av" aria-hidden="true">${esc(orgInitials(e.name))}</span>
+      <span class="org-txt"><span class="org-name">${esc(e.name)}</span><span class="org-title">${esc(e.designation || '')}</span><span class="org-meta"><span class="org-enroll">${esc(e.enroll)}</span>${at ? '<span class="org-placed">In the chart</span>' : ''}</span></span></li>`;
+  }).join('');
+  return `<aside class="org-people" aria-label="Employees to add">
+    <div class="org-people-head"><strong>Employees</strong><span class="small muted">${free} of ${ros.length} not in the chart</span></div>
+    <p class="small muted org-people-hint">Drag a person onto a box. On a vacant position they fill it; on any other box a new position is added under it.</p>
+    <div class="search-box">${icon('search', 16)}<input type="text" data-org-pq value="${esc(org.pq)}" placeholder="Find an employee" autocomplete="off" aria-label="Find an employee"></div>
+    <label class="small org-people-free"><input type="checkbox" data-org-pfree${org.pfree ? ' checked' : ''}> Only people not in the chart</label>
+    <ul class="org-people-list">${items || '<li class="muted small">No employees in the system yet.</li>'}</ul>
+  </aside>`;
+}
+function orgPeopleFilter() {
+  const q = org.pq.toLowerCase();
+  document.querySelectorAll('.org-people-list .org-person').forEach(li => {
+    li.hidden = (q && !li.dataset.q.includes(q)) || (org.pfree && li.classList.contains('is-placed'));
+  });
+}
+document.addEventListener('input', e => { if (e.target && e.target.matches && e.target.matches('[data-org-pq]')) { org.pq = e.target.value; orgPeopleFilter(); } });
+document.addEventListener('change', e => { if (e.target && e.target.matches && e.target.matches('[data-org-pfree]')) { org.pfree = e.target.checked; orgPeopleFilter(); } });
+/* is box `id` the box `top` or somewhere in its team? */
+function orgWithin(id, top) {
+  let n = orgById(id), g = 0;
+  while (n && g++ < 80) { if (n.id === top) return true; n = n.parent ? orgById(n.parent) : null; }
+  return false;
+}
+function orgLabel(n) { return n ? (n.kind === 'unit' ? n.title : (n.name || 'Vacant') + ' (' + n.title + ')') : ''; }
+/* where would the drop go, and what would it do? */
+function orgDropPlan(d, x, y) {
+  const under = document.elementFromPoint(x, y);
+  const canvas = under && under.closest && under.closest('.org-edit[data-org-canvas]');
+  if (!canvas) return null;
+  const el = under.closest('[data-org]');
+  const moving = d.kind === 'box' ? orgById(d.id) : orgList().find(n => n.enroll && n.enroll === String(d.enroll));
+  if (!el) return { zone: 'top', el: null, target: null, moving, ok: true, text: d.kind === 'box' || moving ? 'Move to the top level' : 'Add at the top level' };
+  const t = orgById(el.dataset.org); if (!t) return null;
+  const r = el.getBoundingClientRect(), f = (x - r.left) / (r.width || 1);
+  const zone = f < 0.22 ? 'before' : f > 0.78 ? 'after' : 'in';
+  const p = { zone, el, target: t, moving, ok: true };
+  const fill = zone === 'in' && d.kind === 'person' && t.kind === 'post' && !t.name;   /* only the person moves: their old box stays, vacant */
+  if (moving && !fill && orgWithin(t.id, moving.id)) { p.ok = false; p.text = moving.id === t.id ? 'This is the same box' : 'A box cannot go inside its own team'; return p; }
+  const who = d.kind === 'person' ? (orgRosterActive().find(e => String(e.enroll) === String(d.enroll)) || {}).name || 'them' : '';
+  if (zone === 'in' && d.kind === 'person' && t.kind === 'post' && !t.name) p.text = 'Put ' + who + ' in this vacant position';
+  else if (zone === 'in') p.text = (moving ? 'Move under ' : 'Add ' + who + ' under ') + orgLabel(t);
+  else p.text = (moving ? 'Move ' : 'Add ' + who + ' ') + (zone === 'before' ? 'before ' : 'after ') + orgLabel(t);
+  return p;
+}
+function orgDropClear() { document.querySelectorAll('.org-drop-in, .org-drop-before, .org-drop-after, .org-drop-no').forEach(x => x.classList.remove('org-drop-in', 'org-drop-before', 'org-drop-after', 'org-drop-no')); document.querySelectorAll('.org-edit.org-drop-top').forEach(x => x.classList.remove('org-drop-top')); }
+function orgDropDo(d, p) {
+  const list = orgList().slice(), t = p.target;
+  const parent = p.zone === 'top' ? null : p.zone === 'in' ? t.id : (t.parent || null);
+  const person = d.kind === 'person' ? orgRosterActive().find(e => String(e.enroll) === String(d.enroll)) : null;
+  let moving = p.moving, rec, note;
+  orgSnapshot();
+  if (person && !moving && p.zone === 'in' && t.kind === 'post' && !t.name) {
+    /* fill the vacancy */
+    const i = list.indexOf(t); list[i] = Object.assign({}, t, { name: person.name, enroll: String(person.enroll) });
+    state.orgChart = list; note = person.name + ' now holds ' + t.title;
+  } else if (person && moving && p.zone === 'in' && t.kind === 'post' && !t.name) {
+    /* someone already in the chart takes a vacancy: their old position stays, vacant */
+    const i = list.indexOf(t), j = list.indexOf(moving);
+    list[i] = Object.assign({}, t, { name: moving.name, enroll: moving.enroll });
+    const old = Object.assign({}, moving); delete old.name; delete old.enroll; list[j] = old;
+    state.orgChart = list; note = person.name + ' moved to ' + t.title + '; their old position (' + moving.title + ') is now vacant';
+  } else {
+    if (moving) { list.splice(list.indexOf(moving), 1); rec = Object.assign({}, moving, { parent }); }
+    else rec = { id: uid('o'), parent, kind: 'post', title: person.designation || 'Position', name: person.name, enroll: String(person.enroll) };
+    let at = list.length;
+    if (p.zone === 'before' || p.zone === 'after') at = list.indexOf(t) + (p.zone === 'after' ? 1 : 0);
+    list.splice(at, 0, rec);
+    state.orgChart = list;
+    note = (moving ? 'Moved ' + orgLabel(rec) : 'Added ' + person.name) + (p.zone === 'top' ? (moving ? ' to' : ' at') + ' the top level' : p.zone === 'in' ? ' under ' + orgLabel(t) : (p.zone === 'before' ? ' before ' : ' after ') + orgLabel(t));
+  }
+  org.open = org.open || orgDefaultOpen();
+  if (p.zone === 'in' && t) org.open[t.id] = true;
+  if (t) orgAncestors(t.id).forEach(a => { org.open[a.id] = true; });
+  save(); orgRerender(t ? t.id : null);
+  toast(note, 'success');
+}
+document.addEventListener('pointerdown', e => {
+  const src = e.target.closest && e.target.closest('[data-org-drag]');
+  if (!src || e.button !== 0 || e.target.closest('button, a, input, select') || !orgEditor()) return;
+  const kind = src.dataset.orgDrag;
+  org.dnd = { kind, id: kind === 'box' ? src.dataset.org : '', enroll: kind === 'person' ? src.dataset.enroll : '', x: e.clientX, y: e.clientY, on: false, src, ghost: null, plan: null };
+  e.preventDefault();
+});
+document.addEventListener('pointermove', e => {
+  const d = org.dnd; if (!d) return;
+  if (!d.on) {
+    if (Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) < 6) return;
+    d.on = true;
+    const g = document.createElement('div');
+    g.className = 'org-ghost';
+    const name = d.kind === 'box' ? orgLabel(orgById(d.id)) : (d.src.querySelector('.org-name') || {}).textContent;
+    g.innerHTML = `<strong>${esc(name || '')}</strong><span></span>`;
+    document.body.appendChild(g); d.ghost = g;
+    d.src.classList.add('org-dragging'); document.body.classList.add('org-dnd');
+  }
+  d.ghost.style.left = (e.clientX + 14) + 'px'; d.ghost.style.top = (e.clientY + 12) + 'px';
+  orgDropClear();
+  const p = orgDropPlan(d, e.clientX, e.clientY); d.plan = p;
+  d.ghost.querySelector('span').textContent = p ? p.text : 'Drop it on a box in the chart';
+  d.ghost.classList.toggle('no', !p || !p.ok);
+  if (p && p.el) p.el.classList.add(p.ok ? 'org-drop-' + p.zone : 'org-drop-no');
+  else if (p && p.zone === 'top') { const c = document.querySelector('.org-edit[data-org-canvas]'); if (c) c.classList.add('org-drop-top'); }
+  /* near an edge of the chart, scroll it */
+  const c = document.querySelector('.org-edit[data-org-canvas]');
+  if (c) {
+    const r = c.getBoundingClientRect(), m = 40;
+    if (e.clientY > r.top && e.clientY < r.bottom && e.clientX > r.left && e.clientX < r.right) {
+      if (e.clientX < r.left + m) c.scrollLeft -= 14; else if (e.clientX > r.right - m) c.scrollLeft += 14;
+      if (e.clientY < r.top + m) c.scrollTop -= 14; else if (e.clientY > r.bottom - m) c.scrollTop += 14;
+    }
+  }
+});
+function orgDndEnd(drop) {
+  const d = org.dnd; if (!d) return;
+  org.dnd = null;
+  orgDropClear();
+  if (d.ghost) d.ghost.remove();
+  if (d.src) d.src.classList.remove('org-dragging');
+  document.body.classList.remove('org-dnd');
+  if (drop && d.on && d.plan && d.plan.ok) orgDropDo(d, d.plan);
+}
+document.addEventListener('pointerup', () => orgDndEnd(true));
+document.addEventListener('pointercancel', () => orgDndEnd(false));
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && org.dnd) { e.stopPropagation(); orgDndEnd(false); return; }
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && org.undo.length && document.querySelector('.org-edit[data-org-canvas]')
+      && !(e.target && e.target.closest && e.target.closest('input, textarea, select, [contenteditable]')) && !($('#modalRoot') && $('#modalRoot').innerHTML.trim())) {
+    e.preventDefault(); orgUndo();
+  }
+}, true);
 
 /* ---------------- People Scorecard: effectiveness & efficiency ----------------
    Same rubric as the manpower audit (section 23): effectiveness /50 + efficiency /50,
@@ -14554,7 +14742,7 @@ function handleAction(action, id, el) {
     /* Marketing collections */
     case 'add-process': processForm(null); return;
     case 'edit-process': { const p = find(state.processes); if (p) processForm(p); return; }
-    case 'org-profile': case 'org-hit': case 'org-toggle': case 'org-zoom': case 'org-fit': case 'org-full': case 'org-expand': case 'org-add': case 'org-edit': case 'org-move': case 'org-del': case 'org-export': case 'org-import': orgAction(action, id, el); return;
+    case 'org-profile': case 'org-hit': case 'org-toggle': case 'org-zoom': case 'org-fit': case 'org-full': case 'org-expand': case 'org-add': case 'org-edit': case 'org-move': case 'org-del': case 'org-export': case 'org-import': case 'org-undo': orgAction(action, id, el); return;
     case 'wr-cat': case 'wr-add': case 'wr-edit': case 'wr-del': case 'wr-cats': case 'wr-import': case 'wr-export': wrAction(action, id, el); return;
     case 'flow-step-add': case 'flow-step-edit': case 'flow-step-move': case 'flow-step-del':
     case 'flow-node-add': case 'flow-node-edit': case 'flow-node-del': case 'flow-reset': flowAction(el.dataset.action, id, el); return;
