@@ -296,6 +296,11 @@
 .maya-chip.solid { background: var(--primary, #1d4ed8); color: #fff; }
 .maya-chip.warn { border-color: #e11d48; color: #e11d48; } .maya-chip.warn:hover { background: #e11d48; color: #fff; }
 .maya-chips.used .maya-chip { opacity: .45; pointer-events: none; }
+.maya-fb { display: flex; align-items: center; gap: 4px; margin-top: 6px; padding-top: 5px; border-top: 1px dashed var(--border, #e2e8f0); font-size: 11.5px; color: var(--text-3, #5b6b82); }
+.maya-fb span { margin-right: 2px; }
+.maya-fb button { border: 1px solid transparent; background: none; border-radius: 8px; padding: 1px 6px; font-size: 14px; line-height: 1.3; cursor: pointer; filter: grayscale(.6); opacity: .8; }
+.maya-fb button:hover, .maya-fb button:focus-visible { filter: none; opacity: 1; border-color: var(--border, #e2e8f0); background: var(--surface-2, #f7f9fc); outline: none; }
+.maya-quote { border-left: 3px solid var(--primary, #1d4ed8); background: var(--surface-2, #f7f9fc); border-radius: 6px; padding: 6px 9px; margin: 4px 0; }
 .maya-tasks { list-style: none; padding: 0 !important; margin: 6px 0 !important; display: flex; flex-direction: column; gap: 6px; }
 .maya-tasks li { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border: 1px solid var(--border, #e2e8f0); border-radius: 10px; background: var(--surface-2, #f7f9fc); margin: 0 !important; }
 .maya-tasks .t-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
@@ -501,8 +506,9 @@
   function addMe(text) {
     const d = document.createElement('div'); d.className = 'maya-msg me'; d.textContent = text; elLog.appendChild(d); scrollLog();
   }
-  function addBotNow(html, chips) {
+  function addBotNow(html, chips, fb) {
     const d = document.createElement('div'); d.className = 'maya-msg bot'; d.innerHTML = html; elLog.appendChild(d);
+    if (fb) { d.insertAdjacentHTML('beforeend', fbHtml()); d._fb = fb; }
     if (chips && chips.length) { const c = document.createElement('div'); c.className = 'maya-chips'; c.innerHTML = chipsHtml(chips); elLog.appendChild(c); }
     scrollLog();
     if (!S.open) { S.unread++; updateBadge(); }
@@ -511,17 +517,23 @@
   let queue = Promise.resolve();
   function say(html, opts) {
     opts = opts || {};
+    /* The first reply to a typed question gets 👍 / 👎 (not menus, flows or "I didn't get that"). */
+    let fb = null;
+    if (S.fbQ && !S.flow && !opts.noFb) { fb = { q: S.fbQ, src: opts.fb || S.fbSrc || 'answer' }; }
+    S.fbQ = null;
     queue = queue.then(() => new Promise(res => {
       if (!elLog) return res();
       const t = document.createElement('div'); t.className = 'maya-typing'; t.innerHTML = '<i></i><i></i><i></i>'; elLog.appendChild(t); scrollLog();
       pose('talk', 0);
       const plain = html.replace(/<[^>]+>/g, '');
       const wait = opts.fast ? 250 : Math.min(1100, 320 + plain.length * 6);
-      setTimeout(() => { t.remove(); addBotNow(html, opts.chips); pose(opts.pose || 'idle', opts.hold); res(); }, wait);
+      setTimeout(() => { t.remove(); addBotNow(html, opts.chips, fb); pose(opts.pose || 'idle', opts.hold); res(); }, wait);
     }));
     return queue;
   }
   function onLogClick(e) {
+    const v = e.target.closest('[data-fb]');
+    if (v) { vote(v); return; }
     const b = e.target.closest('[data-maya]');
     if (!b) return;
     const fn = S.acts[b.dataset.maya];
@@ -585,6 +597,7 @@
     S.open = true; elPanel.hidden = false; elBubble.hidden = true; S.unread = 0; updateBadge();
     elLaunch.setAttribute('aria-expanded', 'true');
     if (!S.started) { S.started = true; welcome(); }
+    loadLearned();
     setTimeout(() => elInput.focus(), 60);
   }
   function closePanel() { S.open = false; elPanel.hidden = true; elLaunch.setAttribute('aria-expanded', 'false'); pose('idle'); elLaunch.focus(); }
@@ -642,18 +655,24 @@
     const t = norm(text), toks = t.trim().split(' ').filter(Boolean);
     if (S.flow) {
       if (/^ (cancel|stop|quit|exit|nevermind|never mind|abort) $/.test(t)) { S.flow = null; say('No problem — cancelled. Anything else?', { chips: mainChips(), pose: 'idle' }); return; }
-      S.flow.handle(text, t); return;
+      S.fbQ = null; S.flow.handle(text, t); return;
     }
+    S.fbQ = text; S.fbSrc = 'answer';
+    loadLearned();
+    const L = learnedHit(t);
+    if (L && L.s >= .85) { S.lastText = text; return answerLearned(L); }
     const g = glossaryHit(t);
-    if (g) return say(`<p>📖 <b>${escH(g.term)}</b> — ${escH(g.meaning)}</p>`, { pose: 'happy', chips: [{ label: '📚 Open the glossary', run: () => go('reference') }] });
+    if (g) { S.fbSrc = 'glossary'; return say(`<p>📖 <b>${escH(g.term)}</b> — ${escH(g.meaning)}</p>`, { pose: 'happy', chips: [{ label: '📚 Open the glossary', run: () => go('reference') }] }); }
     const intents = rankIntents(t, toks), places = rankPlaces(t, toks);
     const bi = intents[0] || { k: '', s: 0 }, bp = places[0] || { s: 0 };
     const navCue = NAV_CUE.test(t);
     pose('think', 900);
     S.lastText = text;
-    if (navCue && bp.s >= 2) return answerPlace(bp, places);
+    if (navCue && bp.s >= 2) { S.fbSrc = 'place'; return answerPlace(bp, places); }
     if (bi.k === 'report' && bi.s >= 2 && !(navCue && bp.s >= 1.4)) return startReport(text);
+    S.fbSrc = 'kb';
     if (!(navCue && bp.s >= 1.4) && kbAnswer(text, t, toks)) return;
+    S.fbSrc = 'answer';
     if (bi.s >= 2 && bi.s >= bp.s) return runIntent(bi.k, text);
     if (bp.s >= 2) return answerPlace(bp, places);
     if (bi.s >= 1.2) return runIntent(bi.k, text);
@@ -673,6 +692,7 @@
       || list.find(x => norm(x.term).trim().split(/ \/ | /).indexOf(nq) !== -1 || norm(x.term).indexOf(' ' + nq + ' ') !== -1) || null;
   }
   function runIntent(k, text) {
+    if (['greet', 'thanks', 'bye', 'help', 'reset', 'report'].indexOf(k) !== -1) S.fbQ = null; else S.fbSrc = 'intent:' + k;
     switch (k) {
       case 'greet': return say(`${greetWord()}${firstName() ? ', ' + escH(firstName()) : ''}! 😊 What would you like to do?`, { chips: mainChips(), pose: 'wave' });
       case 'thanks': return say('You\'re welcome! I\'m right here in the corner whenever you need me. 💙', { pose: 'happy', chips: [{ label: '📅 My day', run: showToday }] });
@@ -706,9 +726,12 @@
       <li><b>Roles & processes</b> — “who is accountable for …”, “KPIs of a brand manager”, “what is C3”, “reserved decisions”</li>
       <li><b>Brands & status</b> — “custodian for AAFL”, “open risks”, “our objectives”, “who owns Power BI”</li>
       <li><b>Rules & dates</b> — “can I use currency?”, “level 2 crisis”, “is 16 Dec a holiday?”, “working days left”</li>
-      <li><b>Problems</b> — “report a problem”, “my reports”${admin() && signedIn() ? ', “show reports” (admin)' : ''}</li></ul>`, { chips: mainChips(), pose: 'point' });
+      <li><b>Problems</b> — “report a problem”, “my reports”${admin() && signedIn() ? ', “show reports” (admin)' : ''}</li>
+      ${admin() ? '<li><b>Teach me</b> (admin) — “teach”, “unanswered questions”, “what have you learned”, “answer ratings”</li>' : ''}</ul>
+      <p class="m-muted">Tap 👍 or 👎 under an answer to tell me if it helped.</p>`, { chips: mainChips(), pose: 'point' });
   }
   function fallback(places) {
+    S.fbQ = null;
     if (S.lastText) { logUnanswered(S.lastText); S.lastText = ''; }
     const guesses = places.filter(x => x.s >= 0.9).slice(0, 3);
     const chips = guesses.map(g => g.kind === 'place'
@@ -1150,7 +1173,10 @@
     if (/^(again|repeat|say (that|it) again|repeat that)$/.test(t)) return () => S.lastAns ? S.lastAns() : say('Nothing to repeat yet.', {});
     if (/^(yes|yeah|yep|ok|okay|sure|please|do it|go ahead|haan|ji)$/.test(t) && (S.lastChips || []).length) return () => S.lastChips[0].run();
     if (/^(no|nope|nah|not now|no thanks|na)$/.test(t)) return () => say('Okay! I\'m here if you need anything. 🙂', { pose: 'idle', chips: mainChips() });
-    if (/\b(unanswered|couldnt answer|could not answer|questions you missed|what did people ask|what did you miss|teach you)\b/.test(q.t)) return () => showUnanswered();
+    if (/\b(unanswered|couldnt answer|could not answer|questions you missed|what did people ask|what did you miss)\b/.test(q.t)) return () => { S.fbQ = null; showUnanswered(); };
+    if (/^(teach|teach you|teach maya|teach mode|train|train you|add an answer|add answer|new answer)$/.test(t)) return () => startTeach();
+    if (/\b(what (have you|did you) learn\w*|learned answers|learnt answers|taught answers|your answers|answers (i|we) taught)\b/.test(q.t)) return () => { S.fbQ = null; showLearned(); };
+    if (/\b(answer ratings|ratings|feedback|thumbs down|thumbs up|rated answers|bad answers|how helpful)\b/.test(q.t)) return () => { S.fbQ = null; showFeedback(); };
     return null;
   }
   async function logUnanswered(text) {
@@ -1158,18 +1184,188 @@
     const c = cloudObj();
     if (signedIn() && c.sb) { try { await c.sb.from('maya_questions').insert([{ question: String(text).slice(0, 300), page: currentPage() }]); } catch (e) { /* table may not exist yet */ } }
   }
-  async function showUnanswered() {
+  async function unansweredRows() {
     let rows = [];
     const c = cloudObj();
-    if (signedIn() && c.sb && admin()) { try { const r = await c.sb.from('maya_questions').select('question,created_at').order('created_at', { ascending: false }).limit(200); if (!r.error) rows = (r.data || []).map(x => x.question); } catch (e) { /* ignore */ } }
+    if (signedIn() && c.sb && admin()) { try { const r = await c.sb.from('maya_questions').select('question,created_at').order('created_at', { ascending: false }).limit(300); if (!r.error) rows = (r.data || []).map(x => x.question); } catch (e) { /* ignore */ } }
     if (!rows.length) rows = lsGet('unanswered', []).map(x => x.q);
-    if (!rows.length) return ans('No unanswered questions logged yet. 🎉', { pose: 'happy' });
-    const by = {}; rows.forEach(r => { const k = norm(r).trim(); by[k] = (by[k] || 0) + 1; });
-    const items = Object.keys(by).sort((a, b) => by[b] - by[a]).map(k => `“${escH(k)}”${by[k] > 1 ? ` <b>×${by[k]}</b>` : ''}`);
-    return ans(`<p>📝 Questions I couldn't answer${signedIn() && admin() ? ' (all users)' : ' (this browser)'} — ${rows.length} in total:</p>` + listHtml(items, 10), { pose: 'think', chips: moreChip(items, 'Unanswered questions') });
+    return rows;
+  }
+  async function showUnanswered() {
+    const rows = await unansweredRows();
+    if (!rows.length) return ans('No unanswered questions logged yet. 🎉', { pose: 'happy', chips: admin() ? [{ label: '➕ Teach me something', run: () => startTeach() }] : [] });
+    const by = {}, raw = {}; rows.forEach(r => { const k = norm(r).trim(); if (!k) return; by[k] = (by[k] || 0) + 1; if (!raw[k]) raw[k] = r; });
+    const keys = Object.keys(by).sort((a, b) => by[b] - by[a]);
+    const items = keys.map(k => `“${escH(k)}”${by[k] > 1 ? ` <b>×${by[k]}</b>` : ''}`);
+    const chips = admin() ? keys.slice(0, 5).map(k => ({ label: '✏️ Answer “' + (k.length > 34 ? k.slice(0, 32) + '…' : k) + '”', run: () => startTeach(raw[k]) }))
+      .concat([{ label: '➕ Teach something else', run: () => startTeach() }]) : [];
+    return ans(`<p>📝 Questions I couldn't answer${signedIn() && admin() ? ' (all users)' : ' (this browser)'}: ${rows.length} in total.</p>` + listHtml(items, 10)
+      + (admin() ? '<p class="m-muted">Tap one to teach me the answer. Everyone will get it from then on.</p>' : ''), { pose: 'think', chips: chips.concat(moreChip(items, 'Unanswered questions')) });
   }
 
-  const KB = [kbFollow, kbDates, kbMine, kbSbu, kbPeople, kbRoles, kbProcess, kbStatus, kbPolicy];
+  /* ---------- 10. Answers taught by admins ("teach") ---------- */
+  const LEARN = { rows: [], at: 0, busy: null };
+  const cloudLearn = () => { const c = cloudObj(); return signedIn() && c && c.sb ? c.sb : null; };
+  function loadLearned(force) {
+    if (!force && LEARN.busy) return LEARN.busy;
+    if (!force && Date.now() - LEARN.at < 5 * 60 * 1000 && LEARN.at) return Promise.resolve(LEARN.rows);
+    const sb = cloudLearn();
+    LEARN.busy = (async () => {
+      let rows = null;
+      if (sb) { try { const r = await sb.from('maya_answers').select('id,question,keywords,answer,updated_at').order('updated_at', { ascending: false }).limit(500); if (!r.error) rows = r.data || []; } catch (e) { /* table may not exist yet */ } }
+      if (!rows) rows = lsGet('learned', []);
+      LEARN.rows = rows.map(prepLearned); LEARN.at = Date.now(); LEARN.busy = null;
+      return LEARN.rows;
+    })();
+    return LEARN.busy;
+  }
+  function prepLearned(r) {
+    const phrases = [r.question].concat(String(r.keywords || '').split(/[,;\n]+/)).map(x => norm(x).trim()).filter(Boolean);
+    return Object.assign({}, r, { phrases, pw: phrases.map(p => words(' ' + p + ' ')) });
+  }
+  /* How well a question matches a taught phrase, 0–1: the share of meaningful
+     words the two have in common (exact, or a close spelling). */
+  function phraseScore(qw, qt, phrase, pw) {
+    if (qt === phrase) return 1;
+    if (!pw.length || !qw.length) return 0;
+    let hit = 0;
+    pw.forEach(w => { if (qw.some(x => x === w || tokMatch(x, w) >= 1.2)) hit++; });
+    if (!hit) return 0;
+    const sc = hit / Math.max(pw.length, qw.length);
+    if (pw.length === 1 && qw.length > 2) return Math.min(sc, .5);
+    if (pw.length >= 2 && hit < 2) return Math.min(sc, .5);
+    return sc;
+  }
+  function learnedHit(t) {
+    if (!LEARN.rows.length) return null;
+    const qt = t.trim(), qw = words(t);
+    let best = null;
+    LEARN.rows.forEach(r => r.phrases.forEach((p, i) => { const s = phraseScore(qw, qt, p, r.pw[i]); if (s > 0 && (!best || s > best.s)) best = { r, s }; }));
+    return best && best.s >= .6 ? best : null;
+  }
+  function learnedHtml(text) {
+    const safe = escH(text).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
+    return safe.split(/\n{2,}/).map(p => '<p>' + p.replace(/\n/g, '<br>') + '</p>').join('');
+  }
+  function answerLearned(hit) {
+    const r = hit.r;
+    const chips = admin() ? [{ label: '✏️ Edit this answer', run: () => startTeach(r.question, r) }] : [];
+    return ans(learnedHtml(r.answer) + '<p class="m-muted">✍️ Answer from the MMS admin team</p>', { pose: 'happy', chips, fb: 'learned' });
+  }
+  function kbLearned(q) { const h = learnedHit(q.t); return h ? () => answerLearned(h) : null; }
+
+  function startTeach(question, existing) {
+    if (!admin()) return say('Only the System Admin can teach me new answers. If I got something wrong, tap 👎 under my answer and the admin will see it. 🙏', { pose: 'concern' });
+    const d = { question: question ? String(question).trim() : '', answer: '', keywords: existing ? existing.keywords || '' : null, id: existing ? existing.id : null };
+    if (!d.id && d.question) { const same = LEARN.rows.find(r => norm(r.question).trim() === norm(d.question).trim()); if (same) { d.id = same.id; if (d.keywords == null) d.keywords = same.keywords || ''; } }
+    S.flow = { name: 'teach', data: d, step: '', handle: teachHandle };
+    say('<p>✍️ <b>Teach mode.</b> I\'ll remember what you tell me and give that answer to everyone who asks. (Type <i>cancel</i> to stop.)</p>', { pose: 'listen', fast: true });
+    teachNext();
+  }
+  function teachNext() {
+    const f = S.flow; if (!f || f.name !== 'teach') return; const d = f.data;
+    if (!d.question) { f.step = 'question'; return say('<p><b>1.</b> What question should I answer? Type it the way people would ask it.</p>', { pose: 'listen', hold: 0 }); }
+    if (!d.answer) { f.step = 'answer'; return say(`<p><b>2.</b> What should I reply to <b>“${escH(d.question)}”</b>?</p><p class="m-muted">Plain text. Links (https://…) become clickable. Press Shift+Enter for a new line.</p>`, { pose: 'listen', hold: 0 }); }
+    if (d.keywords == null) { f.step = 'keywords'; return say('<p><b>3.</b> Any other ways people might ask it? Separate them with commas, e.g. <i>leave policy, how many days off, annual leave</i>.</p>', { pose: 'listen', hold: 0, chips: [{ label: 'Skip', run: () => { d.keywords = ''; teachNext(); } }] }); }
+    f.step = 'confirm';
+    say(`<p>Here's what I'll learn:</p><ul><li><b>Question:</b> ${escH(d.question)}</li>${d.keywords ? `<li><b>Also when asked:</b> ${escH(d.keywords)}</li>` : ''}</ul><div class="maya-quote">${learnedHtml(d.answer)}</div>`,
+      { pose: 'think', hold: 0, chips: [{ label: '💾 Save answer', run: saveTeach, cls: 'solid' }, { label: '✏️ Rewrite the answer', run: () => { d.answer = ''; teachNext(); } }, { label: 'Cancel', run: () => { S.flow = null; say('Okay, nothing saved. 👍', { fast: true }); } }] });
+  }
+  function teachHandle(text, t) {
+    const f = S.flow, d = f.data, v = String(text).trim();
+    if (f.step === 'question') { if (v.length < 2) return say('Please type the question. 🙂', { hold: 0 }); d.question = v.slice(0, 300); return teachNext(); }
+    if (f.step === 'answer') { if (!v) return say('Please type the answer. 🙂', { hold: 0 }); d.answer = v.slice(0, 2000); return teachNext(); }
+    if (f.step === 'keywords') { d.keywords = /^ (skip|no|none|nope|na) $/.test(t) ? '' : v.slice(0, 600); return teachNext(); }
+    if (f.step === 'confirm') { if (/\b(yes|save|ok|okay|sure|yep|confirm|haan|ha)\b/.test(t)) return saveTeach(); if (/\b(no|cancel)\b/.test(t)) { S.flow = null; return say('Okay, nothing saved. 👍'); } return say('Shall I save it? Tap “Save answer” or type <i>yes</i>.', { hold: 0 }); }
+  }
+  async function saveTeach() {
+    const f = S.flow; if (!f || f.name !== 'teach') return; S.flow = null;
+    const d = f.data, sb = cloudLearn();
+    const row = { question: d.question, keywords: d.keywords || null, answer: d.answer };
+    if (sb) {
+      const now = new Date().toISOString();
+      const res = d.id ? await sb.from('maya_answers').update(Object.assign({ updated_at: now }, row)).eq('id', d.id) : await sb.from('maya_answers').insert([row]);
+      if (res.error) { S.flow = f; return say(`I couldn't save it: ${escH(res.error.message)}. Has the latest <code>supabase/maya.sql</code> been run?`, { pose: 'concern', chips: [{ label: 'Try again', run: saveTeach }] }); }
+    } else {
+      const l = lsGet('learned', []);
+      const i = d.id ? l.findIndex(x => x.id === d.id) : -1;
+      const rec = Object.assign({ id: d.id || 'l' + Date.now().toString(36), updated_at: new Date().toISOString() }, row);
+      if (i !== -1) l[i] = rec; else l.unshift(rec);
+      lsSet('learned', l.slice(0, 300));
+    }
+    await clearAsked(d.question);
+    await loadLearned(true);
+    say(`<p>✅ Learned! From now on, when someone asks <b>“${escH(d.question)}”</b>${d.keywords ? ' or something similar' : ''}, I'll give that answer.${sb ? '' : ' <span class="m-muted">(Saved in this browser only: sign in to share it with everyone.)</span>'}</p>`,
+      { pose: 'happy', chips: [{ label: '📝 Next unanswered question', run: showUnanswered }, { label: '📚 What I\'ve learned', run: showLearned }] });
+  }
+  /* Drop a question (and its near-identical copies) from the unanswered log. */
+  async function clearAsked(question) {
+    const k = norm(question).trim();
+    lsSet('unanswered', lsGet('unanswered', []).filter(x => norm(x.q).trim() !== k));
+    const sb = cloudLearn();
+    if (!sb || !admin()) return;
+    try {
+      const r = await sb.from('maya_questions').select('id,question').limit(1000);
+      const ids = (r.data || []).filter(x => norm(x.question).trim() === k).map(x => x.id);
+      if (ids.length) await sb.from('maya_questions').delete().in('id', ids);
+    } catch (e) { /* ignore */ }
+  }
+  async function showLearned() {
+    const rows = await loadLearned(true);
+    if (!rows.length) return ans('I haven\'t been taught any answers yet.' + (admin() ? ' Type <i>teach</i> to add one.' : ''), { pose: 'talk', chips: admin() ? [{ label: '➕ Teach me something', run: () => startTeach() }] : [] });
+    const items = rows.map(r => `<b>${escH(r.question)}</b>${r.keywords ? ` <span class="m-muted">(also: ${escH(r.keywords)})</span>` : ''}`);
+    const chips = admin() ? rows.slice(0, 4).map(r => ({ label: '🗑 Forget “' + (r.question.length > 28 ? r.question.slice(0, 26) + '…' : r.question) + '”', run: () => forgetLearned(r) }))
+      .concat([{ label: '➕ Teach something new', run: () => startTeach() }]) : [];
+    return ans(`<p>📚 Answers I've been taught (${rows.length}):</p>` + listHtml(items, 10) + (admin() ? '<p class="m-muted">To change one, ask me the question and tap “Edit this answer”.</p>' : ''), { pose: 'talk', chips: chips.concat(moreChip(items, 'Taught answers')) });
+  }
+  async function forgetLearned(r) {
+    if (!admin()) return;
+    const sb = cloudLearn();
+    if (sb) { const res = await sb.from('maya_answers').delete().eq('id', r.id); if (res.error) return say('I couldn\'t remove it: ' + escH(res.error.message), { pose: 'concern' }); }
+    else lsSet('learned', lsGet('learned', []).filter(x => x.id !== r.id));
+    await loadLearned(true);
+    say(`🗑 Forgotten: “${escH(r.question)}”.`, { pose: 'idle', fast: true, chips: [{ label: '📚 What I\'ve learned', run: showLearned }] });
+  }
+
+  /* ---------- 11. 👍 / 👎 on answers ---------- */
+  function fbHtml() { return '<div class="maya-fb" role="group" aria-label="Was this helpful?"><span>Helpful?</span><button type="button" data-fb="1" aria-label="Helpful" title="Helpful">👍</button><button type="button" data-fb="-1" aria-label="Not helpful" title="Not helpful">👎</button></div>'; }
+  async function vote(btn) {
+    const box = btn.closest('.maya-fb'), msg = btn.closest('.maya-msg');
+    if (!box || box.dataset.done) return;
+    box.dataset.done = '1';
+    const v = Number(btn.dataset.fb) > 0 ? 1 : -1, meta = (msg && msg._fb) || {};
+    box.innerHTML = '<span>' + (v > 0 ? '👍 Thanks!' : '👎 Noted, thanks.') + '</span>';
+    const answerText = msg ? msg.innerText.replace(/👍 Thanks!|👎 Noted, thanks\./g, '').replace(/\s+/g, ' ').trim().slice(0, 500) : '';
+    const rec = { question: String(meta.q || '').slice(0, 300), answer: answerText, vote: v, source: meta.src || '', page: currentPage() };
+    const l = lsGet('feedback', []); l.unshift(Object.assign({ at: new Date().toISOString() }, rec)); lsSet('feedback', l.slice(0, 300));
+    const c = cloudObj();
+    if (signedIn() && c.sb) { try { await c.sb.from('maya_feedback').insert([rec]); } catch (e) { /* table may not exist yet */ } }
+    if (v < 0) {
+      if (meta.q && meta.src !== 'fallback') logUnanswered(meta.q);
+      say('Sorry that didn\'t help. 😔 I\'ve noted it so the admin can teach me a better answer. Try asking in different words, or report it.', { pose: 'concern', chips: [{ label: '🛠 Tell the admin', run: () => startReport(meta.q ? 'MAYA gave an unhelpful answer to: "' + meta.q + '"' : '', { category: 'Suggestion / idea' }), cls: 'warn' }] });
+    }
+  }
+  async function showFeedback() {
+    let rows = null;
+    const c = cloudObj();
+    if (signedIn() && c.sb) {
+      if (!admin()) return say('Only the System Admin can see answer ratings. Thanks for rating my answers, though! 💙', { pose: 'happy' });
+      try { const r = await c.sb.from('maya_feedback').select('question,vote,source,created_at').order('created_at', { ascending: false }).limit(1000); if (!r.error) rows = r.data || []; } catch (e) { /* ignore */ }
+    }
+    if (!rows) rows = lsGet('feedback', []);
+    if (!rows.length) return ans('No ratings yet. Ratings appear as 👍 / 👎 under my answers.', { pose: 'talk' });
+    const up = rows.filter(r => r.vote > 0).length, down = rows.length - up;
+    const bad = {}, raw = {}; rows.filter(r => r.vote < 0 && r.question).forEach(r => { const k = norm(r.question).trim(); bad[k] = (bad[k] || 0) + 1; raw[k] = raw[k] || r.question; });
+    const keys = Object.keys(bad).sort((a, b) => bad[b] - bad[a]);
+    const items = keys.map(k => `“${escH(k)}”${bad[k] > 1 ? ` <b>×${bad[k]}</b>` : ''}`);
+    const pct = Math.round(up * 100 / rows.length);
+    const chips = admin() ? keys.slice(0, 4).map(k => ({ label: '✏️ Answer “' + (k.length > 34 ? k.slice(0, 32) + '…' : k) + '”', run: () => startTeach(raw[k]) })) : [];
+    return ans(`<p>📊 Answer ratings${signedIn() ? ' (all users)' : ' (this browser)'}: <b>${pct}% helpful</b>. That's 👍 ${up} · 👎 ${down} from ${plural(rows.length, 'rating')}.</p>`
+      + (items.length ? '<p>Questions people rated 👎:</p>' + listHtml(items, 8) : '<p>No 👎 ratings. 🎉</p>'),
+      { pose: pct >= 70 ? 'happy' : 'think', chips: chips.concat([{ label: '📝 Unanswered questions', run: showUnanswered }]).concat(moreChip(items, 'Questions rated 👎')) });
+  }
+
+  const KB = [kbFollow, kbLearned, kbDates, kbMine, kbSbu, kbPeople, kbRoles, kbProcess, kbStatus, kbPolicy];
   function kbAnswer(text, t, toks) {
     const q = { text, t, toks, date: parseDateQ(t) };
     for (const h of KB) { let fn = null; try { fn = h(q); } catch (e) { fn = null; } if (fn) { pose('think', 700); fn(); return true; } }
