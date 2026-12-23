@@ -360,7 +360,26 @@
 @keyframes mIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @keyframes mDot { 0%,60%,100% { transform: translateY(0); opacity: .45; } 30% { transform: translateY(-4px); opacity: 1; } }
 @keyframes mSpot { 0%,100% { outline-color: #f59e0b; } 50% { outline-color: rgba(245,158,11,.25); } }
-@media (prefers-reduced-motion: reduce) { .maya-av *, .maya-launch, .maya-panel, .maya-bubble { animation: none !important; } }
+/* voice */
+.maya-head .mh-spk .w1, .maya-head .mh-spk .w2 { opacity: .35; }
+.maya-head .mh-spk.on { background: rgba(255,255,255,.3); }
+.maya-head .mh-spk.on .w1, .maya-head .mh-spk.on .w2 { opacity: 1; }
+.maya-form .maya-mic { background: var(--surface-2, #eef2f7); color: var(--text, #0f172a); border: 1px solid var(--border-strong, #cbd5e1); }
+.maya-form .maya-mic.on { background: #e11d48; color: #fff; border-color: #e11d48; animation: mMic 1.2s ease-out infinite; }
+@keyframes mMic { 0% { box-shadow: 0 0 0 0 rgba(225,29,72,.55); } 100% { box-shadow: 0 0 0 12px rgba(225,29,72,0); } }
+/* on-screen walkthrough */
+.maya-ring { position: fixed; z-index: 2147483000; pointer-events: none; border-radius: 12px; border: 3px solid #f59e0b; box-shadow: 0 0 0 9999px rgba(15,23,42,.42), 0 0 18px 4px rgba(245,158,11,.7); transition: left .25s ease, top .25s ease, width .25s ease, height .25s ease; animation: mRing 1.4s ease-in-out infinite; }
+@keyframes mRing { 0%,100% { border-color: #f59e0b; } 50% { border-color: #fde68a; } }
+.maya-tip { position: fixed; z-index: 2147483001; background: var(--surface, #fff); color: var(--text, #0f172a); border-radius: 14px; box-shadow: 0 18px 50px rgba(15,23,42,.35); padding: 12px 14px 12px; font: 14px/1.45 system-ui, -apple-system, 'Segoe UI', sans-serif; border: 1px solid var(--border, #e2e8f0); transition: left .25s ease, top .25s ease; animation: mPop .25s ease-out; }
+.maya-tip .mt-h { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: var(--text-muted, #64748b); margin-bottom: 6px; }
+.maya-tip .mt-av { width: 30px; height: 30px; border-radius: 50%; overflow: hidden; flex: none; background: #dbeafe; }
+.maya-tip .mt-av svg, .maya-tip .mt-av canvas, .maya-tip .mt-av img { width: 100%; height: 100%; }
+.maya-tip .mt-b { margin: 0 0 10px; }
+.maya-tip .mt-btns { display: flex; gap: 6px; justify-content: flex-end; }
+.maya-tip .mt-btns button { border: 1px solid var(--border-strong, #cbd5e1); background: var(--surface-2, #f7f9fc); color: inherit; border-radius: 9px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+.maya-tip .mt-btns button.solid { background: var(--primary, #1d4ed8); border-color: var(--primary, #1d4ed8); color: #fff; }
+.maya-tip .mt-btns .mt-x { margin-right: auto; }
+@media (prefers-reduced-motion: reduce) { .maya-av *, .maya-launch, .maya-panel, .maya-bubble, .maya-ring, .maya-tip, .maya-mic { animation: none !important; transition: none !important; } }
 `;
 
   /* =====================================================================
@@ -528,7 +547,7 @@
       pose('talk', 0);
       const plain = html.replace(/<[^>]+>/g, '');
       const wait = opts.fast ? 250 : Math.min(1100, 320 + plain.length * 6);
-      setTimeout(() => { t.remove(); addBotNow(html, opts.chips, fb); pose(opts.pose || 'idle', opts.hold); res(); }, wait);
+      setTimeout(() => { t.remove(); addBotNow(html, opts.chips, fb); pose(opts.pose || 'idle', opts.hold); if (!opts.quiet) speak(html); res(); }, wait);
     }));
     return queue;
   }
@@ -558,19 +577,24 @@
     elPanel.innerHTML = `
       <div class="maya-head"><div class="mh-av">${avatarSVG()}</div>
         <div class="mh-t"><div class="mh-n">MAYA</div><div class="mh-s"><i></i>Marketing Assistant for Your Activities</div></div>
+        <button type="button" data-mh="speak" class="mh-spk" title="Read answers aloud" aria-label="Read answers aloud" aria-pressed="false"${TTS ? '' : ' hidden'}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path class="w1" d="M15.5 8.5a5 5 0 0 1 0 7"/><path class="w2" d="M19 5a10 10 0 0 1 0 14"/></svg></button>
         <button type="button" data-mh="reset" title="Start over" aria-label="Start a new conversation"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
         <button type="button" data-mh="close" title="Close" aria-label="Close MAYA"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>
       <div class="maya-log" role="log" aria-live="polite"></div>
       <div class="maya-quick"></div>
       <form class="maya-form" autocomplete="off"><textarea rows="1" placeholder="Ask MAYA… e.g. “where is my calendar?”" aria-label="Message MAYA"></textarea>
+        <button type="button" class="maya-mic" aria-label="Speak to MAYA" aria-pressed="false" title="Speak (tap again to stop)"${SR ? '' : ' hidden'}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v5"/></svg></button>
         <button type="submit" aria-label="Send"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4z"/></svg></button></form>
-      <div class="maya-foot">Works offline · rule-based · no AI model</div>`;
+      <div class="maya-foot">Works offline · rule-based · no AI model · English, বাংলা, Banglish</div>`;
     document.body.appendChild(elPanel); document.body.appendChild(elBubble); document.body.appendChild(elLaunch);
     elLog = qs('.maya-log', elPanel); elInput = qs('textarea', elPanel);
     elLog.addEventListener('click', onLogClick);
     qs('.maya-quick', elPanel).addEventListener('click', onLogClick);
-    elPanel.addEventListener('click', e => { const b = e.target.closest('[data-mh]'); if (!b) return; if (b.dataset.mh === 'close') closePanel(); else restart(); });
+    elPanel.addEventListener('click', e => { const b = e.target.closest('[data-mh]'); if (!b) return; if (b.dataset.mh === 'close') closePanel(); else if (b.dataset.mh === 'speak') setSpeak(!VOICE.speak); else restart(); });
+    elMic = qs('.maya-mic', elPanel); elSpk = qs('.mh-spk', elPanel);
+    elMic.addEventListener('click', listen);
+    setSpeak(VOICE.speak, true);
     qs('form', elPanel).addEventListener('submit', e => { e.preventDefault(); send(); });
     elInput.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
     elInput.addEventListener('input', () => { elInput.style.height = 'auto'; elInput.style.height = Math.min(90, elInput.scrollHeight) + 'px'; if (elInput.value.length === 1) pose('listen', 2500); });
@@ -601,7 +625,7 @@
     loadLearned();
     setTimeout(() => elInput.focus(), 60);
   }
-  function closePanel() { S.open = false; elPanel.hidden = true; elLaunch.setAttribute('aria-expanded', 'false'); pose('idle'); elLaunch.focus(); }
+  function closePanel() { hush(); if (VOICE.rec) { try { VOICE.rec.abort(); } catch (e) { /* ignore */ } } S.open = false; elPanel.hidden = true; elLaunch.setAttribute('aria-expanded', 'false'); pose('idle'); elLaunch.focus(); }
   function closePanelOnMobile() { if (window.innerWidth <= 720 && S.open) { S.open = false; elPanel.hidden = true; } }
   function toggle() { if (S.open) closePanel(); else openPanel(); }
   function restart() { S.flow = null; S.acts = {}; elLog.innerHTML = ''; renderQuick(); welcome(true); }
@@ -623,6 +647,7 @@
   }
 
   function send() {
+    if (VOICE.rec) { try { VOICE.rec.stop(); } catch (e) { /* ignore */ } return; }
     const text = elInput.value.trim();
     if (!text) return;
     elInput.value = ''; elInput.style.height = 'auto';
@@ -652,15 +677,20 @@
     { chips: mainChips(), pose: 'happy', hold: 2500, fast: true });
   }
 
+  const BN_YESNO = { ha: 'yes', haa: 'yes', hya: 'yes', hyaa: 'yes', hae: 'yes', ji: 'yes', jee: 'yes', thik: 'yes', 'thik ache': 'yes', 'হ্যাঁ': 'yes', 'হ্যা': 'yes', 'জি': 'yes', 'ঠিক আছে': 'yes', na: 'no', naa: 'no', 'না': 'no', batil: 'cancel', 'batil koro': 'cancel', 'বাতিল': 'cancel', 'বাতিল করো': 'cancel' };
   function respond(text) {
+    const orig = text;
+    const yn = BN_YESNO[nfc(String(text)).trim().toLowerCase()];
+    const bn = yn || toEnglish(text);
+    if (bn && (!S.flow || yn || bn.split(' ').length <= 4)) text = bn;
     const t = norm(text), toks = t.trim().split(' ').filter(Boolean);
     if (S.flow) {
       if (/^ (cancel|stop|quit|exit|nevermind|never mind|abort) $/.test(t)) { S.flow = null; say('No problem — cancelled. Anything else?', { chips: mainChips(), pose: 'idle' }); return; }
       S.fbQ = null; S.flow.handle(text, t); return;
     }
-    S.fbQ = text; S.fbSrc = 'answer';
+    S.fbQ = orig; S.fbSrc = 'answer';
     loadLearned();
-    const L = learnedHit(t);
+    const L = learnedHit(t) || (orig !== text ? learnedHit(norm(orig)) : null);
     if (L && L.s >= .85) { S.lastText = text; return answerLearned(L); }
     const g = glossaryHit(t);
     if (g) { S.fbSrc = 'glossary'; return say(`<p>📖 <b>${escH(g.term)}</b> — ${escH(g.meaning)}</p>`, { pose: 'happy', chips: [{ label: '📚 Open the glossary', run: () => go('reference') }] }); }
@@ -668,9 +698,14 @@
     const bi = intents[0] || { k: '', s: 0 }, bp = places[0] || { s: 0 };
     const navCue = NAV_CUE.test(t);
     pose('think', 900);
-    S.lastText = text;
-    let doFn = null; try { doFn = kbDo({ text, t, toks }); } catch (e) { doFn = null; }
+    S.lastText = orig;
+    const q0 = { text, t, toks };
+    let early = null; try { early = kbVoice(q0) || kbWalk(q0) || kbFollowUp(q0); } catch (e) { early = null; }
+    if (early) { S.fbSrc = 'kb'; return early(); }
+    let doFn = null; try { doFn = kbDo(q0); } catch (e) { doFn = null; }
     if (doFn) { S.fbQ = null; return doFn(); }
+    let srch = null; try { srch = kbSearch(q0) || kbDay(q0); } catch (e) { srch = null; }
+    if (srch) return srch();
     if (navCue && bp.s >= 2) { S.fbSrc = 'place'; return answerPlace(bp, places); }
     if (bi.k === 'report' && bi.s >= 2 && !(navCue && bp.s >= 1.4)) return startReport(text);
     S.fbSrc = 'kb';
@@ -731,7 +766,11 @@
       <li><b>Roles & processes</b> — “who is accountable for …”, “KPIs of a brand manager”, “what is C3”, “reserved decisions”</li>
       <li><b>Brands & status</b> — “custodian for AAFL”, “open risks”, “our objectives”, “who owns Power BI”</li>
       <li><b>Rules & dates</b> — “can I use currency?”, “level 2 crisis”, “is 16 Dec a holiday?”, “working days left”</li>
-      <li><b>Problems</b> — “report a problem”, “my reports”${admin() && signedIn() ? ', “show reports” (admin)' : ''}</li>
+      <li><b>Show me how</b> — “show me how to add an activity”, “walk me through calling a meeting”: I light up each button on screen</li>
+      <li><b>Search your work</b> — “find activities about Eid in March”, “what did I do last week?”, “search vendor”</li>
+      <li><b>Voice</b> — tap 🎙 to speak, 🔈 to hear my answers (“voice Bangla” for Bangla)</li>
+      <li><b>বাংলা / Banglish</b> — “amar aj ki kaj”, “আজ আমার কাজ কী”, “calendar kothay”</li>
+      <li><b>Problems</b> — “report a problem”, “what happened to my report?”${admin() && signedIn() ? ', “show reports” (admin)' : ''}</li>
       ${admin() ? '<li><b>Teach me</b> (admin) — “teach”, “unanswered questions”, “what have you learned”, “answer ratings”</li>' : ''}</ul>
       <p class="m-muted">Tap 👍 or 👎 under an answer to tell me if it helped.</p>`, { chips: mainChips(), pose: 'point' });
   }
@@ -1426,6 +1465,7 @@
       chips: [
         { label: '🎬 Take the guided tour', run: () => { if (has('tourStart')) { closePanel(); tourStart(); } else basics(0); }, cls: 'solid' },
         { label: '💬 5 basics, here in chat', run: () => basics(0) },
+        { label: '🎯 Show me how to…', run: walkMenu },
         { label: '🔑 What can my role see?', run: explainRole }
       ], pose: 'wave' });
   }
@@ -1683,7 +1723,8 @@
     (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => say('Copied to the clipboard. 📋', { fast: true, pose: 'happy' }), () => say('Copy didn\'t work in this browser — please select and copy it from above.', { fast: true }));
   }
   const ST_REP = { open: '🟡 Open', in_progress: '🔵 In progress', resolved: '✅ Resolved' };
-  async function showMyReports() {
+  async function showMyReports(viaFollow) {
+    if (!viaFollow && signedIn() && cloudObj().sb) return followUp('');
     let list = [];
     const c = cloudObj();
     if (signedIn() && c.sb) {
@@ -1702,14 +1743,14 @@
       return say(l.length ? `<p>Reports saved in this browser:</p><ul>${l.slice(0, 10).map(x => `<li><b>${escH(x.ticket)}</b> · ${escH(x.category)} · ${escH(x.urgency)} — ${escH(x.description)}</li>`).join('')}</ul>` : 'No reports are saved in this browser.', { pose: 'talk' });
     }
     let res;
-    try { res = await c.sb.from('maya_reports').select('id,ticket,name,category,urgency,page,description,status,created_at').neq('status', 'resolved').order('created_at', { ascending: false }).limit(12); } catch (e) { res = { error: e }; }
+    try { res = await c.sb.from('maya_reports').select('id,ticket,name,category,urgency,page,description,status,admin_note,created_at').neq('status', 'resolved').order('created_at', { ascending: false }).limit(12); } catch (e) { res = { error: e }; }
     if (res.error) return say('I couldn\'t read the report list. Has <code>supabase/maya.sql</code> been run in Supabase?', { pose: 'concern' });
     const rows = res.data || [];
     if (!rows.length) return say('🎉 No open problem reports. All clear!', { pose: 'happy' });
     const urgentFirst = rows.sort((a, b) => (a.urgency === 'urgent' ? 0 : 1) - (b.urgency === 'urgent' ? 0 : 1));
     say(`<p>${plural(rows.length, 'open report')}:</p><ul class="maya-tasks">${urgentFirst.map(x => `<li><span class="t-dot" style="background:${x.urgency === 'urgent' ? '#e11d48' : x.urgency === 'low' ? '#16a34a' : '#f59e0b'}"></span>
-      <span class="t-txt"><b>${escH(x.ticket)}</b> · ${escH(x.category)} — ${escH(x.description)}<small>${escH(x.name || '')} · ${escH(x.page || '')} · ${escH(new Date(x.created_at).toLocaleString())} · ${escH(ST_REP[x.status] || x.status)}</small></span>
-      ${x.status === 'open' ? `<button type="button" data-maya="${act(() => adminSet(x, 'in_progress'))}">Take</button>` : ''}<button type="button" class="ok" data-maya="${act(() => adminSet(x, 'resolved'))}">Resolve</button></li>`).join('')}</ul>`, { pose: 'point' });
+      <span class="t-txt"><b>${escH(x.ticket)}</b> · ${escH(x.category)} — ${escH(x.description)}<small>${escH(x.name || '')} · ${escH(x.page || '')} · ${escH(new Date(x.created_at).toLocaleString())} · ${escH(ST_REP[x.status] || x.status)}${x.admin_note ? ' · 💬 ' + escH(x.admin_note) : ''}</small></span>
+      <button type="button" data-maya="${act(() => startReply(x))}">Reply</button>${x.status === 'open' ? `<button type="button" data-maya="${act(() => adminSet(x, 'in_progress'))}">Take</button>` : ''}<button type="button" class="ok" data-maya="${act(() => adminSet(x, 'resolved'))}">Resolve</button></li>`).join('')}</ul>`, { pose: 'point' });
   }
   async function adminSet(x, status) {
     const c = cloudObj();
@@ -2040,6 +2081,475 @@
   }
 
   /* =====================================================================
+     6i. Bangla and Banglish — "amar aj ki kaj", "calendar kothay",
+         "আজ আমার কাজ কী" are turned into the English phrases MAYA already
+         understands, before anything else reads the message
+     ===================================================================== */
+  const BN_DIG = '০১২৩৪৫৬৭৮৯';
+  const nfc = s => (s.normalize ? s.normalize('NFC') : s);
+  /* whole phrases first (longest wins), then single words */
+  const BN_PHRASES = [
+    ['kaj korche na|kaj kore na|kaj korena|kaj korchena|cholche na|cholchena|কাজ করছে না|কাজ করে না|চলছে না', 'is not working problem'],
+    ['amar report er ki holo|report er ki holo|report ki holo|report er khobor|report er update|রিপোর্টের কী হলো|রিপোর্টের কি হলো|রিপোর্ট কী হলো', 'what happened to my report'],
+    ['ami ki korlam|ami ki korechi|ki ki korlam|ki kaj korlam|ki kaj korechi|আমি কী করলাম|আমি কি করলাম|কী কাজ করলাম|কি কাজ করেছি', 'what did i do'],
+    ['amar boss ke|amar supervisor ke|amar boss k|boss ke|আমার বস কে|আমার সুপারভাইজার কে', 'who is my supervisor'],
+    ['meeting dako|meeting daki|meeting dao|meeting dite chai|meeting call koro|meeting set koro|meeting korbo|meeting dakte chai|meeting arrange koro|মিটিং ডাকো|মিটিং ডাক|মিটিং দাও|মিটিং কল করো|মিটিং কল কর|মিটিং করব|মিটিং করবো|মিটিং সেট করো', '\u0001meet'],
+    ['amar meeting|meeting gulo|meeting ache|kono meeting|আমার মিটিং|মিটিং আছে|মিটিংগুলো', 'my meetings'],
+    ['chuti nibo|chuti chai|chutir abedon|chuti nite chai|leave nibo|ছুটি নেব|ছুটি নিব|ছুটি চাই|ছুটির আবেদন', 'how do i ask for leave'],
+    ['chuti kobe|porer chuti|next chuti|ছুটি কবে|পরের ছুটি', 'next holiday'],
+    ['ei soptah|ei shoptaho|ei soptahe|ei week|ei sopta|এই সপ্তাহ|এই সপ্তাহে', 'this week'],
+    ['agami soptah|porer soptah|next soptah|আগামী সপ্তাহ|পরের সপ্তাহ', 'next week'],
+    ['gotokal|gotokaal|goto kal|গতকাল', 'yesterday'],
+    ['add koro|add kor|add korbo|add kore dao|jog koro|jog kor|jukto koro|jog kore dao|যোগ করো|যোগ কর|যোগ করে দাও|অ্যাড করো|এড করো', '\u0001add'],
+    ['shuru korchi|suru korchi|shuru koro|suru koro|start korchi|start koro|শুরু করছি|শুরু করো|শুরু কর', '\u0001start'],
+    ['sesh hoyeche|shesh hoyeche|sesh korechi|shesh korechi|hoye geche|kore felechi|done koro|sesh|shesh|শেষ হয়েছে|শেষ করেছি|হয়ে গেছে|শেষ', 'done'],
+    ['khuje dao|khujo|khojo|search koro|খুঁজে দাও|খোঁজো|খুঁজো', '\u0001search'],
+    ['dekhao|dekhan|dekhaw|dekhaben|dekhte chai|দেখাও|দেখান|দেখতে চাই', 'show'],
+    ['kon jaygay|kothay|kothai|kotha|কোথায়|কোন জায়গায়', 'where is'],
+    ['kivabe|kibhabe|kivabey|kemne|kemone|কিভাবে|কীভাবে|কেমনে', 'how do i'],
+    ['help koro|sahajjo|shahajjo|sahajjo koro|সাহায্য করো|সাহায্য', 'help'],
+    ['somossa|shomossha|somossha|shomossa|সমস্যা', 'problem'],
+    ['assalamu alaikum|assalamualaikum|salam|আসসালামু আলাইকুম|সালাম|হ্যালো', 'hello'],
+    ['dhonnobad|dhonyobad|ধন্যবাদ', 'thanks']
+  ].map(([k, v]) => [k.split('|').map(nfc).sort((a, b) => b.length - a.length), v]);
+  const BN_WORDS = {
+    amar: 'my', amr: 'my', ami: 'i', ki: 'what', kii: 'what', kaj: 'tasks', kaaj: 'tasks', kam: 'tasks', aj: 'today', aaj: 'today', ajke: 'today', aajke: 'today',
+    kal: 'tomorrow', kalke: 'tomorrow', agamikal: 'tomorrow', agamikaal: 'tomorrow', ar: 'and', ebong: 'and', ekhon: 'now', baki: 'overdue', bakee: 'overdue',
+    chuti: 'holiday', soptah: 'week', shoptaho: 'week', mash: 'month', mas: 'month', ei: 'this', gulo: '', ta: '', ti: '', er: '', te: '', ache: '', ase: '', koto: 'how many',
+    'আজ': 'today', 'আজকে': 'today', 'আমার': 'my', 'আমি': 'i', 'কাজ': 'tasks', 'কী': 'what', 'কি': 'what', 'কাল': 'tomorrow', 'কালকে': 'tomorrow', 'আগামীকাল': 'tomorrow',
+    'বাকি': 'overdue', 'ছুটি': 'holiday', 'সপ্তাহ': 'week', 'মাস': 'month', 'এই': 'this', 'এবং': 'and', 'আর': 'and', 'এখন': 'now', 'কত': 'how many',
+    'ক্যালেন্ডার': 'calendar', 'মিটিং': 'meeting', 'রিপোর্ট': 'report', 'টাস্ক': 'task', 'এভিডেন্স': 'evidence', 'প্রমাণ': 'evidence', 'নোটিফিকেশন': 'notifications',
+    'স্কোরকার্ড': 'scorecard', 'ড্যাশবোর্ড': 'dashboard', 'ব্র্যান্ড': 'brand', 'ক্রিয়েটিভ': 'creative', 'ডিজিটাল': 'digital', 'দল': 'team', 'টিম': 'team',
+    'অ্যাক্টিভিটি': 'activity', 'কর্মসূচি': 'activity', 'পেজ': 'page', 'গ্লসারি': 'glossary', 'ছুটির': 'holiday', 'ঘণ্টা': 'hours', 'ঘন্টা': 'hours'
+  };
+  Object.keys(BN_WORDS).forEach(k => { const n = nfc(k); if (n !== k) BN_WORDS[n] = BN_WORDS[k]; });
+  const BN_SUFFIX = ['গুলো', 'গুলি', 'টায়', 'টার', 'টা', 'টি', 'কে', 'তে', 'ের', 'এর', 'র', 'ে', 'য়'].map(nfc);
+  const hasBn = s => /[\u0980-\u09ff]/.test(s);
+  const BANGLISH_CUE = /\b(amar|amr|ami|kaj|kaaj|kothay|kothai|kivabe|kibhabe|dekhao|koro|korbo|korchi|korlam|ajke|aajke|gotokal|agamikal|dhonnobad|somossa|shomossha|chuti|soptah|meeting dako|sesh|shesh|khojo|ghonta|bikel|sokal|dupur|sathe|shathe)\b/;
+  /* returns the English reading of a Bangla / Banglish message, or '' when it is already English */
+  function toEnglish(raw) {
+    let s = nfc(String(raw || '')).toLowerCase();
+    if (!hasBn(s) && !BANGLISH_CUE.test(s)) return '';
+    s = s.replace(/[০-৯]/g, d => String(BN_DIG.indexOf(d)));
+    s = ' ' + s.replace(/[।?!,]+/g, ' ').replace(/\s+/g, ' ').trim() + ' ';
+    /* "2 ghontar jonno" → "for 2 hours"; "3tay", "৩টায়", "3 tar somoy" → "at 3"; bikel / dupur / rat → pm */
+    s = s.replace(/ (\d+(?:\.\d+)?) ?(ghontar|ghonta|ghanta|ঘণ্টার|ঘন্টার|ঘণ্টা|ঘন্টা)( er| r)?( jonno| জন্য)? /g, ' for $1 hours ');
+    s = s.replace(/ (\d+(?:\.\d+)?) ?(minit|minute|মিনিট)(er|এর)?( jonno| জন্য)? /g, ' for $1 minutes ');
+    const pm = /(^| )(bikel|bikal|dupur|sondha|shondha|rat|raat|বিকেল|বিকাল|দুপুর|সন্ধ্যা|রাত)( e| এ)?(?= )/.test(s), am = /(^| )(sokal|shokal|সকাল)( e| এ)?(?= )/.test(s);
+    s = s.replace(/(^| )(bikel|bikal|dupur|sondha|shondha|rat|raat|sokal|shokal|বিকেল|বিকাল|দুপুর|সন্ধ্যা|রাত|সকাল)( e| এ)?(?= )/g, ' ');
+    s = s.replace(/ (\d{1,2})(?:[:.](\d{2}))? ?(tay|tai|tar somoy|tar shomoy|ta|টায়|টার সময়|টা)(?= )/g, (m, h, mm) => ' at ' + h + (mm ? ':' + mm : '') + (pm ? 'pm' : am ? 'am' : '') + ' ');
+    /* "brand ar maksud er sathe" → "with brand and maksud" */
+    s = s.replace(/ ([^ ]+(?: (?:ar|and|o|আর|ও|এবং) [^ ]+)*?)(?: (?:er|r|এর))? (sathe|shathe|sathey|songe|shonge|সাথে|সঙ্গে) /g, ' with $1 ');
+    BN_PHRASES.forEach(([alts, rep]) => { alts.forEach(a => { s = s.split(' ' + a + ' ').join(' ' + rep + ' '); }); });
+    s = s.split(' ').map(w => {
+      if (!w) return w;
+      if (Object.prototype.hasOwnProperty.call(BN_WORDS, w)) return BN_WORDS[w];
+      if (hasBn(w)) { for (const suf of BN_SUFFIX) { if (w.length > suf.length + 1 && w.endsWith(suf)) { const b = w.slice(0, -suf.length); if (BN_WORDS[b] != null) return BN_WORDS[b]; } } }
+      return w;
+    }).join(' ');
+    /* verbs said last in Bangla go first in English: "budget review kal add" → "add budget review tomorrow" */
+    const front = { '\u0001meet': 'call a meeting', '\u0001add': 'add', '\u0001start': 'start', '\u0001search': 'search' };
+    Object.keys(front).forEach(k => { if (s.indexOf(' ' + k + ' ') !== -1) s = ' ' + front[k] + ' ' + s.split(' ' + k + ' ').join(' ') + ' '; });
+    s = s.replace(/\s+/g, ' ').trim();
+    return s;
+  }
+
+  /* =====================================================================
+     6j. Voice — talk to MAYA with the mic, and she reads her answers
+         aloud (the browser's own speech tools; her jaw moves as she talks)
+     ===================================================================== */
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const TTS = 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
+  const VOICE = { rec: null, speak: lsGet('speak', false), lang: lsGet('voiceLang', 'en-US') };
+  let elMic = null, elSpk = null;
+  const PH = 'Ask MAYA… e.g. “where is my calendar?”';
+  function speakable(html) {
+    const d = document.createElement('div'); d.innerHTML = String(html).replace(/<li>/g, '<li>. ').replace(/<\/p>/g, '. </p>');
+    let s = (d.textContent || '').replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}]/gu, ' ').replace(/https?:\/\/\S+/g, 'the link').replace(/([.:;,!?])\s*\.(?=\s|$)/g, '$1').replace(/\s+/g, ' ').trim();
+    if (s.length > 360) { const cut = s.slice(0, 360); const p = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('? '), cut.lastIndexOf('! ')); s = (p > 120 ? cut.slice(0, p + 1) : cut + '…'); }
+    return s;
+  }
+  function pickVoice(lang) {
+    const vs = (TTS && speechSynthesis.getVoices()) || [];
+    const base = lang.slice(0, 2);
+    const pool = vs.filter(v => v.lang && v.lang.toLowerCase().indexOf(base) === 0);
+    return pool.find(v => /female|zira|samantha|susan|hazel|libby|sonia|aria|jenny|natasha|google uk english female|tanishaa|nabanita/i.test(v.name)) || pool.find(v => /en-gb|en-in/i.test(v.lang)) || pool[0] || null;
+  }
+  function speak(html, force) {
+    if (!VOICE.speak || !TTS || (!S.open && !force)) return;
+    const txt = speakable(html); if (!txt) return;
+    const u = new SpeechSynthesisUtterance(txt);
+    u.lang = hasBn(txt) ? 'bn-BD' : 'en-GB';
+    const v = pickVoice(u.lang); if (v) { u.voice = v; u.lang = v.lang; }
+    u.rate = 1.03; u.pitch = 1.1;
+    u.onstart = () => pose('talk', 0);
+    u.onend = u.onerror = () => { setTimeout(() => { if (!speechSynthesis.speaking) pose('idle'); }, 60); };
+    try { speechSynthesis.speak(u); } catch (e) { /* ignore */ }
+  }
+  function hush() { if (TTS) { try { speechSynthesis.cancel(); } catch (e) { /* ignore */ } } }
+  function setSpeak(on, quiet) {
+    VOICE.speak = !!on; lsSet('speak', VOICE.speak);
+    if (!on) hush();
+    if (elSpk) { elSpk.setAttribute('aria-pressed', on ? 'true' : 'false'); elSpk.title = on ? 'Reading answers aloud — tap to mute' : 'Read answers aloud'; elSpk.classList.toggle('on', !!on); }
+    if (!quiet) say(on ? (TTS ? '🔊 I\'ll read my answers aloud. Say or type “mute” to stop.' : 'Sorry, this browser can\'t read text aloud.') : '🔇 Okay, I\'ll stay quiet.', { fast: true, pose: on ? 'happy' : 'idle', noFb: true });
+  }
+  function setVoiceLang(lang) {
+    VOICE.lang = lang; lsSet('voiceLang', lang);
+    say(lang === 'bn-BD' ? '🎙 ঠিক আছে! Tap the mic and speak in <b>Bangla</b>. I\'ll understand most everyday phrases.' : '🎙 Okay — the mic now listens in <b>English</b>.', { fast: true, pose: 'happy', noFb: true });
+  }
+  function listen() {
+    if (!SR) return say('Voice input isn\'t available in this browser. Chrome or Edge on a computer or Android phone support it. 🎙', { pose: 'concern', noFb: true });
+    if (VOICE.rec) { try { VOICE.rec.stop(); } catch (e) { /* ignore */ } return; }
+    if (!lsGet('micNote', false)) { lsSet('micNote', true); say('<p>🎙 Speak now. A note: the browser turns speech into text with its own online service (in Chrome, Google\'s). The MMS doesn\'t keep any recording.</p><p class="m-muted">Say “voice Bangla” to talk in Bangla.</p>', { fast: true, noFb: true }); }
+    hush();
+    const r = new SR(); r.lang = VOICE.lang; r.interimResults = true; r.maxAlternatives = 1; r.continuous = false;
+    VOICE.rec = r; let final = '';
+    elMic.classList.add('on'); elMic.setAttribute('aria-pressed', 'true'); elInput.placeholder = VOICE.lang === 'bn-BD' ? 'শুনছি…' : 'Listening…'; pose('listen', 0);
+    r.onresult = e => { let interim = ''; for (let i = e.resultIndex; i < e.results.length; i++) { const tr = e.results[i][0].transcript; if (e.results[i].isFinal) final += tr; else interim += tr; } elInput.value = (final + interim).trim(); };
+    r.onerror = e => {
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') say('I can\'t use the microphone. Allow it for this site (the 🔒 icon by the address), then tap the mic again.', { pose: 'concern', noFb: true });
+      else if (e.error === 'no-speech') say('I didn\'t hear anything. Tap the 🎙 and try again.', { fast: true, noFb: true });
+      else if (e.error === 'network') say('Voice input needs an internet connection. You can still type. 🙂', { fast: true, noFb: true });
+    };
+    r.onend = () => { VOICE.rec = null; elMic.classList.remove('on'); elMic.setAttribute('aria-pressed', 'false'); elInput.placeholder = PH; pose('idle'); if (elInput.value.trim()) send(); };
+    try { r.start(); } catch (e) { VOICE.rec = null; elMic.classList.remove('on'); }
+  }
+  function kbVoice(q) {
+    const t = q.t;
+    if (/\b(mute|stop (talking|speaking|reading)|be quiet|silent|dont (talk|speak|read)|read aloud off|voice off|sound off)\b/.test(t)) return () => { S.fbQ = null; setSpeak(false); };
+    if (/\b(read (it |that |answers |your answers )?(aloud|out loud|out)|speak to me|talk to me|voice on|sound on|read aloud on|unmute|say it)\b/.test(t)) return () => { S.fbQ = null; setSpeak(true); };
+    if (/\b(voice|mic|microphone|speak|listen|talk)( in)? (bangla|bengali|bangla te)\b|\b(bangla|bengali) (voice|mic)\b/.test(t)) return () => { S.fbQ = null; setVoiceLang('bn-BD'); };
+    if (/\b(voice|mic|microphone|speak|listen|talk)( in)? english\b|\benglish (voice|mic)\b/.test(t)) return () => { S.fbQ = null; setVoiceLang('en-US'); };
+    if (/\b(can i|how do i|how to) (talk|speak) (to|with) (you|maya)\b|\bvoice (input|chat)\b|\buse (the )?mic\b/.test(t)) return () => { S.fbQ = null; say(`<p>${SR ? 'Yes! Tap the 🎙 next to the message box and speak. I send it when you stop.' : 'This browser can\'t take voice input. Chrome or Edge can.'}</p><p>${TTS ? 'To hear my answers, tap the 🔈 at the top of this chat or say “read aloud”.' : ''}</p><p class="m-muted">Say “voice Bangla” or “voice English” to switch the mic\'s language.</p>`, { pose: 'happy' }); };
+    return null;
+  }
+
+  /* =====================================================================
+     6k. Show me how — MAYA walks through a task on screen, lighting up
+         each button and field in turn, with Next / Back / End
+     ===================================================================== */
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const visible = el => !!(el && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden');
+  function firstVisible(sel) { return qsa(sel).find(visible) || null; }
+  function field(name) { const el = qs('#modalForm [name="' + name + '"]'); return el ? (el.closest('.field, .check-field') || el) : null; }
+  const modalOpen = () => !!qs('#modalRoot .modal-overlay');
+  function openIfClosed(sel) { return () => { if (!qs('#modalForm')) { const b = firstVisible(sel); if (b) b.click(); } }; }
+  function closeIfOpen() { if (modalOpen() && has('closeModal')) closeModal(); }
+  const myCal = () => !signedIn() || !has('currentProfileName') || !cloudObj().me || currentProfileName() === cloudObj().me.name;
+  const WALKS = [
+    { k: 'activity', t: 'add an activity', kw: ['add activity', 'add an activity', 'new activity', 'add a task', 'add task', 'new task', 'create activity', 'log activity', 'log work', 'plan an activity', 'add work', 'activity', 'calendar entry'],
+      steps: [
+        { view: 'calendar', close: true, sel: '[data-action="add-calendar"]', b: 'Press <b>+ Activity</b> on your Calendar (also on My Tasks and the Control Tower).' },
+        { pre: openIfClosed('[data-action="add-calendar"]'), sel: () => field('activity'), b: 'Pick a task from your job description, or type a new one.' },
+        { sel: () => field('timeline'), b: '<b>Single date</b>, or a start → end range for longer work.' },
+        { sel: () => field('date'), b: 'The day it happens.' },
+        { sel: () => field('frequency'), b: 'Does it repeat? Once, daily, weekly or monthly.' },
+        { sel: () => field('hours'), b: 'Hours it takes. Aim for 8–10 hours per working day (Sun–Thu).' },
+        { sel: () => field('category'), b: '<b>Innovative ✦</b> for new ideas, <b>Repetitive</b> for routine work.' },
+        { sel: () => field('signoff'), b: 'Who signs it off when it\'s done. Usually your supervisor.' },
+        { sel: '#modalForm [type="submit"]', b: 'Press <b>Add activity</b> to save. It shows on your calendar straight away. 🎉' }
+      ] },
+    { k: 'done', t: 'mark a task done and add evidence', kw: ['mark done', 'mark as done', 'complete a task', 'mark complete', 'evidence', 'add evidence', 'attach evidence', 'upload evidence', 'proof', 'finish a task', 'status'],
+      steps: [
+        { view: 'calendar', close: true, sel: '.cal-day.today, .cal-day', b: 'Click a day on the calendar (today is highlighted) to open its activities.' },
+        { pre: () => { if (!modalOpen() && has('openCalendarDay')) openCalendarDay(today()); }, sel: '#modalRoot .modal select', b: 'Change the status here: <b>In progress</b> while you work, <b>Done</b> when it\'s finished.' },
+        { sel: '#modalRoot [data-action="edit-calendar"]', b: 'Press ✏️ to open the activity. Add the <b>evidence</b> (a link or a short note) and save. Done work with evidence scores best.' }
+      ] },
+    { k: 'meeting', t: 'call a meeting', when: () => !!window.MEET, kw: ['call a meeting', 'meeting', 'set up a meeting', 'invite people', 'zoom', 'google meet', 'schedule a meeting'],
+      steps: [
+        { view: 'meetings', close: true, sel: '[data-action="meet-new"]', b: 'On <b>Meetings</b> (or the 🔔 bell\'s Meetings tab), press <b>Call a meeting</b>. You can also just ask me: “call a meeting”.' },
+        { pre: openIfClosed('[data-action="meet-new"]'), sel: () => field('title'), b: 'Give it a title.' },
+        { sel: () => field('date'), b: 'The day, then the start time and how long it runs.' },
+        { sel: () => field('link'), b: 'Paste the <b>Google Meet or Zoom</b> link. Create the meeting there first.' },
+        { sel: () => field('fns') || field('agenda'), b: 'Invite whole functions…' },
+        { sel: () => field('people') || field('agenda'), b: '…and/or individual people. Anyone can invite anyone.' },
+        { sel: '#modalForm [type="submit"]', b: 'Press <b>Send invites</b>. Everyone gets a notification and the meeting lands in their calendar. 🎥' }
+      ] },
+    { k: 'assign', t: 'assign a task', when: () => has('canAssignTasks') && canAssignTasks(), kw: ['assign a task', 'assign task', 'assign activity', 'give a task', 'delegate', 'task order', 'assign work'],
+      steps: [
+        { view: 'calendar', close: true, sel: '[data-action="assign-task"]', b: 'Press <b>Assign task</b> on your Calendar.' },
+        { pre: openIfClosed('[data-action="assign-task"]'), sel: () => field('fns') || field('task'), b: 'Choose whole functions…' },
+        { sel: () => field('people') || field('task'), b: '…or individual people in your team.' },
+        { sel: '#modalForm [type="submit"]', b: 'Send it. They accept it under the 🔔 bell, and it goes into their calendar.' }
+      ] },
+    { k: 'leave', t: 'ask for leave or movement', when: () => signedIn() && !guest(), kw: ['leave', 'ask for leave', 'apply for leave', 'take leave', 'day off', 'movement', 'official tour', 'out station'],
+      steps: [
+        { close: true, pre: () => { if (has('cuTrayToggle')) cuTrayToggle(false); }, sel: '#cloudUser .cu-chip, #cloudUser', b: 'Your name at the top right opens your account menu.' },
+        { pre: () => { if (!firstVisible('#cuTray [data-action="leave-new"]') && has('cuTrayToggle')) cuTrayToggle(true); }, sel: '#cuTray [data-action="leave-new"], [data-action="leave-new"]', b: 'Press here to ask for <b>leave</b>. Your approver is notified.' },
+        { pre: () => { if (!firstVisible('#cuTray [data-action="movement-new"]') && has('cuTrayToggle')) cuTrayToggle(true); }, sel: '#cuTray [data-action="movement-new"], [data-action="movement-new"]', b: 'Press <b>Movement</b> for an official tour or out-station duty.' }
+      ] },
+    { k: 'bell', t: 'check notifications', when: () => signedIn(), kw: ['notifications', 'notification', 'bell', 'approvals', 'sign off', 'signoff', 'inbox', 'receive a task', 'accept a task'],
+      steps: [
+        { close: true, sel: '#ordersBell', b: 'The 🔔 bell shows how many things wait for you.' },
+        { pre: () => { if (!modalOpen() && has('openOrdersModal')) openOrdersModal(); }, sel: '#modalRoot .tabs', b: 'Each tab is one kind: meetings, task orders, sign-offs, reviews, leave and movement.' },
+        { sel: '#modalRoot .modal-body, #modalRoot .modal', b: 'Act on each item here: accept, approve, decline… The count on the bell goes down as you do.' }
+      ] },
+    { k: 'search', t: 'find a page', kw: ['find a page', 'menu', 'navigate', 'move around', 'sidebar', 'search employee', 'switch person'],
+      steps: [
+        { close: true, sel: '#nav', b: 'The menu on the left lists every page your role can open. Tap a group name to open it.' },
+        { sel: '#empPicker, .emp-picker, [aria-label="Search and select employee"]', b: 'Search a colleague here to open their calendar (if your role allows).' },
+        { sel: '#tourBtn', b: 'The <b>?</b> starts the full guided tour of the MMS.' },
+        { sel: '.maya-launch', b: 'And I\'m always here. Ask “where is…” and I\'ll take you there. 😊' }
+      ] }
+  ];
+  const WK = { steps: null, i: 0, w: null, ring: null, tip: null, el: null, raf: 0 };
+  function walkFor(t, toks) {
+    const list = WALKS.filter(w => !w.when || w.when()).map(w => ({ w, s: scoreKw(t, toks, w.kw) })).filter(x => x.s >= 2).sort((a, b) => b.s - a.s);
+    return list.length ? list[0].w : null;
+  }
+  function walkMenu() {
+    const ok = WALKS.filter(w => !w.when || w.when());
+    say('<p>🎯 Pick one and I\'ll show you on screen, step by step:</p>', { pose: 'point', chips: ok.map(w => ({ label: '▶ How to ' + w.t, run: () => walkStart(w) })) });
+  }
+  function walkSteps(w) { return '<ol>' + w.steps.map(s => '<li>' + s.b.replace(/<[^>]+>/g, '') + '</li>').join('') + '</ol>'; }
+  function walkStart(w) {
+    if (!w) return walkMenu();
+    WK.w = w; WK.steps = w.steps; WK.i = 0;
+    if (S.open) closePanel();
+    elBubble.hidden = true;
+    walkBuild();
+    walkShow(0);
+  }
+  function walkBuild() {
+    if (WK.ring) return;
+    WK.ring = document.createElement('div'); WK.ring.className = 'maya-ring';
+    WK.tip = document.createElement('div'); WK.tip.className = 'maya-tip'; WK.tip.setAttribute('role', 'dialog'); WK.tip.setAttribute('aria-live', 'polite');
+    WK.tip.addEventListener('click', e => { const b = e.target.closest('[data-w]'); if (!b) return; const a = b.dataset.w; if (a === 'next') walkShow(WK.i + 1); else if (a === 'back') walkShow(WK.i - 1); else walkEnd(false); });
+    document.body.appendChild(WK.ring); document.body.appendChild(WK.tip);
+    const follow = () => { walkPlace(); WK.raf = requestAnimationFrame(follow); };
+    WK.raf = requestAnimationFrame(follow);
+    WK.key = e => { if (e.key === 'Escape') walkEnd(false); else if (e.key === 'ArrowRight') walkShow(WK.i + 1); else if (e.key === 'ArrowLeft' && WK.i > 0) walkShow(WK.i - 1); };
+    document.addEventListener('keydown', WK.key, true);
+  }
+  async function walkShow(i) {
+    if (!WK.steps) return;
+    if (i >= WK.steps.length) return walkEnd(true);
+    if (i < 0) i = 0;
+    const s = WK.steps[i]; WK.i = i; WK.el = null;
+    WK.tip.innerHTML = '<div class="mt-b">One moment…</div>';
+    await wait(40);   /* let the Next click finish first, so menus that close on outside clicks stay open */
+    if (WK.i !== i || !WK.steps) return;
+    if (s.close) closeIfOpen();
+    if (s.view && allowed(s.view) && (typeof ui === 'undefined' || ui.view !== s.view || !myCal())) { if (s.view === 'calendar' && !myCal() && has('cloudOpenCalendar')) await cloudOpenCalendar(cloudObj().me.name); go(s.view); await wait(500); }
+    if (s.pre) { try { s.pre(); } catch (e) { /* ignore */ } await wait(450); }
+    let el = null;
+    for (let k = 0; k < 14 && !el; k++) { el = typeof s.sel === 'function' ? s.sel() : firstVisible(s.sel); if (el && !visible(el)) el = null; if (!el) await wait(120); }
+    if (WK.i !== i || !WK.steps) return;
+    WK.el = el;
+    if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+    const last = i === WK.steps.length - 1;
+    WK.tip.innerHTML = `<div class="mt-h"><span class="mt-av">${avatarSVG()}</span><span>Step ${i + 1} of ${WK.steps.length} · How to ${escH(WK.w.t)}</span></div>
+      <div class="mt-b">${s.b}${el ? '' : '<br><span class="m-muted">(I can\'t see it on this page right now.)</span>'}</div>
+      <div class="mt-btns"><button type="button" data-w="end" class="mt-x">End</button>${i > 0 ? '<button type="button" data-w="back">← Back</button>' : ''}<button type="button" data-w="next" class="solid">${last ? 'Done ✓' : 'Next →'}</button></div>`;
+    if (LIVE && LIVE.init) { try { LIVE.init(); } catch (e) { /* ignore */ } }
+    pose(last ? 'happy' : 'point', 2500);
+    const n = qs('[data-w="next"]', WK.tip); if (n) n.focus({ preventScroll: true });
+    if (VOICE.speak && TTS) { hush(); speak(s.b, true); }
+  }
+  function walkPlace() {
+    if (!WK.tip) return;
+    const el = WK.el, r = el && el.isConnected ? el.getBoundingClientRect() : null;
+    const W = window.innerWidth, H = window.innerHeight, tw = Math.min(340, W - 24);
+    WK.tip.style.width = tw + 'px';
+    if (!r || (!r.width && !r.height)) { WK.ring.style.display = 'none'; WK.tip.style.left = (W - tw) / 2 + 'px'; WK.tip.style.top = Math.max(16, H / 2 - 90) + 'px'; return; }
+    const p = 6;
+    Object.assign(WK.ring.style, { display: 'block', left: (r.left - p) + 'px', top: (r.top - p) + 'px', width: (r.width + p * 2) + 'px', height: (r.height + p * 2) + 'px' });
+    const th = WK.tip.offsetHeight || 150;
+    let top = r.bottom + 14; if (top + th > H - 10) top = r.top - th - 14; if (top < 10) top = Math.min(H - th - 10, Math.max(10, r.top + 10));
+    let left = r.left + r.width / 2 - tw / 2; left = Math.max(12, Math.min(W - tw - 12, left));
+    WK.tip.style.left = left + 'px'; WK.tip.style.top = top + 'px';
+  }
+  function walkEnd(done) {
+    cancelAnimationFrame(WK.raf);
+    if (WK.key) document.removeEventListener('keydown', WK.key, true);
+    if (WK.ring) WK.ring.remove(); if (WK.tip) WK.tip.remove();
+    const w = WK.w;
+    WK.ring = WK.tip = WK.el = WK.steps = null; WK.key = null;
+    hush();
+    if (done && w) { pose('happy', 3000); bubble(`🎉 That's how to <b>${escH(w.t)}</b>. Your turn! Tap me if you want another walkthrough.`, () => walkMenu(), 9000); }
+  }
+  const HOWTO = /\b(show me how|how (do|can|should|would) (i|we|you)|how to|walk me through|teach me|guide me( through)?|demo|steps (to|for)|show me the steps|what are the steps)\b/;
+  const SHOWNOW = /\b(show me|walk me through|guide me|demo|on screen|highlight)\b/;
+  function kbWalk(q) {
+    if (/\b(show me how|walk me through|walkthrough|guide me)\b/.test(q.t) && /^ (show me how|walk me through|walkthrough|guide me|show me a walkthrough|walkthroughs) $/.test(q.t)) return () => { S.fbQ = null; walkMenu(); };
+    if (!HOWTO.test(q.t)) return null;
+    const w = walkFor(q.t, q.toks);
+    if (!w) return null;
+    if (SHOWNOW.test(q.t)) return () => { S.fbQ = null; say(`▶ Let me show you how to <b>${escH(w.t)}</b>. Follow the glowing outline.`, { fast: true, pose: 'point', noFb: true }); setTimeout(() => walkStart(w), 900); };
+    return () => ans(`<p>How to <b>${escH(w.t)}</b>:</p>${walkSteps(w)}`, { pose: 'point', chips: [{ label: '▶ Show me on screen', run: () => walkStart(w), cls: 'solid' }, { label: '🎯 Other walkthroughs', run: walkMenu }] });
+  }
+
+  /* =====================================================================
+     6l. Follow-up on reported problems — users see what happened to
+         their report; the admin can reply, and MAYA passes the reply on
+     ===================================================================== */
+  const REP_LBL = { open: '🟡 Open — not looked at yet', in_progress: '🔵 Seen — the admin is working on it', resolved: '✅ Fixed / closed' };
+  const repSig = x => (x.status || 'open') + '|' + (x.admin_note || '');
+  async function myReportRows(limit) {
+    const c = cloudObj();
+    if (!signedIn() || !c || !c.sb || !c.me) return null;
+    try { const r = await c.sb.from('maya_reports').select('ticket,category,urgency,status,admin_note,description,created_at,resolved_at').eq('enroll', c.me.enroll).order('created_at', { ascending: false }).limit(limit || 20); return r.error ? null : (r.data || []); } catch (e) { return null; }
+  }
+  /* reports whose status or admin reply changed since the user last looked */
+  async function reportNews() {
+    const rows = await myReportRows(20); if (!rows) return [];
+    const seen = lsGet('repSeen', {});
+    return rows.filter(x => (x.status !== 'open' || x.admin_note) && seen[x.ticket] !== repSig(x));
+  }
+  function noteNotified(rows) { const n = lsGet('repNotified', {}); rows.forEach(x => { n[x.ticket] = repSig(x); }); lsSet('repNotified', n); }
+  function markReportsSeen(rows) { const seen = lsGet('repSeen', {}); rows.forEach(x => { seen[x.ticket] = repSig(x); }); lsSet('repSeen', seen); }
+  function reportCard(x) {
+    return `<li><b>${escH(x.ticket)}</b> · ${escH(x.category)}<br>${escH(REP_LBL[x.status] || x.status || 'Open')}${x.status === 'resolved' && x.resolved_at ? ' · ' + escH(fmtD(String(x.resolved_at).slice(0, 10))) : ''}
+      <br><span class="m-muted">You wrote: “${escH(String(x.description || '').slice(0, 120))}${String(x.description || '').length > 120 ? '…' : ''}”</span>
+      ${x.admin_note ? `<div class="maya-quote">💬 <b>Admin:</b> ${escH(x.admin_note)}</div>` : ''}</li>`;
+  }
+  async function followUp(ticket) {
+    S.fbQ = null;
+    const rows = await myReportRows(20);
+    if (!rows) return showMyReports(true);
+    let list = rows;
+    if (ticket) { list = rows.filter(x => x.ticket.toUpperCase() === ticket.toUpperCase()); if (!list.length) return say(`I can't find report <b>${escH(ticket)}</b> among yours. Here are your recent ones:`, { pose: 'concern' }).then(() => followUp('')); }
+    if (!list.length) return say('You haven\'t reported any problems yet. 🙂', { chips: [{ label: '🛠 Report a problem', run: () => startReport() }] });
+    const news = list.filter(x => lsGet('repSeen', {})[x.ticket] !== repSig(x) && (x.status !== 'open' || x.admin_note));
+    markReportsSeen(list); noteNotified(list);
+    S.repNews = Math.max(0, (S.repNews || 0) - news.length); refreshAttention();
+    const shown = ticket ? list : list.slice(0, 6);
+    return ans(`<p>${ticket ? 'Here\'s your report:' : news.length ? `📬 <b>${plural(news.length, 'update')}</b> on your reports:` : 'Your recent reports:'}</p><ul>${(news.length && !ticket ? news.concat(shown.filter(x => news.indexOf(x) === -1)).slice(0, 6) : shown).map(reportCard).join('')}</ul>`,
+      { pose: news.length ? 'happy' : 'talk', chips: [{ label: '🛠 Report another problem', run: () => startReport() }].concat(list.some(x => x.status === 'resolved') ? [{ label: '😕 It\'s still broken', run: () => startReport('', { category: 'Something is broken', page: 'Still broken after ' + (list.find(x => x.status === 'resolved') || {}).ticket + ' was closed' }) }] : []) });
+  }
+  function kbFollowUp(q) {
+    const tk = /\b(my-\d{6}-[a-z0-9]{4})\b/i.exec(q.text);
+    if (tk) return () => followUp(tk[1]);
+    if (/\b(what happened to|any (update|news|reply|answer) (on|about|to|for)|status of|update on|follow ?up on|did (the )?admin (reply|answer|see|fix)|has (the )?admin (replied|answered|seen|fixed)|reply (to|on|about) my)\b.*\b(report|reports|problem|problems|ticket|tickets|issue|issues|complaint)\b/.test(q.t) || /\b(my report|my reports|my ticket|my tickets|report status|ticket status|reported problems?)\b/.test(q.t)) return () => followUp('');
+    return null;
+  }
+  /* admin: write a reply that the reporter sees in MAYA */
+  function startReply(x) {
+    S.flow = { name: 'reply', data: { x }, step: 'note', handle: replyHandle };
+    say(`<p>💬 Reply to <b>${escH(x.ticket)}</b> (${escH(x.name || 'user')}). What should I tell them?</p><p class="m-muted">They'll see it next time they open MAYA. Type <i>cancel</i> to stop.</p>`, { pose: 'listen', hold: 0, noFb: true });
+  }
+  function replyHandle(text, t) {
+    const f = S.flow, x = f.data.x, v = String(text).trim();
+    if (f.step === 'note') {
+      if (v.length < 2) return say('Please type a short reply. 🙂', { hold: 0 });
+      f.data.note = v.slice(0, 1000); f.step = 'status';
+      return say('Also change its status?', { pose: 'think', hold: 0, chips: [
+        { label: '🔵 Seen — working on it', run: () => saveReply(x.status === 'resolved' ? 'resolved' : 'in_progress') },
+        { label: '✅ Fixed — close it', run: () => saveReply('resolved'), cls: 'solid' },
+        { label: 'Keep as is', run: () => saveReply(x.status || 'open') }] });
+    }
+    if (f.step === 'status') return saveReply(/fix|resolv|close|done/.test(t) ? 'resolved' : /work|seen|progress/.test(t) ? 'in_progress' : (x.status || 'open'));
+  }
+  async function saveReply(status) {
+    const f = S.flow; if (!f || f.name !== 'reply') return; S.flow = null;
+    const x = f.data.x, c = cloudObj(), patch = { admin_note: f.data.note, status };
+    if (status === 'resolved' && x.status !== 'resolved') { patch.resolved_at = new Date().toISOString(); patch.resolved_by = meName(); }
+    let res; try { res = await c.sb.from('maya_reports').update(patch).eq('id', x.id); } catch (e) { res = { error: e }; }
+    if (res.error) return say('Couldn\'t save the reply: ' + escH(res.error.message || res.error), { pose: 'concern' });
+    say(`✅ Reply saved on <b>${escH(x.ticket)}</b>${status !== x.status ? ' and marked ' + escH(REP_LBL[status].replace(/^\S+ /, '').split(' —')[0].toLowerCase()) : ''}. ${escH(short(x.name || 'They'))} will see it in MAYA.`, { pose: 'happy', chips: [{ label: '🛠 Open reports', run: showAdminReports }] });
+    refreshBadge();
+  }
+
+  /* =====================================================================
+     6m. Search your own work — "find activities about the Eid campaign in
+         March", "what did I do last week", "search vendor"
+     ===================================================================== */
+  const MONTHS_FULL = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+  function monthRange(y, m) { return { from: iso(new Date(y, m, 1)), to: iso(new Date(y, m + 1, 0)) }; }
+  /* the time span a question talks about, and the text with it taken out */
+  function periodOf(t) {
+    const td = today(), d = parseD(td), Y = d.getFullYear(), M = d.getMonth();
+    const weekStart = ds => addDays(ds, -parseD(ds).getDay());
+    const R = (from, to, label, re) => ({ from, to, label, rest: t.replace(re, ' ') });
+    let m;
+    if ((m = /\b(today|todays)\b/.exec(t))) return R(td, td, 'today', m[0]);
+    if ((m = /\byesterday\b/.exec(t))) return R(addDays(td, -1), addDays(td, -1), 'yesterday', m[0]);
+    if ((m = /\b(this|current) week\b/.exec(t))) return R(weekStart(td), td, 'this week', m[0]);
+    if ((m = /\b(last|previous|past) week\b/.exec(t))) { const s = addDays(weekStart(td), -7); return R(s, addDays(s, 6), 'last week', m[0]); }
+    if ((m = /\b(this|current) month\b/.exec(t))) return R(monthRange(Y, M).from, td, 'this month', m[0]);
+    if ((m = /\b(last|previous|past) month\b/.exec(t))) { const r = monthRange(M ? Y : Y - 1, M ? M - 1 : 11); return R(r.from, r.to, 'last month', m[0]); }
+    if ((m = /\b(?:last|past|previous) (\d{1,3}) days?\b/.exec(t))) return R(addDays(td, -(+m[1] - 1)), td, 'the last ' + m[1] + ' days', m[0]);
+    if ((m = /\b(this|last) year\b/.exec(t))) { const y = m[1] === 'last' ? Y - 1 : Y; return R(y + '-01-01', m[1] === 'last' ? y + '-12-31' : td, m[1] + ' year', m[0]); }
+    if ((m = /\b(?:in|during|for|of|from) (jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*(?: (\d{4}))?\b/.exec(t)) || (m = /\b(january|february|march|april|june|july|august|september|october|november|december)(?: (\d{4}))?\b/.exec(t))) {
+      const mi = MON.indexOf(m[1].slice(0, 3)); let y = m[2] ? +m[2] : Y; if (!m[2] && mi > M) y = Y - 1;
+      const r = monthRange(y, mi); return R(r.from, r.to, MONTHS_FULL[mi].charAt(0).toUpperCase() + MONTHS_FULL[mi].slice(1) + ' ' + y, m[0]);
+    }
+    const one = parseDateQ(t);
+    if (one) { const re = /\b(on )?(\d{4}-\d{2}-\d{2}|\d{1,2}(st|nd|rd|th)? [a-z]{3,9}( \d{4})?|[a-z]{3,9} \d{1,2}(st|nd|rd|th)?( \d{4})?|(last|next|this|coming)? ?(sunday|monday|tuesday|wednesday|thursday|friday|saturday))\b/; return R(one, one, fmtD(one), re); }
+    return null;
+  }
+  const SEARCH_FILLER = new Set(['find', 'search', 'look', 'lookup', 'show', 'list', 'me', 'my', 'all', 'activities', 'activity', 'tasks', 'task', 'work', 'items', 'entries', 'about', 'regarding', 'related', 'mentioning', 'named', 'called', 'with', 'on', 'for', 'in', 'the', 'a', 'an', 'any', 'did', 'i', 'do', 'what', 'have', 'done', 'up', 'that', 'which', 'were', 'was', 'calendar', 'from', 'of', 'to', 'please', 'everything', 'things', 'stuff', 'there']);
+  function matchItem(c, qw) {
+    if (!qw.length) return true;
+    const hay = norm([c.activity, c.details, c.evidence, c.objective, c.period, c.category].filter(Boolean).join(' '));
+    const tw = hay.trim().split(' ');
+    return qw.every(w => tw.some(x => x === w || (w.length >= 4 && x.indexOf(w) === 0) || (w.length >= 5 && tokMatch(x, w) >= 1.2)));
+  }
+  function kbSearch(q) {
+    const t = q.t;
+    const did = /\b(what (did|have) i (do|done|work(ed)? on|finish(ed)?|complete(d)?|achieve(d)?)|what i (did|worked on|finished)|my (work|activity) (log|history|record)|show (me )?what i did)\b/.test(t);
+    const srch = /^ (search|look for|look up|lookup)\b/.test(t)
+      || /^ (find|show|list|search)( me)?( my| all)? (activities|activity|tasks|task|work|items|entries)\b/.test(t)
+      || /\b(activities|activity|tasks|task|work) (about|regarding|related to|mentioning|named|called|with the word)\b/.test(t)
+      || /\b(when did i|when was|when is) (the |my )?.+\b(done|scheduled|planned|due)?\b/.test(t) && /\bwhen (did i|was|is)\b/.test(t) && !/\bholiday|meeting\b/.test(t);
+    if (!did && !srch) return null;
+    return () => runSearch(t, did);
+  }
+  /* "my tasks for today", "what is my work tomorrow", "what's on Sunday" → that day's list */
+  function kbDay(q) {
+    const t = q.t;
+    if (!/\b(tasks?|work|schedule|plan|planned|agenda|activities|activity|due|whats on|what is on|whats happening|to do|todo)\b/.test(t)) return null;
+    if (/\b(add|move|shift|mark|start|finish|done|did|find|search|meeting|meetings|holiday|leave|assign|how (do|to|can))\b/.test(t)) return null;
+    if (/\b(this|next|last) (week|month)\b/.test(t)) return null;
+    const ds = parseDateQ(t);
+    if (!ds) return null;
+    return () => { S.fbSrc = 'intent:day'; return ds === today() ? showToday() : showDay(ds, ds === addDays(today(), 1) ? 'Tomorrow' : ds === addDays(today(), -1) ? 'Yesterday' : 'Schedule'); };
+  }
+  function runSearch(t, did) {
+    S.fbSrc = 'search';
+    if (!dataReady()) return;
+    const per = periodOf(t);
+    const rest = per ? per.rest : t;
+    const qw = words(norm(rest)).filter(w => !SEARCH_FILLER.has(w) && !/^\d+$/.test(w) && w.length > 1);
+    const who = whose() === 'your' ? 'your' : escH(whose());
+    const topic = qw.join(' ');
+    if (!per && !qw.length) return ans('<p>What should I look for? Try “find activities about <b>vendor</b>”, “what did I do <b>last week</b>” or “search <b>Eid</b> in <b>March</b>”.</p>', { pose: 'listen' });
+    const open = ds => { if (has('openCalendarDay')) { const d = parseD(ds); if (typeof ui !== 'undefined') ui.calMonth = { year: d.getFullYear(), month: d.getMonth() }; go('calendar'); setTimeout(() => openCalendarDay(ds), 400); } };
+    /* no time span: search the activities themselves */
+    if (!per) {
+      const hits = calList().filter(c => matchItem(c, qw));
+      if (!hits.length) return ans(`<p>I found nothing about <b>${escH(topic)}</b> in ${who} calendar. 🔎</p><p class="m-muted">I search activity names, details and evidence. Try a shorter word.</p>`, { pose: 'concern' });
+      const when = c => (c.frequency || 'once') === 'once' ? (c.date ? fmtD(c.date) : 'no date') : (FREQ_L[c.frequency] || c.frequency) + (c.date ? ' from ' + fmtD(c.date) : '');
+      const items = hits.map(c => `${ST_ICON[c.status || 'not_started'] || ''} <b>${escH(c.activity)}</b> <span class="m-muted">· ${escH(when(c))}${c.hours ? ' · ' + escH(c.hours) + 'h' : ''}${c.evidence ? ' · 📎 evidence' : ''}</span>`);
+      const first = hits.find(c => c.date);
+      return ans(`<p>🔎 <b>${plural(hits.length, 'activity', 'activities')}</b> about “${escH(topic)}” in ${who} calendar:</p>` + listHtml(items, 8),
+        { pose: 'point', chips: moreChip(items, 'Activities about “' + topic + '”').concat(first ? [{ label: '📅 Open ' + fmtD(first.date), run: () => open(first.date) }] : []) });
+    }
+    /* a time span: walk each day and collect what happened */
+    const rows = []; let ds = per.from, guard = 0;
+    while (ds <= per.to && guard++ < 400) {
+      if (workingDay(ds) || !did) occ(ds).forEach(c => { if (matchItem(c, qw)) rows.push({ c, ds, s: st(c, ds) }); });
+      ds = addDays(ds, 1);
+    }
+    const label = per.label + (topic ? ' about “' + topic + '”' : '');
+    if (!rows.length) return ans(`<p>Nothing ${topic ? 'about “' + escH(topic) + '” ' : ''}was scheduled in ${who} calendar for <b>${escH(per.label)}</b>. 📭</p>`, { pose: 'concern' });
+    const done = rows.filter(r => r.s === 'done');
+    const line = r => `${ST_ICON[r.s] || ''} <b>${escH(dayName(r.ds).slice(0, 3))} ${escH(fmtD(r.ds))}</b> · ${escH(r.c.activity)}${r.c.hours ? ' <span class="m-muted">· ' + escH(r.c.hours) + 'h</span>' : ''}`;
+    if (did) {
+      const hrs = hoursOf(done.map(r => r.c));
+      const head = done.length
+        ? `<p>✅ ${who === 'your' ? 'You' : who.replace(/'s$/, '')} finished <b>${plural(done.length, 'activity', 'activities')}</b> ${escH(label)} — about <b>${Math.round(hrs * 10) / 10} hours</b> of logged work. ${rows.length > done.length ? `${rows.length - done.length} more ${rows.length - done.length === 1 ? 'was' : 'were'} scheduled but not marked done.` : 'Everything scheduled was done. 🎉'}</p>`
+        : `<p>Nothing is marked <b>done</b> for ${escH(label)} yet. ${plural(rows.length, 'activity was', 'activities were')} scheduled.</p>`;
+      const items = (done.length ? done : rows).map(line);
+      return ans(head + listHtml(items, 10), { pose: done.length ? 'happy' : 'concern', chips: moreChip(items, 'Work ' + label).concat(rows.length > done.length ? [{ label: '⏰ What\'s overdue', run: showOverdue }] : []).concat([{ label: '📅 Open ' + fmtD(rows[0].ds), run: () => open(rows[0].ds) }]) });
+    }
+    const items = rows.map(line);
+    const n = { done: done.length, open: rows.length - done.length };
+    return ans(`<p>🔎 <b>${plural(rows.length, 'entry', 'entries')}</b> ${escH(label)} in ${who} calendar · ✅ ${n.done} done · ${n.open} not done:</p>` + listHtml(items, 10),
+      { pose: 'point', chips: moreChip(items, label).concat([{ label: '📅 Open ' + fmtD(rows[0].ds), run: () => open(rows[0].ds) }]) });
+  }
+
+  /* =====================================================================
      6g. Daily brief — what needs attention: today, overdue, due soon,
          sign-offs and tasks waiting on you, and (admins) problem reports
      ===================================================================== */
@@ -2060,7 +2570,8 @@
     let todayOpen = 0, overdue = 0, soon = [];
     try { if (has('calOccursOn') && calList().length && !needsSignIn()) { todayOpen = todayOpenCount(); overdue = overdueList().length; soon = dueSoon(); } } catch (e) { /* calendar not ready */ }
     const ib = inbox();
-    return { todayOpen, overdue, soon, ib, total: todayOpen + overdue + soon.length + ib.orders + ib.so + ib.mine + ib.meet };
+    const rep = S.repNews || 0;
+    return { todayOpen, overdue, soon, ib, rep, total: todayOpen + overdue + soon.length + ib.orders + ib.so + ib.mine + ib.meet + rep };
   }
   function refreshAttention() {
     const a = attention();
@@ -2086,7 +2597,8 @@
     if (ib.mine) rows.push(`🔁 <b>${plural(ib.mine, 'decision')}</b> on your submitted work (approved, revision or rejected)`);
     if ((ib.so || ib.orders || ib.mine) && has('openOrdersModal')) chips.push({ label: '🔔 Open notifications', run: () => openOrdersModal(), cls: 'solid' });
     if (k) { rows.push(`🛠 <b>${plural(k, 'problem report')}</b> from users (admin)`); chips.push({ label: '🛠 Reports', run: showAdminReports }); }
-    const quiet = !a.overdue && !a.soon.length && !ib.so && !ib.orders && !ib.mine && !ib.meet && !k && !a.todayOpen;
+    if (a.rep) { rows.push('📬 The admin answered ' + (a.rep === 1 ? 'one of your <b>problem reports</b>' : '<b>' + a.rep + ' of your problem reports</b>')); chips.push({ label: '📬 See the reply', run: () => followUp(''), cls: 'solid' }); }
+    const quiet = !a.overdue && !a.soon.length && !ib.so && !ib.orders && !ib.mine && !ib.meet && !k && !a.todayOpen && !a.rep;
     return ans(`<p>${greetWord()}${firstName() ? ', <b>' + escH(firstName()) + '</b>' : ''}! Here's what needs your attention:</p><ul>${rows.map(r => '<li>' + r + '</li>').join('')}</ul>${quiet ? '<p>Nothing else waiting. Enjoy the calm. 😌</p>' : ''}`,
       { pose: quiet ? 'happy' : 'point', chips: chips.concat(workingDay(ds) && a.todayOpen ? [{ label: '🗓 Plan my day', run: planDay }] : []) });
   }
@@ -2123,12 +2635,22 @@
       if (a.overdue) bits.push(a.overdue + ' overdue');
       if (a.soon.length) bits.push(a.soon.length + ' due soon');
       const inb = a.ib.so + a.ib.orders + a.ib.mine + a.ib.meet; if (inb) bits.push(plural(inb, 'notification'));
-      adminOpenCount().then(k => {
+      Promise.all([adminOpenCount(), reportNews().catch(() => [])]).then(([k, news]) => {
         if (k) bits.push(plural(k, 'problem report'));
+        S.repNews = news.length; if (news.length) { bits.push(plural(news.length, 'reply', 'replies') + ' on your reports'); noteNotified(news); refreshAttention(); }
         if (bits.length) bubble(`${greetWord()}${n ? ', <b>' + escH(n) + '</b>' : ''}! You have <b>${bits.join(' · ')}</b>. Want your brief?`, () => showBrief(), 20000);
       });
       return;
     }
+    /* the admin answered a report since the user last looked */
+    reportNews().then(news => {
+      S.repNews = news.length; refreshAttention();
+      const n0 = lsGet('repNotified', {}), fresh = news.filter(x => n0[x.ticket] !== repSig(x));
+      if (!fresh.length || S.open) return;
+      noteNotified(fresh);
+      const x = fresh[0];
+      bubble(`📬 The admin ${x.status === 'resolved' ? 'marked your report <b>' + escH(x.ticket) + '</b> as fixed' : 'replied to your report <b>' + escH(x.ticket) + '</b>'}${fresh.length > 1 ? ' (and ' + (fresh.length - 1) + ' more)' : ''}. Tap to read.`, () => followUp(''), 25000);
+    }).catch(() => { /* offline */ });
     /* once a day near the end of work: a reminder to close the day */
     const h = new Date().getHours() * 60 + new Date().getMinutes();
     if (workingDay(td) && h >= 16 * 60 + 30 && h < 20 * 60 && lsGet('eod', '') !== td && a.todayOpen) {
@@ -2156,6 +2678,6 @@
     setInterval(() => { if (!S.open) nudge(); }, 10 * 60 * 1000);   /* new day, end-of-day reminder, fresh badge */
     document.addEventListener('keydown', e => { if (e.altKey && (e.key === 'm' || e.key === 'M')) { e.preventDefault(); toggle(); } });
   }
-  window.MAYA = { live: LIVE, open: openPanel, close: closePanel, ask: t => { openPanel(); addMe(t); respond(t); }, pose, report: startReport };
+  window.MAYA = { live: LIVE, open: openPanel, close: closePanel, ask: t => { openPanel(); addMe(t); respond(t); }, pose, report: startReport, toEnglish, walk: k => walkStart(WALKS.find(w => w.k === k)) };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
