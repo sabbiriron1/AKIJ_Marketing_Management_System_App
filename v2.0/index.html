@@ -11714,7 +11714,7 @@ function reportsTo(e, boss) { const k = boss ? perfNameKey(boss.name) : ''; retu
 /* Sections each function owns elsewhere in the app (shown under the function in the sidebar). */
 const FN_SECTIONS = {
   sp: [['fn-sp/workregister', 'Work Register', 'folder']],   /* Objectives & Risks and System Overview are hidden; Process Architecture is a tab on the Strategic Planning page */
-  brand: [['gateway', 'Brand Custodian Gateway', 'building'], ['campaigns', 'Campaign & Scheme Register', 'send']],
+  brand: [['gateway', 'Brand Custodian Gateway', 'building'], ['demarc', 'Demarcation Register', 'target'], ['campaigns', 'Campaign Register', 'send'], ['offers', 'Commission / Trade Offer / Offer', 'flag']],
   pr: [['pipeline', 'PR Pipeline', 'send'], ['coverage', 'Coverage & Sentiment', 'activity'], ['crisis', 'Crisis Center', 'alert'], ['stakeholders', 'Stakeholders & Media', 'users'], ['registry', 'Award Registry', 'trophy'], ['tracker', 'Award Tracker', 'flag']]
 };
 
@@ -29196,7 +29196,7 @@ const VIEW_DOC = {
   governance: 'governance', evidence: 'governance',
   reference: 'reference', martech: 'martech', techbyfunction: 'martech',
   pipeline: 'pr', coverage: 'pr', crisis: 'pr', stakeholders: 'pr', registry: 'pr', tracker: 'pr',
-  gateway: 'brand', campaigns: 'brand'
+  gateway: 'brand', campaigns: 'brand', demarc: 'brand', offers: 'brand'
 };
 
 const cloud = { ready: false, sb: null, session: null, me: null, roster: [], viewing: '', snap: { docs: {}, ver: {}, cal: '', ops: {} }, timer: null, pushing: false, again: false, status: '' };
@@ -31343,6 +31343,7 @@ if (document.readyState === 'loading') {
 
   </script>
   <script src="mlr.js"></script>
+  <script src="mlr_reg.js"></script>
   <script src="meetings.js"></script>
   <script src="evidence.js"></script>
   <script src="kpi.js"></script>

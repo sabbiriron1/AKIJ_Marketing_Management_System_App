@@ -1,6 +1,12 @@
 -- =====================================================================
 -- Session Tracker — logs MMS sign-in sessions for work-hour reports.
--- Run once in Supabase → SQL Editor after schema.sql.
+-- Run in Supabase → SQL Editor after schema.sql. Safe to re-run.
+--
+-- Who can do what:
+--   • every signed-in employee: start, keep alive and end ONLY their own session
+--   • System Admin only: the hours report (session_summary, session_daily)
+--     and the raw session_log table
+--   • anonymous visitors: nothing
 -- =====================================================================
 
 -- Each row is one continuous session (sign-in → sign-out / timeout).
@@ -15,19 +21,18 @@ create table if not exists public.session_log (
     extract(epoch from (coalesce(signed_out_at, last_seen_at) - signed_in_at)) / 60
   ) stored,
   user_agent    text,                           -- browser/device info
-  ip_hint       text,                           -- first two octets only (privacy)
+  ip_hint       text,                           -- not collected (kept for compatibility)
   source        text not null default 'mms'     -- 'mms' = web app sign-in
     check (source in ('mms', 'device'))
 );
 
--- Index for fast per-employee and date-range lookups
-create index if not exists idx_session_log_enroll   on public.session_log (enroll, signed_in_at desc);
-create index if not exists idx_session_log_date     on public.session_log (signed_in_at);
+create index if not exists idx_session_log_enroll on public.session_log (enroll, signed_in_at desc);
+create index if not exists idx_session_log_date   on public.session_log (signed_in_at);
 
--- Auto-close stale sessions: if last_seen > 10 minutes ago and not closed, mark as ended.
--- Called periodically by the client-side sweeper or a cron edge function.
+-- Auto-close stale sessions: no heartbeat for 10 minutes → ended at the last heartbeat.
+-- Internal only (called from start_session_log); nobody can call it directly.
 create or replace function public.close_stale_sessions()
-returns int language plpgsql security definer as $$
+returns int language plpgsql security definer set search_path = public, app as $$
 declare cnt int;
 begin
   update public.session_log
@@ -36,62 +41,55 @@ begin
      and last_seen_at < now() - interval '10 minutes';
   get diagnostics cnt = row_count;
   return cnt;
-end;
-$$;
+end $$;
 
--- Start a new session (called on sign-in).
+-- Start a new session for the signed-in employee (called on sign-in).
+-- Guests and unknown emails get no session (returns null).
 create or replace function public.start_session_log(
   p_user_agent text default null,
-  p_ip_hint    text default null
-) returns bigint language plpgsql security definer as $$
+  p_ip_hint    text default null          -- ignored: no IP is stored
+) returns bigint language plpgsql security definer set search_path = public, app as $$
 declare
-  v_enroll text;
+  v_enroll text := app.my_enroll();
   v_email  text;
   v_id     bigint;
 begin
-  select enroll, email into v_enroll, v_email
-    from public.employees
-   where email = lower((select auth.jwt() ->> 'email'))
-      or alt_email = lower((select auth.jwt() ->> 'email'));
-  if v_enroll is null then return null; end if;
+  if v_enroll is null or v_enroll like 'guest:%' then return null; end if;
+  select email into v_email from public.employees where enroll = v_enroll;
+  if not found then return null; end if;
 
-  -- Close any dangling sessions for this person
+  -- close any dangling session of this person
   update public.session_log
      set signed_out_at = last_seen_at
    where enroll = v_enroll and signed_out_at is null;
 
-  insert into public.session_log (enroll, email, user_agent, ip_hint)
-  values (v_enroll, v_email, p_user_agent, p_ip_hint)
+  insert into public.session_log (enroll, email, user_agent)
+  values (v_enroll, v_email, left(p_user_agent, 300))
   returning id into v_id;
 
-  -- also sweep old stale sessions
   perform public.close_stale_sessions();
-
   return v_id;
-end;
-$$;
+end $$;
 
--- Heartbeat: update last_seen_at for a live session.
+-- Heartbeat: keep the caller's OWN live session open.
 create or replace function public.session_heartbeat(p_id bigint)
-returns void language plpgsql security definer as $$
+returns void language plpgsql security definer set search_path = public, app as $$
 begin
   update public.session_log
      set last_seen_at = now()
-   where id = p_id and signed_out_at is null;
-end;
-$$;
+   where id = p_id and enroll = app.my_enroll() and signed_out_at is null;
+end $$;
 
--- End a session (called on sign-out or tab close).
+-- End the caller's OWN session (sign-out or tab close).
 create or replace function public.end_session_log(p_id bigint)
-returns void language plpgsql security definer as $$
+returns void language plpgsql security definer set search_path = public, app as $$
 begin
   update public.session_log
      set signed_out_at = now(), last_seen_at = now()
-   where id = p_id and signed_out_at is null;
-end;
-$$;
+   where id = p_id and enroll = app.my_enroll() and signed_out_at is null;
+end $$;
 
--- Admin summary: total hours per employee for a date range.
+-- Admin report: total time per active employee for a date range (Bangladesh dates).
 create or replace function public.session_summary(
   p_from date,
   p_to   date
@@ -103,28 +101,33 @@ create or replace function public.session_summary(
   session_count bigint,
   first_seen    timestamptz,
   last_seen     timestamptz
-) language sql security definer as $$
+) language plpgsql stable security definer set search_path = public, app as $$
+begin
+  if coalesce(app.my_role(), '') <> 'admin' then
+    raise exception 'Only the System Admin can see time tracking reports.' using errcode = '42501';
+  end if;
+  return query
   select
     e.enroll,
     e.name,
     e.function_key,
     coalesce(sum(
       extract(epoch from (coalesce(s.signed_out_at, s.last_seen_at) - s.signed_in_at)) / 60
-    ), 0) as total_minutes,
-    count(s.id)   as session_count,
-    min(s.signed_in_at) as first_seen,
-    max(coalesce(s.signed_out_at, s.last_seen_at)) as last_seen
+    ), 0)::numeric,
+    count(s.id),
+    min(s.signed_in_at),
+    max(coalesce(s.signed_out_at, s.last_seen_at))
   from public.employees e
   left join public.session_log s
     on s.enroll = e.enroll
-   and s.signed_in_at >= p_from::timestamptz
-   and s.signed_in_at <  (p_to + 1)::timestamptz
+   and s.signed_in_at >= (p_from::timestamp at time zone 'Asia/Dhaka')
+   and s.signed_in_at <  ((p_to + 1)::timestamp at time zone 'Asia/Dhaka')
   where e.active = true
   group by e.enroll, e.name, e.function_key
-  order by total_minutes desc;
-$$;
+  order by 4 desc;
+end $$;
 
--- Daily breakdown for one employee.
+-- Admin report: day-by-day time for one employee (Bangladesh dates).
 create or replace function public.session_daily(
   p_enroll text,
   p_from   date,
@@ -135,37 +138,47 @@ create or replace function public.session_daily(
   sessions      bigint,
   first_in      timestamptz,
   last_out      timestamptz
-) language sql security definer as $$
+) language plpgsql stable security definer set search_path = public, app as $$
+begin
+  if coalesce(app.my_role(), '') <> 'admin' then
+    raise exception 'Only the System Admin can see time tracking reports.' using errcode = '42501';
+  end if;
+  return query
   select
-    (s.signed_in_at at time zone 'Asia/Dhaka')::date as day,
-    sum(extract(epoch from (coalesce(s.signed_out_at, s.last_seen_at) - s.signed_in_at)) / 60),
+    (s.signed_in_at at time zone 'Asia/Dhaka')::date,
+    sum(extract(epoch from (coalesce(s.signed_out_at, s.last_seen_at) - s.signed_in_at)) / 60)::numeric,
     count(*),
     min(s.signed_in_at),
     max(coalesce(s.signed_out_at, s.last_seen_at))
   from public.session_log s
   where s.enroll = p_enroll
-    and s.signed_in_at >= p_from::timestamptz
-    and s.signed_in_at <  (p_to + 1)::timestamptz
+    and s.signed_in_at >= (p_from::timestamp at time zone 'Asia/Dhaka')
+    and s.signed_in_at <  ((p_to + 1)::timestamp at time zone 'Asia/Dhaka')
   group by 1 order by 1;
-$$;
+end $$;
 
--- ---- Row Level Security ----
+-- ---- who may call what ----
+revoke all on function public.close_stale_sessions()                from public, anon, authenticated;
+revoke all on function public.start_session_log(text, text)         from public, anon;
+revoke all on function public.session_heartbeat(bigint)             from public, anon;
+revoke all on function public.end_session_log(bigint)               from public, anon;
+revoke all on function public.session_summary(date, date)           from public, anon;
+revoke all on function public.session_daily(text, date, date)       from public, anon;
+grant execute on function public.start_session_log(text, text)      to authenticated;
+grant execute on function public.session_heartbeat(bigint)          to authenticated;
+grant execute on function public.end_session_log(bigint)            to authenticated;
+grant execute on function public.session_summary(date, date)        to authenticated;   -- admin check is inside
+grant execute on function public.session_daily(text, date, date)    to authenticated;   -- admin check is inside
+
+-- ---- row rules on the raw table ----
 alter table public.session_log enable row level security;
+revoke all on public.session_log from anon;
+revoke insert, update, delete, truncate on public.session_log from authenticated;
+grant select on public.session_log to authenticated;     -- the row rule below lets only the admin see rows
 
--- Employees cannot see the session_log at all (the functions run as security definer).
--- Only admins can query the raw table.
+drop policy if exists session_log_admin             on public.session_log;
+drop policy if exists session_log_no_direct_write   on public.session_log;
+drop policy if exists session_log_no_direct_update  on public.session_log;
 create policy session_log_admin on public.session_log
-  for select using (
-    exists (
-      select 1 from public.employees e
-       where (e.email = lower(auth.jwt() ->> 'email')
-           or e.alt_email = lower(auth.jwt() ->> 'email'))
-         and e.role = 'admin'
-    )
-  );
-
--- Nobody inserts/updates directly — only through the security-definer functions.
-create policy session_log_no_direct_write on public.session_log
-  for insert with check (false);
-create policy session_log_no_direct_update on public.session_log
-  for update using (false);
+  for select to authenticated using (app.my_role() = 'admin');
+-- No insert/update/delete rules: rows are written only by the functions above.
