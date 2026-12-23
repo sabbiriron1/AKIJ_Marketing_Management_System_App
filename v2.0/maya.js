@@ -650,8 +650,10 @@
     const bi = intents[0] || { k: '', s: 0 }, bp = places[0] || { s: 0 };
     const navCue = NAV_CUE.test(t);
     pose('think', 900);
+    S.lastText = text;
     if (navCue && bp.s >= 2) return answerPlace(bp, places);
     if (bi.k === 'report' && bi.s >= 2 && !(navCue && bp.s >= 1.4)) return startReport(text);
+    if (!(navCue && bp.s >= 1.4) && kbAnswer(text, t, toks)) return;
     if (bi.s >= 2 && bi.s >= bp.s) return runIntent(bi.k, text);
     if (bp.s >= 2) return answerPlace(bp, places);
     if (bi.s >= 1.2) return runIntent(bi.k, text);
@@ -699,16 +701,479 @@
     say(`<p>Here's what I can do — tap one or just type your question:</p>
       <ul><li><b>Find pages</b> — “where do I add evidence?”, “open the RACI”</li>
       <li><b>Guide</b> — “I'm new”, “what can my role see?”</li>
-      <li><b>Daily work</b> — “my day”, “plan my day”, “overdue”, “this week”, “hours”</li>
+      <li><b>Daily work</b> — “my day”, “plan my day”, “overdue”, “this week”, “my busiest day”, “tasks without evidence”</li>
+      <li><b>People</b> — “who is my supervisor”, “who is in Creative”, “tell me about &lt;name&gt;”</li>
+      <li><b>Roles & processes</b> — “who is accountable for …”, “KPIs of a brand manager”, “what is C3”, “reserved decisions”</li>
+      <li><b>Brands & status</b> — “custodian for AAFL”, “open risks”, “our objectives”, “who owns Power BI”</li>
+      <li><b>Rules & dates</b> — “can I use currency?”, “level 2 crisis”, “is 16 Dec a holiday?”, “working days left”</li>
       <li><b>Problems</b> — “report a problem”, “my reports”${admin() && signedIn() ? ', “show reports” (admin)' : ''}</li></ul>`, { chips: mainChips(), pose: 'point' });
   }
   function fallback(places) {
+    if (S.lastText) { logUnanswered(S.lastText); S.lastText = ''; }
     const guesses = places.filter(x => x.s >= 0.9).slice(0, 3);
     const chips = guesses.map(g => g.kind === 'place'
       ? { label: '📍 ' + viewTitle(g.p.v), run: () => answerPlace(g, []) }
       : { label: '⚡ ' + g.a.t, run: () => answerPlace(g, []) });
     say(`<p>Hmm, I'm not sure I got that. 🤔 ${guesses.length ? 'Did you mean one of these?' : 'Try short phrases like “where is the calendar”, “my day” or “report a problem”.'}</p>`,
       { chips: chips.concat([{ label: '💡 What can you do?', run: helpMenu }, { label: '🛠 Report it as a problem', run: () => startReport(), cls: 'warn' }]), pose: 'concern' });
+  }
+
+  /* =====================================================================
+     6e. Knowledge answers — logic over the MMS's own data
+         1 people · 2 roles & RACI · 3 processes & how-to · 4 brands / SBUs
+         5 status & numbers · 6 my work insights · 7 policy & rules
+         8 dates · 9 follow-ups and questions MAYA could not answer
+     ===================================================================== */
+  const ST = () => appState() || {};
+  const arr = k => (Array.isArray(ST()[k]) ? ST()[k] : []);
+  const short = n => String(n || '').split(' (')[0];
+  const words = t => t.trim().split(' ').filter(w => w && !STOP.has(w) && w.length > 1);
+  const overlap = (qw, text) => { const tw = norm(text).trim().split(' '); let s = 0; qw.forEach(w => { if (tw.indexOf(w) !== -1) s += w.length > 3 ? 1.2 : .6; else if (w.length >= 5 && tw.some(x => x.length >= 5 && (x.indexOf(w.slice(0, 5)) === 0))) s += .7; }); return s; };
+  function listHtml(items, max) { const n = max || 8; return '<ul>' + items.slice(0, n).map(x => '<li>' + x + '</li>').join('') + '</ul>' + (items.length > n ? `<p class="m-muted">…and ${items.length - n} more.</p>` : ''); }
+  function moreChip(items, title) {
+    if (items.length <= 8) return [];
+    return [{ label: 'Show all ' + items.length, run: () => say(`<p>${escH(title)} — all ${items.length}:</p>` + listHtml(items, 999), { pose: 'talk' }) }];
+  }
+  function ans(html, opts) { S.lastAns = () => say(html, opts); S.lastChips = (opts && opts.chips) || []; return say(html, opts); }
+
+  /* ---------- 1. People ---------- */
+  const NAME_COMMON = new Set(['md', 'mohammad', 'mohammed', 'muhammad', 'mohd', 'sheikh', 'sk', 'al', 'abu', 'abdul', 'and', 'of', 'the', 'head', 'manager', 'officer', 'lead', 'executive', 'senior', 'junior', 'assistant', 'chief', 'director', 'ceo', 'cbdo', 'brand', 'digital', 'creative']);
+  let PEOPLE = null;
+  function people() {
+    if (PEOPLE && PEOPLE._n === ((cloudObj() && cloudObj().roster) || []).length) return PEOPLE;
+    const map = {};
+    if (typeof EMPLOYEE_DATA !== 'undefined') Object.keys(EMPLOYEE_DATA).forEach(n => { const p = EMPLOYEE_DATA[n].profile || {}; map[short(n)] = { name: short(n), full: n, p, cal: EMPLOYEE_DATA[n].calendar || [] }; });
+    const c = cloudObj();
+    ((c && c.roster) || []).forEach(e => { if (!e || e.active === false || !e.name) return; const k = short(e.name); const x = map[k] || (map[k] = { name: k, full: e.name, p: {}, cal: [] }); x.r = e; });
+    const list = Object.keys(map).map(k => map[k]);
+    list.forEach(x => { x.toks = norm(x.name).trim().split(' ').filter(w => w.length >= 3 && !NAME_COMMON.has(w)); });
+    list._n = ((c && c.roster) || []).length;
+    PEOPLE = list; return list;
+  }
+  const pDesig = x => x.p.designation || (x.r && x.r.designation) || '';
+  const pSection = x => x.p.section || (x.r && typeof FN_KEYS !== 'undefined' && FN_KEYS[x.r.function_key]) || '';
+  const pSuper = x => x.p.supervisor || (x.r && x.r.supervisor) || '';
+  function canSeePerson(x) { return !signedIn() || (has('canViewPerson') && (canViewPerson(x.full) || canViewPerson(x.name))); }
+  function findPeople(toks) {
+    const hits = [];
+    people().forEach(x => { let s = 0; toks.forEach(w => { if (w.length >= 3 && !NAME_COMMON.has(w) && x.toks.indexOf(w) !== -1) s += 1; }); if (s) hits.push({ x, s }); });
+    if (!hits.length) return [];
+    const top = Math.max.apply(null, hits.map(h => h.s));
+    return hits.filter(h => h.s === top).map(h => h.x);
+  }
+  function mePerson() {
+    const n = signedIn() && cloudObj().me ? short(cloudObj().me.name) : short((ST().profile || {}).name || (has('currentProfileName') ? currentProfileName() : ''));
+    return n ? people().find(x => x.name === n) || { name: n, full: n, p: ST().profile || {}, cal: [] } : null;
+  }
+  function personCard(x) {
+    const open = canSeePerson(x), sup = pSuper(x);
+    const team = people().filter(y => short(pSuper(y)) === x.name);
+    return ans(`<p>👤 <b>${escH(x.name)}</b>${pDesig(x) ? ' — ' + escH(pDesig(x)) : ''}</p>
+      <ul>${pSection(x) ? `<li>Function: ${escH(pSection(x))}</li>` : ''}${x.p.sbu ? `<li>SBU: ${escH(x.p.sbu)}</li>` : ''}
+      ${open && sup ? `<li>Reports to: ${escH(short(sup))}</li>` : ''}${open && team.length ? `<li>Team: ${team.length} direct report${team.length > 1 ? 's' : ''}</li>` : ''}
+      ${open && x.p.location ? `<li>Location: ${escH(x.p.location)}</li>` : ''}</ul>
+      ${open && x.p.purpose ? `<p class="m-muted">${escH(String(x.p.purpose).slice(0, 220))}${String(x.p.purpose).length > 220 ? '…' : ''}</p>` : ''}
+      ${open ? '' : '<p class="m-muted">More details are limited by your role.</p>'}`,
+    { pose: 'talk', chips: (open && has('selectProfile') && EMPLOYEE_DATA && EMPLOYEE_DATA[x.full] && !signedIn() ? [{ label: '📅 Open ' + x.name.split(' ')[0] + '\'s calendar', run: () => { selectProfile(x.full); go('calendar'); } }] : [])
+      .concat(open && team.length ? [{ label: '👥 Team of ' + x.name.split(' ')[0], run: () => teamOf(x) }] : []).concat(open && sup ? [{ label: '⬆ ' + short(sup), run: () => { const s = people().find(y => y.name === short(sup)); if (s) personCard(s); else say(escH(sup), {}); } }] : []) });
+  }
+  function teamOf(x) {
+    const team = people().filter(y => short(pSuper(y)) === x.name);
+    if (!team.length) return ans(`${escH(x.name)} has no direct reports on file.`, { pose: 'talk' });
+    const items = team.map(y => `<b>${escH(y.name)}</b> — ${escH(pDesig(y))}`);
+    return ans(`<p>👥 ${escH(x.name)}'s direct reports (${team.length}):</p>` + listHtml(items), { pose: 'point', chips: moreChip(items, x.name + '\'s team') });
+  }
+  function sectionFor(t) {
+    const map = { brand: 'Brand / Portfolio Management', portfolio: 'Brand / Portfolio Management', custodian: 'Brand / Portfolio Management', creative: 'Creative', design: 'Creative', designer: 'Creative', motion: 'Motion & Cinematography', video: 'Motion & Cinematography', cinematography: 'Motion & Cinematography',
+      digital: 'Digital Management', ads: 'Digital Management', social: 'Digital Management', ooh: 'OOH & Activation', activation: 'OOH & Activation', posm: 'OOH & Activation', pr: 'PR & Media Management', media: 'PR & Media Management', press: 'PR & Media Management',
+      crm: 'CRM, E-Commerce & Contact Center', ecommerce: 'CRM, E-Commerce & Contact Center', 'e-commerce': 'CRM, E-Commerce & Contact Center', contact: 'CRM, E-Commerce & Contact Center', partnership: 'Networking & Partnerships', partnerships: 'Networking & Partnerships', networking: 'Networking & Partnerships', bd: 'Networking & Partnerships',
+      strategic: 'Strategic Planning & Analysis', planning: 'Strategic Planning & Analysis', analysis: 'Strategic Planning & Analysis', analytics: 'Strategic Planning & Analysis', cbdo: 'Office of the CBDO' };
+    const w = t.trim().split(' ').find(x => map[x]);
+    return w ? map[w] : '';
+  }
+  const isHead = x => /head|lead|chief|cbdo|manager/i.test(pDesig(x));
+  function membersOf(sec, headsOnly) {
+    let list = people().filter(x => pSection(x) === sec);
+    if (!list.length) return ans(`I couldn't find anyone listed in ${escH(sec)}.`, {});
+    list = list.sort((a, b) => (isHead(b) - isHead(a)) || a.name.localeCompare(b.name));
+    if (headsOnly) { const h = list.filter(isHead); if (h.length) list = h; }
+    const items = list.map(y => `<b>${escH(y.name)}</b> — ${escH(pDesig(y))}`);
+    return ans(`<p>👥 <b>${escH(sec)}</b>${headsOnly ? ' — who leads it' : ''} (${list.length}):</p>` + listHtml(items), { pose: 'point', chips: moreChip(items, sec) });
+  }
+  function headcount() {
+    const by = {}; people().forEach(x => { const s = pSection(x) || 'Other'; by[s] = (by[s] || 0) + 1; });
+    const items = Object.keys(by).sort((a, b) => by[b] - by[a]).map(k => `${escH(k)}: <b>${by[k]}</b>`);
+    return ans(`<p>The Marketing team has <b>${people().length}</b> people on file:</p>` + listHtml(items, 12), { pose: 'talk' });
+  }
+  function mySignoffs() {
+    const m = {}; calList().forEach(c => { if (c.signoff) m[c.signoff] = (m[c.signoff] || 0) + 1; });
+    const keys = Object.keys(m).sort((a, b) => m[b] - m[a]);
+    if (!keys.length) return ans('None of your activities name a sign-off person yet. Set one on each activity in the Calendar.', { chips: [{ label: '🗓 Open Calendar', run: () => go('calendar') }] });
+    return ans('<p>Your activities are signed off by:</p>' + listHtml(keys.map(k => `<b>${escH(short(k))}</b> — ${plural(m[k], 'activity', 'activities')}`)), { pose: 'talk' });
+  }
+  function kbPeople(q) {
+    const t = q.t;
+    if (/\b(how many people|headcount|team size|how many (employees|members|staff))\b/.test(t) && !sectionFor(t)) return () => headcount();
+    if (/\b(my (supervisor|boss|manager|line manager|reporting manager)|who (do|should) i report to|whom do i report)\b/.test(t)) return () => { const m = mePerson(); if (!m || !pSuper(m)) return ans('I don\'t have a supervisor on file for you. ' + (signedIn() ? 'The System Admin can set it in Users & Roles.' : 'Pick your name at the top first.'), { pose: 'concern' }); const s = people().find(y => y.name === short(pSuper(m))); return s ? personCard(s) : ans(`You report to <b>${escH(pSuper(m))}</b>.`, {}); };
+    if (/\b(who reports to me|my (team|direct reports|reportees|subordinates))\b/.test(t)) return () => { const m = mePerson(); if (!m) return ans('Pick your name at the top first.', {}); return people().some(y => short(pSuper(y)) === m.name) ? teamOf(m) : ans('You have no direct reports on file.', { pose: 'talk' }); };
+    if (/\b(who (signs|approves) (off )?my|my sign ?off|signoff person)\b/.test(t)) return () => mySignoffs();
+    const names = findPeople(q.toks);
+    const personCue = /\b(who is|whos|about|tell me|what does|profile|contact|designation|works|work)\b/.test(t) || q.toks.filter(w => !STOP.has(w)).length <= 3;
+    if (names.length && personCue) {
+      if (names.length > 1) return () => ans(`<p>I found ${names.length} people with that name — which one?</p>`, { chips: names.slice(0, 6).map(x => ({ label: x.name, run: () => personCard(x) })), pose: 'think' });
+      const x = names[0];
+      if (/\b(supervisor|boss|reports to|report to|manager of)\b/.test(t)) return () => { const s = pSuper(x); if (!s || !canSeePerson(x)) return ans(`I can't show ${escH(x.name)}'s reporting line.`, {}); const sp = people().find(y => y.name === short(s)); return sp ? personCard(sp) : ans(`${escH(x.name)} reports to <b>${escH(s)}</b>.`, {}); };
+      if (/\b(team|reports|reportees|subordinates)\b/.test(t)) return () => teamOf(x);
+      return () => personCard(x);
+    }
+    const sec = sectionFor(t);
+    if (sec && /\b(who|team|members|people|staff|works in|in the|how many|list)\b/.test(t) && !/\b(process|raci|responsible|accountable|kpi|tool|tools|martech)\b/.test(t)) {
+      if (/\bhow many\b/.test(t)) return () => ans(`<b>${escH(sec)}</b> has <b>${people().filter(x => pSection(x) === sec).length}</b> people on file.`, { chips: [{ label: 'List them', run: () => membersOf(sec) }] });
+      return () => membersOf(sec, /\b(head|lead|leads|in charge|handles|handle|boss)\b/.test(t));
+    }
+    if (sec && /\b(who (handles|does|runs|leads|manages)|in charge of|contact for)\b/.test(t)) return () => membersOf(sec, true);
+    return null;
+  }
+
+  /* ---------- 2. Roles, authority, reserved decisions, RACI ---------- */
+  function codeLabel(code) { const r = ((ST().raci || {}).roleCodes || []).find(x => x.code === code); return r ? r.label : code; }
+  const RACI_L = { R: 'Responsible (does the work)', A: 'Accountable (owns / signs off)', C: 'Consulted', I: 'Informed' };
+  function raciStep(qw) {
+    let best = null;
+    (((ST().raci || {}).tables) || []).forEach(tb => (tb.steps || []).forEach(st => { const s = overlap(qw, st.step) + overlap(qw, tb.title) * .35; if (!best || s > best.s) best = { tb, st, s }; }));
+    return best && best.s >= 1.2 ? best : null;
+  }
+  function raciAnswer(b, want) {
+    const by = { R: [], A: [], C: [], I: [] };
+    Object.keys(b.st.roles || {}).forEach(code => { const v = String(b.st.roles[code] || '').replace(/[^RACI]/g, ''); v.split('').forEach(l => { if (by[l]) by[l].push(codeLabel(code)); }); });
+    const order = want ? [want].concat(['A', 'R', 'C', 'I'].filter(x => x !== want)) : ['A', 'R', 'C', 'I'];
+    return ans(`<span class="m-path">${escH(b.tb.title)}</span><p><b>${escH(b.st.step.replace(/^\d+\.\s*/, ''))}</b></p><ul>${order.filter(l => by[l].length).map(l => `<li><b>${l}</b> — ${escH(RACI_L[l])}: ${escH(by[l].join(', '))}</li>`).join('')}</ul>`,
+      { pose: 'point', chips: [{ label: '📋 Open the RACI', run: () => go('governance/raci') }] });
+  }
+  function roleMatch(qw) {
+    let best = null;
+    arr('roles').forEach(r => { const s = overlap(qw, r.role + ' ' + r.code) + (qw.indexOf(String(r.code).toLowerCase()) !== -1 ? 2 : 0); if (!best || s > best.s) best = { r, s }; });
+    return best && best.s >= 1.2 ? best.r : null;
+  }
+  function kbRoles(q) {
+    const t = q.t, qw = words(t);
+    const raciCue = /\b(responsible|accountable|consulted|informed|raci|who (approves|signs off|owns|does|decides)|sign ?off on|approval for)\b/.test(t) && !/\bprocess\b|\w-to-\w|\b[cs][1-6]\b/.test(t);
+    if (raciCue) {
+      const want = /accountable|approves|signs off|owns|decides|sign ?off/.test(t) ? 'A' : /responsible|does/.test(t) ? 'R' : /consulted/.test(t) ? 'C' : /informed/.test(t) ? 'I' : '';
+      const cw = qw.filter(w => ['responsible', 'accountable', 'consulted', 'informed', 'raci', 'approves', 'owns', 'decides', 'signs', 'sign', 'off', 'who'].indexOf(w) === -1);
+      const b = raciStep(cw);
+      if (b) return () => raciAnswer(b, want);
+      const tb = (((ST().raci || {}).tables) || []).find(x => cw.some(w => /^[cs][1-6]$/.test(w) && norm(x.title).indexOf(w) !== -1));
+      if (tb) return () => ans(`<span class="m-path">${escH(tb.title)}</span>` + listHtml(tb.steps.map(st => { const a = Object.keys(st.roles).filter(c => /A/.test(st.roles[c])).map(codeLabel), r = Object.keys(st.roles).filter(c => /R/.test(st.roles[c])).map(codeLabel); return `${escH(st.step)} — <b>A:</b> ${escH(a.join(', '))} · <b>R:</b> ${escH(r.join(', '))}`; }), 12), { pose: 'point' });
+    }
+    if (/\b(reserved|who decides|decision rights|escalat)/.test(t)) {
+      const list = arr('reserved');
+      const hit = list.map(r => ({ r, s: overlap(qw, r.matter) })).sort((a, b) => b.s - a.s)[0];
+      if (hit && hit.s >= 1.2 && !/\b(which|list|all)\b/.test(t)) return () => ans(`<p><b>${escH(hit.r.matter)}</b></p><p>Decided by: <b>${escH(hit.r.reserved)}</b><br><span class="m-muted">${escH(hit.r.rule)}</span></p>`, { pose: 'talk' });
+      return () => ans('<p>⚖️ Decisions reserved above Marketing:</p>' + listHtml(list.map(r => `${escH(r.matter)} → <b>${escH(r.reserved)}</b>`), 10), { pose: 'talk' });
+    }
+    if (/\b(authority|can (a|an|the)? ?[a-z ]*(approve|sign|decide)|allowed to approve|approval limit|mandate)\b/.test(t)) {
+      const list = arr('authorities');
+      const hit = list.map(a => ({ a, s: overlap(qw, a.role) })).sort((x, y) => y.s - x.s)[0];
+      if (hit && hit.s >= 1) return () => ans(`<p><b>${escH(hit.a.role)}</b></p><ul><li>Responsibility: ${escH(hit.a.responsibility)}</li><li>Authority: ${escH(hit.a.authority)}</li></ul>`, { pose: 'talk', chips: [{ label: '📋 Role charter', run: () => go('governance') }] });
+    }
+    if (/\b(kpi|kpis|role|roles|responsibilit|duties|job of|what does (a|an|the))\b/.test(t)) {
+      if (/\b(list|all) roles\b|\bwhat roles\b/.test(t)) return () => ans('<p>Roles in the Marketing system:</p>' + listHtml(arr('roles').map(r => `<b>${escH(r.code)}</b> — ${escH(r.role)}`), 20), { pose: 'talk' });
+      const r = roleMatch(qw);
+      if (r) return () => ans(`<p>🎯 <b>${escH(r.role)}</b> (${escH(r.code)})</p><ul><li>Responsibility: ${escH(r.responsibility)}</li><li>KPIs: ${escH(r.kpi)}</li><li>Sign-off: ${escH(r.signoff)}</li></ul>`, { pose: 'talk', chips: [{ label: '📋 Roles & KPIs', run: () => go('governance') }] });
+      const fn = (typeof FUNCTIONS !== 'undefined' ? FUNCTIONS : []).map(f => ({ f, s: overlap(qw, f.name + ' ' + f.owner) })).sort((a, b) => b.s - a.s)[0];
+      if (fn && fn.s >= 1.2) return () => ans(`<p>🎯 <b>${escH(fn.f.name)}</b> — owner: ${escH(fn.f.owner)}</p><p>KPIs:</p>${listHtml(fn.f.kpis.map(escH))}<p>Daily work:</p>${listHtml(fn.f.daily.map(escH), 6)}`, { pose: 'talk' });
+    }
+    return null;
+  }
+
+  /* ---------- 3. Processes and how-to ---------- */
+  function procCard(p) {
+    return ans(`<span class="m-path">${escH(p.type === 'core' ? 'Core process' : 'Support process')} · ${escH(p.pillar || '')}</span>
+      <p>⚙️ <b>${escH(p.code)} ${escH(p.name)}</b></p><p>${escH(p.purpose)}</p>
+      <ul><li>Owner: ${escH(p.owner)}</li><li>Deputy: ${escH(p.deputy)}</li><li>Process manager: ${escH(p.processManager)}</li><li>Gate: ${escH(p.gate)}</li><li>KPIs: ${escH(p.kpi)}</li><li>Record: ${escH(p.record)}</li>${p.charter ? `<li>Charter: ${escH(p.charter)}</li>` : ''}</ul>`,
+    { pose: 'talk', chips: (((ST().raci || {}).tables) || []).filter(tb => norm(tb.title).indexOf(' ' + String(p.code).toLowerCase() + ' ') !== -1).slice(0, 1).map(tb => ({ label: '📋 RACI for ' + p.code, run: () => ans(`<span class="m-path">${escH(tb.title)}</span>` + listHtml(tb.steps.map(st => `${escH(st.step)} — <b>A:</b> ${escH(Object.keys(st.roles).filter(c => /A/.test(st.roles[c])).map(codeLabel).join(', '))}`), 12), { pose: 'point' }) })) });
+  }
+  const FAQ = [
+    { k: ['campaign id', 'scheme id', 'get a campaign id', 'new campaign'], a: 'Every campaign needs a <b>Campaign ID</b> and every trade scheme a <b>Scheme ID</b> from the Campaign & Scheme Register — no Campaign ID, no activation; no Scheme ID, no settlement. Put the Campaign ID in every UTM link too.', v: 'campaigns' },
+    { k: ['what evidence', 'evidence counts', 'valid evidence', 'what is evidence', 'add evidence', 'attach evidence', 'proof of work'], a: 'Evidence is a <b>link or short note</b> that proves the work: a Drive file, post URL, report, photo of the POSM, press clipping. Add it on the activity in the Calendar when you mark it Done. Work with evidence, on time and approved first time raises your score.', v: 'calendar' },
+    { k: ['sign off work', 'signoff work', 'sign-off process', 'how does sign off', 'approval process', 'how to approve'], a: 'When you mark an activity Done, its <b>sign-off person</b> gets a request under the 🔔 bell. They approve, ask for a revision, or ask for evidence. Approved first time counts best on the scorecard.', v: 'tasks' },
+    { k: ['score calculated', 'how is my score', 'scorecard work', 'how scoring works', 'improve my score', 'raise my score'], a: 'The People Scorecard uses only work logged in the MMS from your start day: <b>effectiveness</b> (done, on time, with evidence, approved first time, assigned tasks delivered) and <b>efficiency</b> (hours planned vs the 8–10h day). Log daily, add evidence, and finish assigned tasks.', v: 'people' },
+    { k: ['receive task', 'assigned task', 'task assigned to me', 'accept task'], a: 'Tasks assigned to you arrive in <b>My Tasks</b> and under the 🔔 bell. Press <b>Receive</b> to put them into your calendar.', v: 'tasks' },
+    { k: ['innovative', 'repetitive', 'difference between innovative'], a: '<b>Innovative ✦</b> work is new ideas, methods and initiatives; <b>Repetitive</b> work is recurring operations, coordination and reporting. Each activity in the Calendar is one or the other.', v: 'calendar' },
+    { k: ['change password', 'reset password', 'forgot password'], a: 'Sign out, then on the sign-in screen use <b>Forgot password?</b> — or <b>Email me a one-time code</b>. If your account is locked, report it to the admin.' },
+    { k: ['request access', 'need access', 'get access'], a: 'Access follows your role. Tell me what you need and I\'ll send an access request to the System Admin.', act: () => startReport('I need access', { category: 'Access / permission' }) },
+    { k: ['delete activity', 'remove task', 'delete task', 'edit task', 'edit activity', 'change task'], a: 'Open the activity in the <b>Calendar</b> (or <b>My Tasks</b>) and use the ✏️ edit or 🗑 delete button on its row.', v: 'calendar' },
+    { k: ['recurring', 'repeat task', 'weekly task', 'monthly task', 'frequency'], a: 'When you add an activity, choose its <b>frequency</b>: one-time, daily, weekly (pick the weekdays) or monthly. Tasks never land on Friday, Saturday or a public holiday — they shift to the next working day.', v: 'calendar' },
+    { k: ['mlr due', 'marketing led revenue due', 'submit mlr', 'romi report', 'revenue report due', 'when is mlr'], a: 'Marketing Led Revenue is reported <b>per SBU each month on the 1st–5th</b> for the previous month, then signed off by your supervisor. Brand (offline gate), Digital and PR report.', v: 'mlr' },
+    { k: ['offline', 'internet', 'works offline', 'save data', 'where is data saved'], a: signedIn() ? 'Your work saves to the company database as you go — the indicator at the top shows the save state.' : 'In local mode your work is saved in this browser. Signed in, it saves to the company database.' },
+    { k: ['notification', 'desktop notification', 'alerts'], a: 'Sign-off requests, approvals and assigned tasks appear under the 🔔 bell. Allow desktop notifications to get them even when the tab is in the background.' }
+  ];
+  function kbProcess(q) {
+    const t = q.t, qw = words(t), procs = arr('processes');
+    if (/\b(list|all|what are the|how many) (the )?processes\b|\bprocess architecture\b/.test(t)) return () => ans(`<p>⚙️ The ${procs.length} Marketing processes:</p>` + listHtml(procs.map(p => `<b>${escH(p.code)}</b> ${escH(p.name)} — ${escH(short(p.owner))}`), 12), { pose: 'point' });
+    const code = (t.match(/\b([cs][1-6])\b/) || [])[1];
+    if (code) { const p = procs.find(x => String(x.code).toLowerCase() === code); if (p) return () => procCard(p); }
+    if (/\bprocess\b|\bgate\b|\b(owner|owns|deputy) of\b|-to-/.test(t) || qw.some(w => /^\w+-to-\w+$/.test(w))) {
+      const hit = procs.map(p => ({ p, s: overlap(qw.filter(w => w !== 'process'), p.name + ' ' + p.code) })).sort((a, b) => b.s - a.s)[0];
+      if (hit && hit.s >= 1.2) return () => procCard(hit.p);
+    }
+    if (/\b(how|what|when|can|do|does|should|is)\b/.test(t)) {
+      const f = FAQ.map(x => ({ x, s: scoreKw(t, q.toks, x.k) })).sort((a, b) => b.s - a.s)[0];
+      if (f && f.s >= 3.5) return () => { if (f.x.act) { say(f.x.a, { pose: 'talk' }); return f.x.act(); } return ans(`<p>${f.x.a}</p>`, { pose: 'talk', chips: f.x.v && allowed(f.x.v) ? [{ label: '👉 Open ' + viewTitle(f.x.v), run: () => go(f.x.v) }] : [] }); };
+    }
+    return null;
+  }
+
+  /* ---------- 4. Brands / SBUs ---------- */
+  const isActiveGw = s => String(s.gateway || '').toLowerCase() === 'active';
+  function sbuCard(s) {
+    const yes = v => v ? '✅' : '⬜';
+    return ans(`<p>🏢 <b>${escH(s.name)}</b> — ${escH(s.sector)}</p><ul><li>Brand Custodian: <b>${escH(s.custodian || '—')}</b></li><li>Gateway: ${isActiveGw(s) ? '🟢 Active' : '🟡 ' + escH(s.gateway || '—')} · gate ${escH(s.gate || '—')}</li>
+      <li>${yes(s.guide)} Brand guide · ${yes(s.icp)} ICP · ${yes(s.kb)} Knowledge base · ${yes(s.audit)} Audit</li><li>KPI template: ${escH(s.kpiTemplate || '—')}</li></ul>`,
+    { pose: 'talk', chips: [{ label: '🏛 Open the Gateway', run: () => go('gateway') }] });
+  }
+  function kbSbu(q) {
+    const t = q.t, sb = arr('sbus');
+    if (!sb.length) return null;
+    const hit = sb.find(s => { const n = norm(s.name).trim(); return n.length >= 3 && (t.indexOf(' ' + n + ' ') !== -1); });
+    if (hit) return () => sbuCard(hit);
+    if (/\b(sbu|sbus|gateway|gateways|brands|business units)\b/.test(t)) {
+      if (/\b(not active|inactive|pending|to activate|not yet)\b/.test(t)) { const l = sb.filter(s => !isActiveGw(s)); return () => ans(`<p>🟡 ${l.length} SBU gateway${l.length !== 1 ? 's are' : ' is'} not active yet:</p>` + listHtml(l.map(s => `<b>${escH(s.name)}</b> — ${escH(s.gateway)} · ${escH(s.custodian || 'no custodian')}`)), { pose: 'concern' }); }
+      if (/\b(active|how many|count|status)\b/.test(t)) { const a = sb.filter(isActiveGw); return () => ans(`<p>🏛 <b>${a.length} of ${sb.length}</b> SBU gateways are active (${Math.round(a.length / sb.length * 100)}%).</p>` + (a.length < sb.length ? `<p>Not yet: ${sb.filter(s => !isActiveGw(s)).map(s => escH(s.name)).join(', ')}</p>` : ''), { pose: 'talk' }); }
+      if (/\b(list|all|which|our)\b/.test(t)) return () => ans(`<p>🏢 ${sb.length} SBUs:</p>` + listHtml(sb.map(s => `<b>${escH(s.name)}</b> — ${escH(s.sector)} · ${isActiveGw(s) ? '🟢' : '🟡'}`), 15), { pose: 'point' });
+    }
+    if (/\bcustodian\b/.test(t)) {
+      const nm = findPeople(q.toks);
+      if (nm.length === 1) { const mine = sb.filter(s => norm(s.custodian).indexOf(' ' + nm[0].toks[0]) !== -1); if (mine.length) return () => ans(`<p>${escH(nm[0].name)} is Brand Custodian for:</p>` + listHtml(mine.map(s => `<b>${escH(s.name)}</b> — ${escH(s.sector)}`)), { pose: 'talk' }); }
+    }
+    return null;
+  }
+
+  /* ---------- 5. Status and numbers ---------- */
+  function kbStatus(q) {
+    const t = q.t, qw = words(t);
+    if (/\b(risk|risks|opportunit)/.test(t) && !/\bcrisis\b/.test(t)) {
+      let l = arr('risks'); const opp = /opportunit/.test(t);
+      l = l.filter(r => opp ? r.category === 'Opportunity' : r.category !== 'Opportunity');
+      const open = l.filter(r => !/closed/i.test(r.status));
+      const high = /\b(high|top|critical|major|biggest)\b/.test(t);
+      const sel = high ? open.filter(r => r.impact === 'High' || r.likelihood === 'High') : open;
+      const sort = sel.slice().sort((a, b) => ((b.impact === 'High') + (b.likelihood === 'High')) - ((a.impact === 'High') + (a.likelihood === 'High')));
+      const items = sort.map(r => `${r.impact === 'High' && r.likelihood === 'High' ? '🔴' : r.impact === 'High' || r.likelihood === 'High' ? '🟠' : '🟡'} ${escH(r.risk)}<br><span class="m-muted">L ${escH(r.likelihood)} · I ${escH(r.impact)} · ${escH(short(r.owner))}</span>`);
+      return () => ans(`<p>${opp ? '🌱' : '⚠️'} <b>${sel.length}</b> ${high ? 'high-rated ' : ''}open ${opp ? 'opportunit' + (sel.length === 1 ? 'y' : 'ies') : 'risk' + (sel.length === 1 ? '' : 's')} (of ${l.length}):</p>` + listHtml(items, 6), { pose: high ? 'concern' : 'talk', chips: moreChip(items, 'Open risks').concat([{ label: '📊 Objectives & Risks', run: () => go('objectives') }]) });
+    }
+    if (/\b(objective|objectives|targets|goals)\b/.test(t)) return () => ans('<p>🎯 Marketing objectives:</p>' + listHtml(arr('objectives').map(o => `<b>${escH(o.name)}</b> — target ${escH(o.target)}${escH(o.unit || '')}<br><span class="m-muted">${escH(o.statement)}</span>`)), { pose: 'point', chips: [{ label: '📊 Control Tower', run: () => go('dashboard') }] });
+    if (/\b(nonconformit\w*|non-conformit\w*|ncs?|corrective actions?|capa)\b/.test(t)) {
+      const l = arr('nonconformities').filter(n => !/closed/i.test(n.status));
+      const items = l.sort((a, b) => (b.severity === 'high') - (a.severity === 'high')).map(n => `${n.severity === 'high' ? '🔴' : '🟡'} ${escH(n.title)}<br><span class="m-muted">${escH(short(n.owner))} · ${escH(n.correction || '')}</span>`);
+      return () => ans(`<p>🧾 <b>${l.length}</b> open nonconformit${l.length === 1 ? 'y' : 'ies'}:</p>` + listHtml(items, 5), { pose: 'concern', chips: moreChip(items, 'Open nonconformities') });
+    }
+    if (/\b(sign ?offs?|approvals?) (pending|waiting|open|status)|\bpending (sign ?offs?|approvals?)\b|\bsystem sign ?off/.test(t)) {
+      const l = arr('signoffs').filter(s => !/signed|approved|done/i.test(s.status));
+      return () => ans(`<p>✍️ <b>${l.length}</b> system sign-offs pending:</p>` + listHtml(l.map(s => `${escH(s.item)} — <span class="m-muted">${escH(s.approver)} · ${escH(s.status)}</span>`)), { pose: 'talk' });
+    }
+    if (/\b(award|awards)\b/.test(t)) {
+      const l = arr('awards'), subs = arr('submissions');
+      const sbuHit = arr('sbus').find(s => t.indexOf(' ' + norm(s.name).trim() + ' ') !== -1);
+      const sel = sbuHit ? l.filter(a => /cross-sector|all/i.test(a.sectorFit + ' ' + a.targetSbus) || norm(a.targetSbus + ' ' + a.sectorFit).indexOf(norm(sbuHit.sector).trim().split(' ')[0]) !== -1) : l;
+      const by = {}; l.forEach(a => { by[a.screening] = (by[a.screening] || 0) + 1; });
+      const items = sel.map(a => `<b>${escH(a.name)}</b> — ${escH(a.body)} <span class="m-muted">(${escH(a.sectorFit)})</span>`);
+      return () => ans(`<p>🏆 ${sbuHit ? `${sel.length} awards fit ${escH(sbuHit.name)}` : `${l.length} awards in the registry`} · screening: ${Object.keys(by).map(k => escH(k) + ' ' + by[k]).join(', ')} · ${subs.length} submission${subs.length === 1 ? '' : 's'}.</p>` + listHtml(items, 6), { pose: 'happy', chips: moreChip(items, 'Awards').concat([{ label: '🏆 Award Registry', run: () => go('registry') }]) });
+    }
+    const toolCue = /\b(martech|tool|tools|software|platform|stack|adoption)\b/.test(t);
+    if (toolCue || /\b(who owns|owner of|who uses|which team uses|what is|which category)\b/.test(t)) {
+      const mt = arr('martech');
+      const tq = qw.filter(w => ['tool', 'tools', 'who', 'owns', 'owner', 'use', 'uses', 'used', 'team', 'which', 'category', 'martech'].indexOf(w) === -1);
+      const toolHit = []; mt.forEach(m => (m.tools || []).forEach(tool => { const sc = overlap(tq, tool); if (sc >= (toolCue ? 1.2 : 1.75)) toolHit.push({ m, tool, s: sc }); }));
+      toolHit.sort((x, y) => y.s - x.s);
+      if (toolHit.length && !/\b(adoption|how many)\b/.test(t)) { const h = toolHit[0]; return () => ans(`<p>🧰 <b>${escH(h.tool)}</b> is in <b>${escH(h.m.cat)}</b> (${escH(h.m.adopt)}).</p><ul><li>Used by: ${escH((h.m.fn || []).join(', '))}</li><li>Owner: ${escH(h.m.owner || 'not named yet')}</li><li>KPI: ${escH(h.m.kpi)}</li><li>Process: ${escH(h.m.proc)}</li></ul>`, { pose: 'talk', chips: [{ label: '🧰 MarTech Stack', run: () => go('martech') }] }); }
+      const sec = toolCue ? sectionFor(t) : '';
+      if (sec) {
+        const kw = norm(sec).trim().split(' ')[0];
+        const hasKw = f => norm(f).indexOf(' ' + kw) !== -1;
+        const fnName = (typeof FUNCTIONS !== 'undefined' ? FUNCTIONS : []).map(f => f.name).find(hasKw) || sec;
+        const l = mt.filter(m => (m.fn || []).some(f => hasKw(f) || /all functions/i.test(f)));
+        return () => ans(`<p>🧰 Tools for <b>${escH(fnName)}</b>:</p>` + listHtml(l.map(m => `<b>${escH(m.cat)}</b> — ${escH((m.tools || []).join(', '))}`), 10), { pose: 'point', chips: [{ label: '🧰 MarTech Stack', run: () => go('martech') }] });
+      }
+      if (toolCue) { const by = {}; mt.forEach(m => { by[m.adopt] = (by[m.adopt] || 0) + 1; }); const noOwner = mt.filter(m => !m.owner).length; return () => ans(`<p>🧰 MarTech: <b>${mt.length}</b> categories — ${Object.keys(by).map(k => escH(k) + ' ' + by[k]).join(' · ')}.</p><p>${noOwner ? `⚠️ ${noOwner} categor${noOwner === 1 ? 'y has' : 'ies have'} no named owner yet.` : 'Every category has an owner. ✅'}</p>`, { pose: 'talk', chips: [{ label: '🧰 MarTech Stack', run: () => go('martech') }] }); }
+    }
+    if (/\b(how many|count|number of)\b/.test(t)) {
+      const C = [['campaign', 'campaigns', 'campaigns registered'], ['evidence', 'evidence', 'evidence documents'], ['stakeholder', 'stakeholders', 'stakeholder groups'], ['role', 'roles', 'roles mapped'], ['process', 'processes', 'processes'], ['holiday', 'holidays', 'holidays on the list'], ['incident', 'incidents', 'crisis incidents logged'], ['coverage', 'coverage', 'coverage entries']];
+      const c = C.find(x => t.indexOf(' ' + x[0]) !== -1);
+      if (c) return () => ans(`There ${arr(c[1]).length === 1 ? 'is' : 'are'} <b>${arr(c[1]).length}</b> ${escH(c[2])}.`, { pose: 'talk' });
+    }
+    return null;
+  }
+
+  /* ---------- 6. My work insights ---------- */
+  function nextOcc(c, from, days) { let ds = from; for (let i = 0; i < days; i++) { if (workingDay(ds) && has('calOccursOn') && calOccursOn(c, ds)) return ds; ds = addDays(ds, 1); } return ''; }
+  function kbMine(q) {
+    const t = q.t, mineCue = /\b(my|i|me|mine)\b/.test(t);
+    if (!mineCue) return null;
+    if (/\b(innovative|repetitive|mix|split|balance|ratio)\b/.test(t)) return () => {
+      if (!dataReady()) return;
+      const l = calList(), inn = l.filter(c => c.category === 'Innovative'), hr = x => x.reduce((a, c) => a + (Number(c.hours) || 0), 0);
+      const pct = Math.round(inn.length / l.length * 100);
+      return ans(`<p>✦ <b>${inn.length}</b> innovative and <b>${l.length - inn.length}</b> repetitive activities — <b>${pct}%</b> innovative (${hr(inn)}h vs ${hr(l) - hr(inn)}h by planned hours).</p><p>${pct < 15 ? '💡 That\'s light on innovative work — try adding one improvement idea a week.' : pct > 50 ? 'A strong innovation share — make sure routine work is still covered.' : 'A healthy balance. 👍'}</p>`, { pose: pct < 15 ? 'think' : 'happy' });
+    };
+    if (/\b(busiest|heaviest|lightest|free(st)? day|least busy)\b/.test(t)) return () => {
+      if (!dataReady()) return;
+      let ds = today(); if (!workingDay(ds)) ds = nextWorking(ds); const days = [];
+      for (let i = 0; i < 10; i++) { const it = occ(ds); days.push({ ds, n: it.length, h: hoursOf(it) }); ds = nextWorking(ds); }
+      const light = /lightest|free|least/.test(t); days.sort((a, b) => light ? (a.h - b.h || a.n - b.n) : (b.h - a.h || b.n - a.n));
+      const d = days[0];
+      return ans(`<p>Your ${light ? 'lightest' : 'busiest'} day in the next 10 working days is <b>${escH(dayName(d.ds))}, ${escH(fmtD(d.ds))}</b>: ${plural(d.n, 'task')}, ${d.h}h planned.</p>`, { pose: 'point', chips: [{ label: 'Show that day', run: () => showDay(d.ds, light ? 'Lightest day' : 'Busiest day') }] });
+    };
+    if (/\b(without|no|missing) evidence\b|\bevidence missing\b/.test(t)) return () => {
+      if (!dataReady()) return;
+      const l = calList().filter(c => !c.evidence && ((c.doneOn && Object.keys(c.doneOn).length) || c.status === 'done'));
+      if (!l.length) return ans('🎉 Every activity you\'ve marked Done has evidence attached.', { pose: 'happy' });
+      const items = l.map(c => `${escH(c.activity)}${c.doneOn ? ` <span class="m-muted">(done ${Object.keys(c.doneOn).length}×)</span>` : ''}`);
+      return ans(`<p>📎 <b>${l.length}</b> done activit${l.length === 1 ? 'y has' : 'ies have'} no evidence yet:</p>` + listHtml(items, 6) + '<p class="m-muted">Add a link or note in the Calendar — evidence lifts your scorecard.</p>', { pose: 'concern', chips: moreChip(items, 'No evidence').concat([{ label: '🗓 Open Calendar', run: () => go('calendar') }]) });
+    };
+    if (/\b(next|when).*(due|deadline|monthly|weekly|report)\b|\b(monthly|weekly) (task|tasks|report|reports|deadline)/.test(t)) return () => {
+      if (!dataReady()) return;
+      const freq = /weekly/.test(t) ? 'weekly' : /monthly/.test(t) ? 'monthly' : '';
+      const qw = words(t).filter(w => ['next', 'when', 'due', 'deadline', 'monthly', 'weekly', 'task', 'tasks', 'my'].indexOf(w) === -1);
+      let l = calList().filter(c => !freq ? (c.frequency === 'monthly' || c.frequency === 'weekly' || c.frequency === 'once') : c.frequency === freq);
+      if (qw.length) { const m = l.filter(c => overlap(qw, c.activity) >= 1); if (m.length) l = m; }
+      const nx = l.map(c => ({ c, ds: nextOcc(c, today(), 70) })).filter(x => x.ds).sort((a, b) => a.ds.localeCompare(b.ds));
+      if (!nx.length) return ans('Nothing like that is coming up in the next 10 weeks.', {});
+      return ans('<p>📌 Coming up next:</p>' + listHtml(nx.map(x => `<b>${escH(fmtD(x.ds))}</b> (${escH(dayName(x.ds).slice(0, 3))}) — ${escH(x.c.activity)}`), 6), { pose: 'point' });
+    };
+    if (/\b(how many (tasks|activities)|my (tasks|activities) (count|total)|total (tasks|activities))\b/.test(t)) return () => {
+      if (!dataReady()) return;
+      const by = {}; calList().forEach(c => { const f = c.frequency || 'once'; by[f] = (by[f] || 0) + 1; });
+      return ans(`<p>You have <b>${calList().length}</b> activities: ${Object.keys(by).map(k => `${escH((FREQ_L[k] || k))} ${by[k]}`).join(' · ')}.</p>`, { pose: 'talk' });
+    };
+    if (/\b(objective|objectives)\b/.test(t)) return () => {
+      if (!dataReady()) return;
+      const by = {}; calList().forEach(c => { const o = c.objective || 'Not set'; by[o] = (by[o] || 0) + 1; });
+      return ans('<p>Your activities by objective:</p>' + listHtml(Object.keys(by).map(k => `${escH(k)}: <b>${by[k]}</b>`)), { pose: 'talk' });
+    };
+    if (q.date && /\b(was i|did i|doing|work on|worked|tasks on|what (do|did) i have)\b/.test(t)) return () => showDay(q.date, 'Your day');
+    return null;
+  }
+  const FREQ_L = { once: 'One-time', daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly' };
+
+  /* ---------- 7. Policy, rules, organisation ---------- */
+  function kbPolicy(q) {
+    const t = q.t, qw = words(t), oc = ST().orgContext || {};
+    if (/\bmission\b/.test(t) && oc.mission) return () => ans(`<p>🎯 <b>Mission:</b> ${escH(oc.mission)}</p>`, { pose: 'happy' });
+    if (/\bvision\b/.test(t) && oc.vision) return () => ans(`<p>🔭 <b>Vision:</b> ${escH(oc.vision)}</p>`, { pose: 'happy' });
+    if (/\b(our )?values\b/.test(t) && oc.values) return () => ans(`<p>💙 <b>Our values:</b> ${escH(oc.values)}</p>`, { pose: 'happy' });
+    if (/\bpillars?\b/.test(t) && oc.pillars) return () => ans(`<p>🏛 <b>Strategic pillars:</b> ${escH(oc.pillars)}</p>`, { pose: 'talk' });
+    if (/\b(businesses|sectors|how many businesses|scope)\b/.test(t) && oc.businesses) return () => ans(`<p>🏢 ${escH(oc.businesses)}</p>${oc.inScope ? `<p class="m-muted">In scope: ${escH(oc.inScope)}</p>` : ''}`, { pose: 'talk' });
+    if (/\b(purpose of (the )?(system|mms)|why (this|the) (system|mms)|what is (the )?mms)\b/.test(t) && (ST().purpose || {}).statement) return () => ans(`<p>${escH(ST().purpose.statement)}</p>`, { pose: 'talk' });
+    if (/\bcrisis\b|\b(l[1-4]|level [1-4])\b|spokesperson|who speaks/.test(t)) {
+      const lv = arr('levels'), n = (t.match(/\b(?:l|level )([1-4])\b/) || [])[1];
+      const one = n ? lv.find(l => String(l.level).toUpperCase() === 'L' + n) : null;
+      if (one) return () => ans(`<p>🚨 <b>${escH(one.level)}</b> — ${escH(one.trigger)}</p><ul><li>Authority: ${escH(one.authority)}</li><li>Response: ${escH(one.response)}</li><li>Spokesperson: ${escH(one.spokesperson)}</li><li>Evidence: ${escH(one.evidence)}</li></ul>`, { pose: 'concern', chips: [{ label: '🚨 Crisis Center', run: () => go('crisis') }] });
+      return () => ans('<p>🚨 Crisis levels:</p>' + listHtml(lv.map(l => `<b>${escH(l.level)}</b> — ${escH(l.trigger)}<br><span class="m-muted">${escH(l.authority)} · ${escH(l.response)} · speaks: ${escH(l.spokesperson)}</span>`)), { pose: 'concern', chips: [{ label: '🚨 Crisis Center', run: () => go('crisis') }] });
+    }
+    if (/\b(guardrail|guardrails|currency|money|taka|bdt|amount|rules?)\b/.test(t) && /\b(can|may|allowed|guardrail|guardrails|rule|rules|use|put|show)\b/.test(t)) {
+      const g = arr('guardrails');
+      const hit = g.map(x => ({ x, s: overlap(qw, x.guardrail + ' ' + x.how) + (/currency|money|taka|bdt|amount/.test(t) && /currency/i.test(x.guardrail) ? 3 : 0) })).sort((a, b) => b.s - a.s)[0];
+      if (hit && hit.s >= 2 && !/\b(all|list|what are)\b/.test(t)) return () => ans(`<p>🛡 Guardrail ${escH(hit.x.no)}: <b>${escH(hit.x.guardrail)}</b></p><p>${escH(hit.x.how)}</p>${/currency/i.test(hit.x.guardrail) ? '<p class="m-muted">The one approved exception is the Marketing Led Revenue report, seen only by the reporting team, approvers, Strategic Planning and management.</p>' : ''}`, { pose: 'concern' });
+      return () => ans('<p>🛡 The system guardrails:</p>' + listHtml(g.map(x => `<b>${escH(x.guardrail)}</b> — ${escH(x.how)}`)), { pose: 'talk' });
+    }
+    if (/\bpolicy|policies\b/.test(t)) return () => ans('<p>📜 Marketing policy commitments:</p>' + listHtml(arr('policy').map(p => escH(typeof p === 'string' ? p : (p.text || p.statement || JSON.stringify(p))))), { pose: 'talk', chips: [{ label: '📜 Open the policy', run: () => go('governance') }] });
+    if (/\btargets? (are )?set|who sets targets|target policy\b/.test(t)) return () => ans('<p>🎯 How targets work:</p>' + listHtml(arr('targetPolicy').map(p => escH(typeof p === 'string' ? p : JSON.stringify(p)))), { pose: 'talk' });
+    return null;
+  }
+
+  /* ---------- 8. Dates ---------- */
+  const MON = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+  const WD = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+  function parseDateQ(t) {
+    const td = parseD(today()), Y = td.getFullYear();
+    let m = t.match(/\b(\d{4})-(\d{2})-(\d{2})\b/);
+    if (m) return m[1] + '-' + m[2] + '-' + m[3];
+    const mk2 = (y, mo, d) => { if (mo < 0 || d < 1 || d > 31) return ''; return iso(new Date(y, mo, d)); };
+    m = t.match(/\b(\d{1,2})(?:st|nd|rd|th)? (jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*(?: (\d{4}))?\b/);
+    if (m) return mk2(m[3] ? +m[3] : Y, MON.indexOf(m[2]), +m[1]);
+    m = t.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* (\d{1,2})(?:st|nd|rd|th)?(?: (\d{4}))?\b/);
+    if (m) return mk2(m[3] ? +m[3] : Y, MON.indexOf(m[1]), +m[2]);
+    if (/\btoday\b/.test(t)) return today();
+    if (/\btomorrow\b/.test(t)) return addDays(today(), 1);
+    if (/\byesterday\b/.test(t)) return addDays(today(), -1);
+    m = t.match(/\b(last|next|this|coming)? ?(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/);
+    if (m) { const want = WD.indexOf(m[2]), cur = td.getDay(); let d = (want - cur + 7) % 7; if (m[1] === 'last') d = d === 0 ? -7 : d - 7; else if (m[1] === 'next' && d === 0) d = 7; return addDays(today(), d); }
+    return '';
+  }
+  function holidaySearch(qw) {
+    const hs = (ST().holidays || []).filter(h => h.date >= today()).sort((a, b) => a.date.localeCompare(b.date));
+    const keep = qw.filter(w => ['when', 'next', 'is', 'holiday', 'day', 'date', 'the', 'coming', 'upcoming'].indexOf(w) === -1);
+    if (!keep.length) return null;
+    const hit = h => { const n = norm(h.name); return keep.some(w => w.length >= 3 && n.indexOf(' ' + w) !== -1) || overlap(keep, h.name) >= 1; };
+    return hs.find(hit) || ((ST().holidays || []).some(hit) ? { none: true, name: keep.join(' ') } : null);
+  }
+  function workingDaysBetween(a, b) { let n = 0, ds = a; while (ds <= b) { if (workingDay(ds)) n++; ds = addDays(ds, 1); } return n; }
+  function kbDates(q) {
+    const t = q.t, qw = words(t);
+    if (/\bworking days\b/.test(t) && /\b(left|remaining|in|this month|how many)\b/.test(t)) {
+      const td = parseD(today());
+      let y = td.getFullYear(), m = td.getMonth(), left = /\b(left|remaining)\b/.test(t);
+      const mi = MON.findIndex(x => new RegExp('\\b' + x).test(t)); if (mi !== -1 && !/this month/.test(t)) { m = mi; if (mi < td.getMonth()) y++; left = left && mi === td.getMonth(); }
+      const first = iso(new Date(y, m, 1)), last = iso(new Date(y, m + 1, 0)), from = left ? today() : first;
+      const n = workingDaysBetween(from, last), hol = (ST().holidays || []).filter(h => h.date >= from && h.date <= last);
+      const label = new Date(y, m, 1).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+      return () => ans(`<p>📅 <b>${n}</b> working day${n === 1 ? '' : 's'} ${left ? 'left in' : 'in'} ${escH(label)}${left ? ' (counting today)' : ''}.</p>${hol.length ? '<p class="m-muted">Holidays: ' + hol.map(h => escH(fmtD(h.date) + ' ' + h.name)).join('; ') + '</p>' : ''}`, { pose: 'talk' });
+    }
+    if (/\b(when is|next|date of|upcoming)\b/.test(t) && /\b(eid|puja|victory|independence|boishakh|new year|shaheed|mother language|milad|barat|qadr|ashura|christmas|may day|uprising|holiday)\b/.test(t)) {
+      const h = holidaySearch(qw);
+      if (h && h.none) return () => ans(`<p>📅 The next <b>${escH(h.name)}</b> isn't in the holiday list yet — moon-dependent dates are added when the company notice for that year is issued.</p>`, { pose: 'think', chips: [{ label: '📅 Upcoming holidays', run: () => showHolidays() }] });
+      if (h) return () => ans(`<p>📅 <b>${escH(h.name)}</b> is on <b>${escH(dayName(h.date))}, ${escH(fmtD(h.date))}</b> — in ${Math.round((parseD(h.date) - parseD(today())) / 864e5)} days.</p>`, { pose: 'happy' });
+    }
+    const ds = q.date;
+    if (ds && /\bnext working day\b/.test(t)) return () => ans(`The next working day after ${escH(fmtD(ds))} is <b>${escH(dayName(nextWorking(ds)))}, ${escH(fmtD(nextWorking(ds)))}</b>.`, { pose: 'talk' });
+    if (/\bnext working day\b/.test(t)) return () => ans(`The next working day is <b>${escH(dayName(nextWorking(today())))}, ${escH(fmtD(nextWorking(today())))}</b>.`, { pose: 'talk' });
+    if (ds && /\b(holiday|working|work day|workday|off|weekend|open|office)\b/.test(t)) return () => {
+      const h = holidayOn(ds), wd = parseD(ds).getDay();
+      const txt = h ? `🎉 a public holiday — <b>${escH(h.name)}</b>` : (wd === 5 || wd === 6) ? '🌴 the weekend' : '💼 a <b>working day</b>';
+      return ans(`<p><b>${escH(dayName(ds))}, ${escH(fmtD(ds))}</b> is ${txt}.</p>${!workingDay(ds) ? `<p class="m-muted">Next working day: ${escH(dayName(nextWorking(ds)))}, ${escH(fmtD(nextWorking(ds)))}</p>` : ''}`, { pose: 'talk' });
+    };
+    if (ds && /\b(what day|which day|day is)\b/.test(t)) return () => ans(`${escH(fmtD(ds))} is a <b>${escH(dayName(ds))}</b>.`, { pose: 'talk' });
+    if (/\b(what is (the )?date|todays date|what day is (it )?today|date today)\b/.test(t)) return () => ans(`Today is <b>${escH(dayName(today()))}, ${escH(fmtD(today()))}</b>${workingDay(today()) ? ' — a working day.' : '.'}`, { pose: 'talk' });
+    if (/\b(what time|time now|current time)\b/.test(t)) return () => ans(`It's <b>${escH(new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }))}</b>.`, { pose: 'talk' });
+    return null;
+  }
+
+  /* ---------- 9. Follow-ups and the "couldn't answer" log ---------- */
+  function kbFollow(q) {
+    const t = q.t.trim();
+    if (/^(more|show more|show all|see more|tell me more|continue|go on)$/.test(t)) {
+      const c = (S.lastChips || []).find(x => /^Show all|Show the rest|Another/.test(x.label));
+      return () => c ? c.run() : say('That\'s everything I have on that. Ask me something else? 🙂', { pose: 'talk' });
+    }
+    if (/^(again|repeat|say (that|it) again|repeat that)$/.test(t)) return () => S.lastAns ? S.lastAns() : say('Nothing to repeat yet.', {});
+    if (/^(yes|yeah|yep|ok|okay|sure|please|do it|go ahead|haan|ji)$/.test(t) && (S.lastChips || []).length) return () => S.lastChips[0].run();
+    if (/^(no|nope|nah|not now|no thanks|na)$/.test(t)) return () => say('Okay! I\'m here if you need anything. 🙂', { pose: 'idle', chips: mainChips() });
+    if (/\b(unanswered|couldnt answer|could not answer|questions you missed|what did people ask|what did you miss|teach you)\b/.test(q.t)) return () => showUnanswered();
+    return null;
+  }
+  async function logUnanswered(text) {
+    const l = lsGet('unanswered', []); l.unshift({ q: String(text).slice(0, 300), at: new Date().toISOString(), page: currentPage() }); lsSet('unanswered', l.slice(0, 100));
+    const c = cloudObj();
+    if (signedIn() && c.sb) { try { await c.sb.from('maya_questions').insert([{ question: String(text).slice(0, 300), page: currentPage() }]); } catch (e) { /* table may not exist yet */ } }
+  }
+  async function showUnanswered() {
+    let rows = [];
+    const c = cloudObj();
+    if (signedIn() && c.sb && admin()) { try { const r = await c.sb.from('maya_questions').select('question,created_at').order('created_at', { ascending: false }).limit(200); if (!r.error) rows = (r.data || []).map(x => x.question); } catch (e) { /* ignore */ } }
+    if (!rows.length) rows = lsGet('unanswered', []).map(x => x.q);
+    if (!rows.length) return ans('No unanswered questions logged yet. 🎉', { pose: 'happy' });
+    const by = {}; rows.forEach(r => { const k = norm(r).trim(); by[k] = (by[k] || 0) + 1; });
+    const items = Object.keys(by).sort((a, b) => by[b] - by[a]).map(k => `“${escH(k)}”${by[k] > 1 ? ` <b>×${by[k]}</b>` : ''}`);
+    return ans(`<p>📝 Questions I couldn't answer${signedIn() && admin() ? ' (all users)' : ' (this browser)'} — ${rows.length} in total:</p>` + listHtml(items, 10), { pose: 'think', chips: moreChip(items, 'Unanswered questions') });
+  }
+
+  const KB = [kbFollow, kbDates, kbMine, kbSbu, kbPeople, kbRoles, kbProcess, kbStatus, kbPolicy];
+  function kbAnswer(text, t, toks) {
+    const q = { text, t, toks, date: parseDateQ(t) };
+    for (const h of KB) { let fn = null; try { fn = h(q); } catch (e) { fn = null; } if (fn) { pose('think', 700); fn(); return true; } }
+    return false;
   }
 
   /* ---------- 6a. Navigation ---------- */
