@@ -231,7 +231,9 @@ begin
     raise exception 'Marketing Led Revenue can only be submitted for %', to_char(v_month, 'FMMonth YYYY');
   end if;
   if v_appr is null then raise exception 'No one is set up to sign off your report — ask the System Admin'; end if;
-  v_late := p_prev is null and v_today > (v_month + interval '1 month' + interval '4 days')::date;
+  -- November 2026 was the first month, opened after its 1st–5th window: never marked late.
+  v_late := p_prev is null and v_month >= date '2026-12-01'
+            and v_today > (v_month + interval '1 month' + interval '4 days')::date;
 
   for it in select * from jsonb_array_elements(p_items) loop
     v_sbu := it->>'sbu';

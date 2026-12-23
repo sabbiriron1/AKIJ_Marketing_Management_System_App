@@ -32,6 +32,9 @@
   }
   function reportMonth() { const t = dhakaToday(); const d = new Date(t.y, t.m - 1, 1); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-01'; }
   function monthLabel(iso) { const [y, m] = String(iso).split('-').map(Number); return new Date(y, m - 1, 1).toLocaleString('en-GB', { month: 'long', year: 'numeric' }); }
+  /* November 2026 was the first month, opened after its 1st–5th window: it is never marked late */
+  const LATE_FROM = '2026-12-01';
+  function lateExempt(month) { return String(month) < LATE_FROM; }
   function inWindow() { return dhakaToday().d <= WINDOW_DAYS; }
   function deadlineLabel(month) { const [y, m] = month.split('-').map(Number); return '5 ' + new Date(y, m, 1).toLocaleString('en-GB', { month: 'long', year: 'numeric' }); }
   function on() { return typeof cloudSignedIn === 'function' && cloudSignedIn() && cloud.sb; }
@@ -381,11 +384,11 @@
     const ap = prev ? (cloud.roster.find(e => e.enroll === prev.signoff_enroll) || null) : approverOf(cloud.me.enroll);
     const done = prev ? [] : M.status.filter(x => x.gate === gate && x.covered_by_me && ['pending', 'approved', 'revision'].indexOf(x.status) !== -1);
     const openAll = prev ? items.map(i => i.sbu) : openSbus();
-    const late = !prev && !inWindow();
+    const late = !prev && !inWindow() && !lateExempt(month);
     $('#modalRoot').innerHTML = `<div class="modal-overlay" data-modal-overlay><div class="modal lg" role="dialog" aria-modal="true" id="mlrModal" style="width:min(1100px,100%)">
       <div class="modal-head"><div>
         <h2>Marketing Led Revenue — ${esc(monthLabel(month))}</h2>
-        <p>${esc(GATES[gate].label)} · ${prev ? 'Resubmit after revision' : 'due by ' + esc(deadlineLabel(month))} · signed off by ${esc(ap ? ap.name : 'your supervisor')}</p>
+        <p>${esc(GATES[gate].label)} · ${prev ? 'Resubmit after revision' : lateExempt(month) ? 'first month — not marked late' : 'due by ' + esc(deadlineLabel(month))} · signed off by ${esc(ap ? ap.name : 'your supervisor')}</p>
       </div><button type="button" class="icon-btn" data-action="close-modal" aria-label="Close">${icon('close', 18)}</button></div>
       <div class="modal-body" style="overflow:auto;max-height:calc(92vh - 150px)">
         ${prev && prev.decision_note ? `<div class="callout warning mb-12">${icon('alert', 18)}<div><b>${esc(nameOfEnroll(prev.signoff_enroll))} asked:</b> ${esc(prev.decision_note)}</div></div>` : ''}
@@ -560,7 +563,7 @@
     const all = M.status.filter(x => x.status !== 'missing').length, need = M.status.length, appr = M.status.filter(x => x.status === 'approved').length;
     const grand = M.status.filter(x => x.status === 'approved' && x.revenue != null).reduce((a, x) => a + +x.revenue, 0);
     const grid = `<div class="card mt-16"><div class="card-head"><div><h3>Who has reported — ${esc(monthLabel(month))}</h3>
-        <p class="card-sub">${all} of ${need} reports sent, ${appr} approved. Due ${esc(deadlineLabel(month))}. ${canSeeFigures ? 'Click a report to see its activities and evidence.' : 'Figures are shown to the reporting team, approvers, Strategic Planning and management.'}</p></div></div>
+        <p class="card-sub">${all} of ${need} reports sent, ${appr} approved. ${lateExempt(month) ? 'First month: reports are not marked late.' : 'Due ' + esc(deadlineLabel(month)) + '.'} ${canSeeFigures ? 'Click a report to see its activities and evidence.' : 'Figures are shown to the reporting team, approvers, Strategic Planning and management.'}</p></div></div>
       <div class="table-wrap flat"><table class="data-table"><thead><tr><th>SBU</th><th>Offline gate (Brand)</th><th>Digital gate</th><th>PR</th>${canSeeFigures ? '<th class="num">Approved total</th>' : ''}</tr></thead>
       <tbody>${sbus.map(s => `<tr><td><b>${esc(s.label)}</b></td>${cell(s.sbu, 'offline')}${cell(s.sbu, 'digital')}${cell(s.sbu, 'pr')}${canSeeFigures ? `<td class="num">${fmtBDT(sbuTotal(s.sbu))}</td>` : ''}</tr>`).join('')}
       ${canSeeFigures ? `<tr><td><b>All SBUs</b></td><td colspan="3"></td><td class="num"><b>${fmtBDT(grand)}</b></td></tr>` : ''}</tbody></table></div></div>`;
