@@ -139,6 +139,13 @@
   /* An activity that runs in every zone cannot tell zones apart: its cost counts, but it does not mark any zone as active */
   const zoneKey = rec => { const z = zonesOf(rec); return z.length && z.length >= leaves(rec.sbu).length ? { zones: '', all: true } : { zones: z.join(';'), all: false }; };
   R.hasDemarc = hasDemarc;
+  /* The unit the form compares: the lowest level of the brand's demarcation (ACCL: territory; a brand with zones: zone) */
+  const PLURAL = { zone: 'zones', region: 'regions', area: 'areas', territory: 'territories' };
+  R.unit = function (sbu) {
+    const have = {}; (R.demarc || []).forEach(n => { if (n.sbu === sbu) have[n.level] = 1; });
+    const one = ['territory', 'area', 'region', 'zone'].find(l => have[l]) || 'zone';
+    return { one, many: PLURAL[one] };
+  };
   R.linesFor = function (sbu, month) {
     const out = [];
     R.camps.filter(c => c.sbu === sbu && validIn(c, month)).forEach(c => out.push({ activity: c.name, kind: c.kind || 'Campaign', channel: c.channel || 'Other', spend: '', effort: '', months: '1', revenue: '', how: '', evidence: '',
@@ -196,7 +203,7 @@
       <div class="stat-grid">
         ${statCard('Brand', sbuName(sbu), ns.length ? 'Highest demarcation: ' + (LEVEL_LABEL[top] || '—') : 'Not set up yet', ns.length ? 'tone-success' : 'tone-warning')}
         ${statCard('Demarcations', String(ns.length), counts.map(c => c[1] + ' ' + (c[1] > 1 && c[0] !== 'single' ? { territory: 'territories', area: 'areas', region: 'regions', zone: 'zones' }[c[0]] : LEVEL_LABEL[c[0]].toLowerCase())).join(' · ') || 'None')}
-        ${statCard('Used for', 'Campaign and offer budgets', 'and the zone comparison in Marketing Led Revenue')}
+        ${statCard('Used for', 'Campaign and offer budgets', 'and the comparison of places with and without marketing in Marketing Led Revenue')}
       </div>
       ${!ns.length ? `<div class="callout mt-16">${icon('alert', 18)}<div><b>Start here.</b> Marketing Led Revenue cannot be submitted until this brand has a demarcation. ${edit ? 'Import a CSV (columns: zone, region, area, territory, any of them), add one by one, or choose the Single Point of Demarcation.' : ''}
         ${edit && window.ACCL_DATA && sbu === 'ACCL' ? `<div style="margin-top:6px"><button type="button" class="btn sm" data-action="reg-demo-demarc">Load the ACCL demarcation (demo: 4 regions, 13 areas, 116 territories)</button></div>` : ''}</div></div>` : ''}
@@ -400,7 +407,7 @@
     if (a === 'reg-single') setSingle();
     else if (a === 'reg-add-demarc') addDemarcForm();
     else if (a === 'reg-del-demarc') delDemarc(id);
-    else if (a === 'reg-csv-template') { const b = new Blob(['zone,region,area,territory\n,Dhaka,Dhaka North,Mirpur-1\n,Dhaka,Dhaka North,Savar-1\n'], { type: 'text/csv' }); const u = URL.createObjectURL(b), x = document.createElement('a'); x.href = u; x.download = 'demarcation_template.csv'; x.click(); setTimeout(() => URL.revokeObjectURL(u), 1000); }
+    else if (a === 'reg-csv-template') { const b = new Blob(['region,area,territory\nDhaka,Dhaka North,Mirpur-1\nDhaka,Dhaka North,Savar-1\n'], { type: 'text/csv' }); const u = URL.createObjectURL(b), x = document.createElement('a'); x.href = u; x.download = 'demarcation_template.csv'; x.click(); setTimeout(() => URL.revokeObjectURL(u), 1000); }
     else if (a === 'reg-demo-demarc') { const rows = ['region,area,territory'].concat(window.ACCL_DATA.demarc.map(d => [d.region, d.area, d.territory].join(','))).join('\n'); importText('ACCL', rows).then(n => { toast(n + ' demarcations registered.', 'success'); renderView(); }).catch(er => toast(emsg(er), 'danger')); }
     else if (a === 'reg-add-camp') recForm('camp', null);
     else if (a === 'reg-add-offer') recForm('offer', null);

@@ -152,6 +152,8 @@
   const num = v => (v === '' || v == null || isNaN(+v)) ? 0 : +v;
   /* ACCL profile: fixed zones, same-month-last-year (SPLY) baseline, activity list from the marketing budget, zones per campaign */
   const hasAccl = sbu => sbu === 'ACCL' && !!window.ACCL_DATA;
+  /* ACCL compares with the same month last year (SPLY); other brands with the average of the last 6 months */
+  const splyOn = sbu => sbu === 'ACCL';
   const acclCat = name => ((window.ACCL_DATA || {}).catalog || []).find(c => c.name === name) || null;
   function acclZoneRows(month) {
     const D = window.ACCL_DATA, got = (D.zones || {})[month];
@@ -315,7 +317,7 @@
   function zoneCsvTemplate(sec, month) {
     const rows = $$('.mlr-zone', sec).map(tr => { const g = k => tr.querySelector('[data-k=' + k + ']').value.trim(); return [g('zone'), g('base'), g('actual')]; });
     const q = v => /[",\n]/.test(v) ? '"' + String(v).replace(/"/g, '""') + '"' : v;
-    const csv = ['zone,sales_last_year_same_month,sales_this_month'].concat(rows.map(r => r.map(q).join(','))).join('\n') + '\n';
+    const csv = [(window.MLR_REG ? MLR_REG.unit(sec.dataset.sbu).one : 'zone') + ',sales_last_year_same_month,sales_this_month'].concat(rows.map(r => r.map(q).join(','))).join('\n') + '\n';
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
     a.download = 'zone_sales_template_' + sec.dataset.sbu + '_' + month.slice(0, 7) + '.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
@@ -364,9 +366,9 @@
     </tr>`;
   }
   function zoneBlock(it) {
-    const ac = hasAccl(it.sbu), ro = regOn(it.sbu);
+    const ac = splyOn(it.sbu), ro = regOn(it.sbu);
     const zs = it.zones && it.zones.length ? it.zones : (ro ? [] : [emptyZone()]);
-    const intro = ro ? `Zones are the lowest level of your Demarcation Register. A zone counts as having activity when a campaign or offer valid this month (or still working) is registered for it: it is ticked for you. The MMS compares zones with activity against zones without.` + (ac ? ' Sales and same-month-last-year (SPLY) sales come from the ACCL dealer sales file.' : ' Enter the sales of each zone and its baseline (the same month last year, or the average of the last 6 months).') : ac ? `ACCL zones are the sales areas, with the two trade-offer territory groups kept apart. The baseline is the <b>same month last year (SPLY)</b>. A zone counts as having activity when a campaign below is ticked for it (this month or still working from an earlier month): you do not tick it here. The MMS compares zones with activity against zones without; you do not estimate anything.
+    const intro = ro ? `Zones are the lowest level of your Demarcation Register. A zone counts as having activity when a campaign or offer valid this month (or still working) is registered for it: it is ticked for you. The MMS compares zones with activity against zones without.` + (ac ? ' Type or upload (CSV) each zone\'s sales this month and its sales in the same month last year (SPLY).' : ' Enter the sales of each zone and its baseline (the same month last year, or the average of the last 6 months).') : ac ? `ACCL zones are the sales areas, with the two trade-offer territory groups kept apart. The baseline is the <b>same month last year (SPLY)</b>. A zone counts as having activity when a campaign below is ticked for it (this month or still working from an earlier month): you do not tick it here. The MMS compares zones with activity against zones without; you do not estimate anything.
         <button type="button" class="btn sm mlr-zload" style="margin-left:6px">Load ACCL sales for ${esc(monthLabel(M.formMonth || reportMonth()))}</button>`
       : `List your zones (the same zones all year; together they must add up to the SBU's total sales). Tick <b>Activity here</b> for a zone with any offline campaign this month <i>or still working from an earlier month</i>. Leave it unticked for zones with none. The MMS compares the two groups; you do not estimate anything.`;
     return `<div class="mlr-zones" style="margin:8px 0 0 26px;${it.method === 'zones' ? '' : 'display:none'}">
@@ -403,7 +405,7 @@
     const zc = c.zc;
     const zoneLine = !zc ? '' : !zc.zs.length ? 'Add your zones and their sales.'
       : zc.mode === 'zones' ? `Zone comparison (reliability ${zc.grade}): zones with no activity grew <b>${pctS((zc.growth - 1) * 100)}</b>, so the ${zc.actives} active zone(s) were expected to sell ${fmtBDT(zc.expected)}; they sold ${fmtBDT(zc.measuredActual)}. Lift = <b>${fmtBDT(zc.lift)}</b>${zc.lift < 0 ? ' (negative: counted as 0)' : ''}`
-      : `No zone free of activity to compare with, so ${hasAccl(it.sbu) ? 'the same month last year' : 'the earlier 6-month run-rate'} × ${zc.growth.toFixed(2)} is used (reliability C): expected ${fmtBDT(zc.expected)}, sold ${fmtBDT(zc.measuredActual)}. Lift = <b>${fmtBDT(zc.lift)}</b>${zc.lift < 0 ? ' (negative: counted as 0)' : ''}`;
+      : `No zone free of activity to compare with, so ${splyOn(it.sbu) ? 'the same month last year' : 'the earlier 6-month run-rate'} × ${zc.growth.toFixed(2)} is used (reliability C): expected ${fmtBDT(zc.expected)}, sold ${fmtBDT(zc.measuredActual)}. Lift = <b>${fmtBDT(zc.lift)}</b>${zc.lift < 0 ? ' (negative: counted as 0)' : ''}`;
     const estLine = !m ? 'Choose how you know offline marketing\'s part of the sales.'
       : m === 'zones' ? zoneLine
       : m === 'source' ? `Estimate: ${fmtBDT(num(it.method_value))} × ${c.credit}% credit = <b>${fmtBDT(c.est)}</b>`
@@ -433,6 +435,21 @@
     const bud = info && info.budget ? ' · with this month ' + fmtBDT(info.spent + cost) + ' of the ' + fmtBDT(info.budget) + ' budget (' + Math.round((info.spent + cost) / info.budget * 100) + '%)' + (info.spent + cost > info.budget ? ' — OVER BUDGET' : '') : '';
     return 'Cost ' + fmtBDT(cost) + (mo > 1 ? ' → ' + fmtBDT(cost / mo) + ' a month for ' + mo + ' months' : ' this month') +
       (rev > 0 && cost > 0 ? ' · campaign ROMI ' + pctS((rev * gp - cost) / cost * 100) + ' (traced revenue × GP% vs cost)' : '') + bud;
+  }
+  /* A brand without "zones" must not see the word: the form says territory, area or region, whatever its lowest demarcation level is */
+  function swUnit(s, u) {
+    if (!u || u.one === 'zone') return s;
+    const cap = w => w.charAt(0).toUpperCase() + w.slice(1);
+    return String(s).replace(/zone\(s\)/g, u.one === 'territory' ? 'territory(ies)' : u.one + '(s)').replace(/Zones/g, cap(u.many)).replace(/zones/g, u.many).replace(/Zone/g, cap(u.one)).replace(/zone/g, u.one);
+  }
+  function relabel(box) {
+    if (!window.MLR_REG || !MLR_REG.unit) return;
+    $$('.mlr-sbu', box).forEach(sec => {
+      const u = MLR_REG.unit(sec.dataset.sbu); if (u.one === 'zone') return;
+      const w = document.createTreeWalker(sec, NodeFilter.SHOW_TEXT); let n;
+      while ((n = w.nextNode())) { if (/zone/i.test(n.nodeValue)) n.nodeValue = swUnit(n.nodeValue, u); }
+      $$('[title],[aria-label],[placeholder]', sec).forEach(el => ['title', 'aria-label', 'placeholder'].forEach(a => { const v = el.getAttribute(a); if (v && /zone/i.test(v)) el.setAttribute(a, swUnit(v, u)); }));
+    });
   }
   function updateSums(box) {
     let tr = 0, ts = 0;
@@ -495,6 +512,7 @@
     });
     const tot = box.querySelector('#mlrTotal');
     if (tot) tot.textContent = 'Total: revenue ' + fmtBDT(tr) + ' BDT · cost ' + fmtBDT(ts) + ' BDT';
+    relabel(box);
   }
   function checkLocal(items, gate) {
     if (!items.length) return 'Choose at least one SBU.';
@@ -532,7 +550,7 @@
         if (!zc.zs.length) return nm + ': add your zones and their sales.';
         if (zc.zs.some(z => !z.zone)) return nm + ': every zone needs a name.';
         if (new Set(names).size !== names.length) return nm + ': a zone name is used twice.';
-        const ac = hasAccl(it.sbu), baseTxt = ac ? 'sales of the same month last year (SPLY)' : 'average monthly sales of the last 6 months';
+        const ac = splyOn(it.sbu), baseTxt = ac ? 'sales of the same month last year (SPLY)' : 'average monthly sales of the last 6 months';
         if (zc.zs.every(z => z.base <= 0)) return nm + ': enter the ' + baseTxt + ' for your zones.';
         if (zc.zs.some(z => z.active && z.base <= 0)) return nm + ': a zone with activity needs its ' + (ac ? 'same-month-last-year sales' : '6-month average sales') + '.';
         if (ac || regOn(it.sbu)) {
@@ -709,7 +727,7 @@
     $('#mlrSend', box).addEventListener('click', async () => {
       const items2 = readForm(box);
       const bad = checkLocal(items2, gate);
-      if (bad) { toast(bad, 'warning'); return; }
+      if (bad) { const it0 = items2.find(i => bad.indexOf(sbuLabel(i.sbu)) === 0) || items2[0]; toast(window.MLR_REG && it0 ? swUnit(bad, MLR_REG.unit(it0.sbu)) : bad, 'warning'); return; }
       const btn = $('#mlrSend', box);
       btn.disabled = true;
       const r = await cloud.sb.rpc('mlr_submit', { p_month: month, p_items: items2, p_prev: prev ? prev.id : null });
