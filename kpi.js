@@ -423,6 +423,115 @@
     document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
   }
 
+  /* ---------- admin: Employee KPIs (set KPIs for new joiners, without opening the sheet) ---------- */
+  K.set = { data: null, busy: false, err: '', enroll: '', draft: {}, meta: {}, saving: false, msg: null };
+  const FN_WING = { brand: 'Brand/Portfolio Management', digital: 'Digital Management', creative: 'Creative', motion: 'Motion & Cinematography',
+    pr: 'PR & Media Management', crm: 'CRM, E-Commerce & Contact Center', bd: 'Networking, Partnership & BD', ooh: 'OOH & Activation', sp: 'Strategic Planning & Analysis' };
+  const UOMS = ['#', '%', 'BDT Crore', 'BDT Lakh', 'BDT'];
+  function loadSet() {
+    const S = K.set;
+    S.busy = true; S.err = ''; refresh('admin');
+    call('kpiSetup').then(d => { S.data = d; }).catch(e => { S.err = e.message; }).finally(() => { S.busy = false; refresh('admin'); });
+  }
+  function setPeople() {
+    return (cloud.roster || []).filter(e => e.active !== false && String(e.enroll).indexOf('guest:') !== 0)
+      .map(e => ({ enroll: String(e.enroll), name: e.name, fn: e.function_key, n: K.set.data.list.filter(k => k.enroll === String(e.enroll)).length }))
+      .sort((a, b) => (a.n > 0) - (b.n > 0) || a.name.localeCompare(b.name));
+  }
+  function setCard(k, i, months) {
+    k = k || {};
+    const opt = (list, cur) => list.map(v => `<option${v === cur ? ' selected' : ''}>${esc(v)}</option>`).join('');
+    const f = (s, label, val, extra) => `<div class="field"><label>${label}</label><input class="input" data-s="${s}" value="${esc(val == null ? '' : val)}"${extra || ''}></div>`;
+    const ta = (s, label, val) => `<div class="field full"><label>${label}</label><textarea class="input" rows="2" data-s="${s}">${esc(val || '')}</textarea></div>`;
+    return `<div class="card kpim-setcard" data-i="${i}">
+      <div class="kpim-h"><h3>KPI ${i + 1}${k.code ? ' — ' + esc(k.code) : ''}</h3>${k.status ? `<small class="kpim-muted">${esc(k.status)}</small>` : ''}
+        <span style="flex:1"></span><button type="button" class="btn sm danger-hover" data-action="kpim-set-del">${icon('trash', 13)}<span>Remove</span></button></div>
+      <div class="form-grid mt-8">
+        ${f('code', 'KPI code <span class="kpim-req">*</span>', k.code, ' placeholder="e.g. DG-I05"')}
+        ${f('name', 'KPI name <span class="kpim-req">*</span>', k.name)}
+        <div class="field"><label>Frequency</label><select class="input" data-s="freq">${opt(['Monthly', 'Quarterly', 'Half-yearly', 'Yearly'], k.freq || 'Monthly')}</select></div>
+        ${f('wt', 'Weight (%) <span class="kpim-req">*</span>', k.wt, ' inputmode="decimal" placeholder="e.g. 20"')}
+        <div class="field"><label>UoM</label><select class="input" data-s="uom">${opt(UOMS.indexOf(k.uom) === -1 && k.uom ? UOMS.concat([k.uom]) : UOMS, k.uom || '#')}</select></div>
+        <div class="field"><label>Better when</label><select class="input" data-s="dir"><option value="Max"${k.dir !== 'Min' ? ' selected' : ''}>Higher (Max)</option><option value="Min"${k.dir === 'Min' ? ' selected' : ''}>Lower (Min)</option></select></div>
+      </div>
+      <div class="kpim-sec">Monthly targets <small class="kpim-muted">(% KPIs: type 10 or 10%)</small></div>
+      <div class="kpim-tgrid">${months.map(m => `<div class="field"><label>${esc(mLabel(m))}</label><input class="input" data-t="${esc(m)}" inputmode="decimal" value="${esc((k.targets || {})[m] || '')}"></div>`).join('')}</div>
+      <details class="kpim-det"${k.tdef || k.desc || k.measure || k.evreq ? ' open' : ''}><summary>Target definition, description, how measured, evidence</summary>
+        <div class="form-grid mt-8">${ta('tdef', 'Target definition', k.tdef)}${ta('desc', 'KPI description', k.desc)}${ta('measure', 'How it is measured', k.measure)}${ta('evreq', 'Evidence required', k.evreq)}</div></details>
+    </div>`;
+  }
+  function collectSet() {
+    return $$('.kpim-setcard').map(c => {
+      const k = { targets: {} };
+      $$('[data-s]', c).forEach(x => { k[x.dataset.s] = x.value.trim(); });
+      $$('[data-t]', c).forEach(x => { if (x.value.trim()) k.targets[x.dataset.t] = x.value.trim(); });
+      return k;
+    });
+  }
+  function captureSet() {
+    const S = K.set; if (!S.enroll || !$('#kpimSet')) return;
+    S.draft[S.enroll] = collectSet();
+    S.meta[S.enroll] = { wing: ($('#kpimSetWing') || {}).value || '', sbu: ($('#kpimSetSbu') || {}).value || '' };
+  }
+  function renderKpiSetup() {
+    if (!on()) return emptyState('shield', 'Sign in as the System Admin', 'Employee KPIs writes to the KPI sheet, so it needs your MMS sign-in.');
+    const S = K.set;
+    captureSet();
+    if (!S.data && !S.busy && !S.err) loadSet();
+    if (S.err) return errBox(S.err, 'kpim-set-reload');
+    if (!S.data) return loadingBox('Loading employees and KPIs…');
+    const people = setPeople();
+    if (!S.enroll || !people.some(p => p.enroll === S.enroll)) S.enroll = (people.find(p => !p.n) || people[0] || {}).enroll || '';
+    const me = people.find(p => p.enroll === S.enroll);
+    const noKpi = people.filter(p => !p.n);
+    const pick = `<select class="input filter-select" data-kpim-change="set-emp" aria-label="Employee">${people.map(p => `<option value="${esc(p.enroll)}"${p.enroll === S.enroll ? ' selected' : ''}>${esc(p.name)} (${esc(p.enroll)}) · ${p.n ? p.n + ' KPIs' : 'no KPIs yet'}</option>`).join('')}</select>`;
+    const head = `<div class="toolbar mt-16">${pick}<div class="toolbar-spacer"></div>
+      <button type="button" class="btn sm" data-action="kpim-set-reload">${icon('activity', 14)}<span>Refresh</span></button></div>
+      <div class="callout">${icon('users', 18)}<div><b>New joiner?</b> First add them in <a class="link" href="#/users">Users &amp; Roles → Add person</a> (name, Employee ID, email, function). Then pick them here and enter their KPIs. ${noKpi.length ? `<b>${noKpi.length}</b> on the team list have no KPIs yet: ${noKpi.slice(0, 8).map(p => esc(p.name)).join(', ')}${noKpi.length > 8 ? '…' : ''}.` : 'Everyone on the team list has KPIs.'}</div></div>`;
+    if (!me) return head;
+    const local = S.data.local[me.enroll] || [], localCodes = local.map(k => k.code);
+    const sheet = S.data.list.filter(k => k.enroll === me.enroll && localCodes.indexOf(k.code) === -1);
+    let rows = S.draft[me.enroll] || local.map(k => Object.assign({}, k));
+    if (!rows.length && !sheet.length) rows = [{}];
+    const meta = S.meta[me.enroll] || {};
+    const wing = meta.wing || (local[0] && local[0].wing) || (sheet[0] && sheet[0].func) || FN_WING[me.fn] || '';
+    const sbu = meta.sbu != null ? meta.sbu : (local[0] && local[0].sbu) || '';
+    const wtNum = v => { const n = parseFloat(String(v == null ? '' : v).replace('%', '')); return isNaN(n) ? 0 : n; };
+    const total = sheet.reduce((a, k) => a + (k.wt || 0) * 100, 0) + rows.reduce((a, k) => a + wtNum(k.wt), 0);
+    const msg = S.msg ? `<div class="callout kpim-${S.msg.tone}">${icon(S.msg.tone === 'ok' ? 'check' : 'alert', 18)}<div>${S.msg.html}</div></div>` : '';
+    return head + msg + `
+      <div class="card mt-16"><div class="kpim-h"><h3>${esc(me.name)}</h3><span class="kpim-muted">Enroll ${esc(me.enroll)} · ${esc(FN_KEYS[me.fn] || me.fn || '')}</span></div>
+        <div class="form-grid mt-8">
+          <div class="field"><label for="kpimSetWing">Wing / function in the KPI List <span class="kpim-req">*</span></label><select id="kpimSetWing" class="input">${S.data.wings.concat(S.data.wings.indexOf(wing) === -1 && wing ? [wing] : []).map(w => `<option${w === wing ? ' selected' : ''}>${esc(w)}</option>`).join('')}</select></div>
+          <div class="field"><label for="kpimSetSbu">SBU for Marketing-Led Revenue <small class="kpim-muted">(optional: e.g. ACCL, AIL or All)</small></label><input id="kpimSetSbu" class="input" value="${esc(sbu)}"></div>
+        </div></div>
+      ${sheet.length ? `<div class="card"><div class="kpim-sec" style="margin-top:0">From the KPI sheet (${sheet.length}) – change these in the KPI sheet</div>
+        <div class="table-wrap flat"><table class="data-table kpim-adm"><thead><tr><th>Code</th><th class="kpim-kcol">KPI</th><th>UoM</th><th class="num">Weight</th>${S.data.months.map(m => `<th class="num">${esc(mLabel(m).replace(/ (\d{2})(\d{2})$/, ' $2'))}</th>`).join('')}</tr></thead><tbody>
+        ${sheet.map(k => `<tr><td>${esc(k.code)}</td><td>${esc(k.name)}</td><td>${esc(k.uom)}</td><td class="num">${esc(pctTxt(k.wt))}</td>${S.data.months.map(m => `<td class="num">${esc(k.targets[m] || '—')}</td>`).join('')}</tr>`).join('')}
+        </tbody></table></div></div>` : ''}
+      <div id="kpimSet">${rows.map((k, i) => setCard(k, i, S.data.months)).join('')}</div>
+      <button type="button" class="btn" data-action="kpim-set-add">${icon('plus', 14)}<span>Add KPI</span></button>
+      <div class="kpim-bar"><span class="${Math.round(total) === 100 ? 'kpim-muted' : 'kpim-req'}">Total weight: <b>${Math.round(total * 10) / 10}%</b>${Math.round(total) === 100 ? ' ✓' : ' – should add up to 100%'}</span>
+        <button type="button" class="btn primary" data-action="kpim-set-save"${S.saving ? ' disabled' : ''}>${icon('check', 15)}<span>${S.saving ? 'Saving – about 30 seconds…' : 'Save and add to the app'}</span></button></div>`;
+  }
+  function saveSet() {
+    const S = K.set, me = setPeople().find(p => p.enroll === S.enroll);
+    if (!me) return;
+    captureSet();
+    const kpis = (S.draft[me.enroll] || []).filter(k => k.code || k.name || k.wt || Object.keys(k.targets).length);
+    if (!kpis.length && !(S.data.local[me.enroll] || []).length) { toast('Add at least one KPI first.', 'warning'); return; }
+    if (!kpis.length && !window.confirm('Remove all KPIs added here for ' + me.name + '?')) return;
+    S.saving = true; S.msg = null; renderView();
+    call('kpiSave', { enroll: me.enroll, name: me.name, wing: S.meta[me.enroll].wing, sbu: S.meta[me.enroll].sbu, kpis }).then(r => {
+      S.data = r.setup; delete S.draft[me.enroll]; delete S.meta[me.enroll];
+      K.adm.rows = null; K.hist.data = null; if (K.init && K.init.me && K.init.me.enroll === me.enroll) { K.init = null; K.data = null; }
+      const st = (S.data.local[me.enroll] || []).map(k => esc(k.code) + ': ' + esc(k.status || 'saved')).join('<br>');
+      S.msg = { tone: 'ok', html: `<b>${r.saved} KPI${r.saved === 1 ? '' : 's'} saved for ${esc(me.name)}.</b> They now see them in My KPIs.<br>${st}` };
+      toast('KPIs saved for ' + me.name + '.', 'success');
+    }).catch(e => { S.msg = { tone: 'err', html: esc(e.message) }; })
+      .finally(() => { S.saving = false; refresh('admin'); window.scrollTo(0, 0); });
+  }
+
   /* ---------- styles ---------- */
   const css = document.createElement('style');
   css.textContent = `
@@ -445,7 +554,7 @@
     .kpim-wait{display:flex;align-items:center;gap:10px;color:var(--text-2)}.kpim-spin{width:16px;height:16px;border:2px solid var(--border);border-top-color:var(--primary);border-radius:50%;animation:kpimspin .8s linear infinite}
     @keyframes kpimspin{to{transform:rotate(360deg)}}.kpim-lock{display:flex;align-items:center;gap:6px;font-weight:400}.kpim-lock input{width:auto}
     .kpim-adm td{vertical-align:top}.kpim-adm{min-width:1100px}.kpim-adm td.num,.kpim-adm th.num{white-space:nowrap}.kpim-adm .kpim-kcol{min-width:300px;width:30%}.kpim-adm .kpim-ecol{min-width:200px}.kpim-adm td small{display:inline-block;line-height:1.35}.kpim-actions{white-space:nowrap}.kpim-pre{white-space:pre-wrap;word-break:break-word}.kpim-kv th{width:170px;text-align:left;vertical-align:top}
-    .mt-8{margin-top:8px}`;
+    .mt-8{margin-top:8px}.kpim-setcard{margin:14px 0}.kpim-tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}`;
   document.head.appendChild(css);
 
   /* ---------- wiring into the app ---------- */
@@ -465,6 +574,10 @@
     else if (a === 'kpim-retry') { K.initErr = ''; K.init = null; renderView(); }
     else if (a === 'kpim-adm-reload') loadAdmin();
     else if (a === 'kpim-hist-reload') loadHist();
+    else if (a === 'kpim-set-reload') { K.set.msg = null; loadSet(); }
+    else if (a === 'kpim-set-add') { captureSet(); const S = K.set; (S.draft[S.enroll] = S.draft[S.enroll] || []).push({ targets: {} }); renderView(); }
+    else if (a === 'kpim-set-del') { el.closest('.kpim-setcard').remove(); captureSet(); renderView(); }
+    else if (a === 'kpim-set-save') saveSet();
     else if (a === 'kpim-report-month') {
       ui.tabs.kpi = 'report'; K.msg = null;
       if (el.dataset.month !== K.month || !K.data) loadMonth(el.dataset.month); else renderView();
@@ -482,16 +595,18 @@
     const f = el.dataset.kpimChange;
     if (f === 'month') { K.msg = null; loadMonth(el.value); }
     else if (f === 'hist-month') { K.hist.month = el.value; renderView(); }
+    else if (f === 'set-emp') { captureSet(); K.set.enroll = el.value; K.set.msg = null; renderView(); }
     else if (f.indexOf('adm-') === 0) { K.adm[f.slice(4)] = el.value; if (f === 'adm-fn') K.adm.emp = ''; renderView(); }
   }, true);
   document.addEventListener('input', e => {
     if (e.target && e.target.matches && e.target.matches('[data-kpim-search]')) { K.adm.q = e.target.value; applySearch(); }
     else if (e.target && e.target.closest && e.target.closest('#kpimForm')) captureDraft();   /* keep typing even if the person leaves the page */
+    else if (e.target && e.target.closest && (e.target.closest('#kpimSet') || e.target.id === 'kpimSetSbu' || e.target.id === 'kpimSetWing')) captureSet();
   }, true);
   /* after any redraw of the admin tab, keep the search filter applied */
   const mo = new MutationObserver(() => { if (K.adm.q && $('.kpim-adm')) applySearch(); });
   if (document.getElementById('view')) mo.observe(document.getElementById('view'), { childList: true });
 
-  Object.assign(K, { renderPage, renderAdmin, call, loadAdmin });
+  Object.assign(K, { renderPage, renderAdmin, renderKpiSetup, call, loadAdmin });
   if (typeof buildNav === 'function' && document.getElementById('nav') && document.getElementById('nav').children.length) buildNav();
 })();
