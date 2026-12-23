@@ -39,7 +39,8 @@
     const s = appState();
     return (s && s.profile && s.profile.name) ? String(s.profile.name).split(' (')[0] : '';
   }
-  const firstName = () => meName().split(' ')[0] || '';
+  /* "Md. Abir Ul Islam" → "Abir": skip honorific prefixes such as Md / Mohammad / Mr / Dr */
+  const firstName = () => { const w = meName().split(' (')[0].split(/\s+/).filter(Boolean); const i = w.findIndex(x => !/^(md|mohammad|mohammed|muhammad|mst|mr|mrs|ms|dr|engr|sk|sheikh)\.?$/i.test(x)); return (i === -1 ? w[0] : w[i]) || ''; };
   const viewTitle = v => (typeof VIEWS !== 'undefined' && VIEWS[v]) ? VIEWS[v].title : v;
   const viewExists = v => typeof VIEWS !== 'undefined' && !!VIEWS[v];
   const allowed = v => viewExists(v) && (!has('navVisible') || navVisible(v)) && (!has('viewAllowed') || viewAllowed(v));
@@ -588,7 +589,7 @@
   }
   function updateBadge() {
     const b = qs('.maya-badge', elLaunch);
-    const n = S.open ? 0 : S.unread;
+    const n = S.open ? 0 : (S.unread || S.attn || 0);
     b.hidden = !n; b.textContent = n > 9 ? '9+' : String(n);
     elLaunch.classList.toggle('pulse', !!n);
   }
@@ -668,6 +669,8 @@
     const navCue = NAV_CUE.test(t);
     pose('think', 900);
     S.lastText = text;
+    let doFn = null; try { doFn = kbDo({ text, t, toks }); } catch (e) { doFn = null; }
+    if (doFn) { S.fbQ = null; return doFn(); }
     if (navCue && bp.s >= 2) { S.fbSrc = 'place'; return answerPlace(bp, places); }
     if (bi.k === 'report' && bi.s >= 2 && !(navCue && bp.s >= 1.4)) return startReport(text);
     S.fbSrc = 'kb';
@@ -721,7 +724,9 @@
     say(`<p>Here's what I can do — tap one or just type your question:</p>
       <ul><li><b>Find pages</b> — “where do I add evidence?”, “open the RACI”</li>
       <li><b>Guide</b> — “I'm new”, “what can my role see?”</li>
-      <li><b>Daily work</b> — “my day”, “plan my day”, “overdue”, “this week”, “my busiest day”, “tasks without evidence”</li>
+      <li><b>Daily work</b> — “my day”, “brief me”, “plan my day”, “overdue”, “this week”, “my busiest day”, “tasks without evidence”</li>
+      <li><b>Meetings</b> — “call a meeting with Brand and Rahim tomorrow at 3pm”, “my meetings”</li>
+      <li><b>Do it for me</b> — “add budget review on Sunday for 2 hours”, “mark vendor follow-up done”, “start budget planning”, “move the agency review to next Monday”</li>
       <li><b>People</b> — “who is my supervisor”, “who is in Creative”, “tell me about &lt;name&gt;”</li>
       <li><b>Roles & processes</b> — “who is accountable for …”, “KPIs of a brand manager”, “what is C3”, “reserved decisions”</li>
       <li><b>Brands & status</b> — “custodian for AAFL”, “open risks”, “our objectives”, “who owns Power BI”</li>
@@ -1365,7 +1370,7 @@
       { pose: pct >= 70 ? 'happy' : 'think', chips: chips.concat([{ label: '📝 Unanswered questions', run: showUnanswered }]).concat(moreChip(items, 'Questions rated 👎')) });
   }
 
-  const KB = [kbFollow, kbLearned, kbDates, kbMine, kbSbu, kbPeople, kbRoles, kbProcess, kbStatus, kbPolicy];
+  const KB = [kbFollow, kbDo, kbMeet, kbBrief, kbLearned, kbDates, kbMine, kbSbu, kbPeople, kbRoles, kbProcess, kbStatus, kbPolicy];
   function kbAnswer(text, t, toks) {
     const q = { text, t, toks, date: parseDateQ(t) };
     for (const h of KB) { let fn = null; try { fn = h(q); } catch (e) { fn = null; } if (fn) { pose('think', 700); fn(); return true; } }
@@ -1717,6 +1722,379 @@
   }
 
   /* =====================================================================
+     6f. Doing things — add an activity, mark one done, move one
+         "add a meeting with the Brand team on Sunday at 11am for 2 hours"
+         "mark the vendor follow-up done" · "start budget planning"
+         "move the agency review to next Monday"
+     ===================================================================== */
+  const MATCH_FILLER = new Set(['task', 'tasks', 'activity', 'activities', 'my', 'the', 'as', 'done', 'mark', 'complete', 'completed', 'finished', 'today', 'todays', 'one', 'it', 'that', 'this', 'please']);
+  /* today's (and recent overdue) activities whose name fits the words typed */
+  function findTasks(phrase, pool) {
+    const qw = words(norm(phrase)).filter(w => !MATCH_FILLER.has(w));
+    if (!qw.length) return [];
+    const out = [];
+    pool.forEach(o => {
+      const tw = norm(o.c.activity).trim().split(' ');
+      let hit = 0; qw.forEach(w => { if (tw.some(x => x === w || tokMatch(x, w) >= 1.2)) hit++; });
+      const sc = hit / qw.length;
+      if (hit && sc >= .5) out.push(Object.assign({ sc }, o));
+    });
+    out.sort((a, b) => b.sc - a.sc);
+    return out.filter(x => x.sc >= out[0].sc - .01);
+  }
+  function todayPool() { const ds = today(); return workingDay(ds) ? occ(ds).map(c => ({ c, ds })) : []; }
+  function overduePool() { return overdueList().map(m => ({ c: m.c, ds: m.last })); }
+  function writable() {
+    if (needsSignIn()) { say('Please sign in first, then I can change your calendar. 🔐', { pose: 'concern' }); return false; }
+    if (!has('calOccursOn') || !appState() || !Array.isArray(appState().calendar)) { say('I can\'t reach the calendar on this page yet. Try again once it has loaded.', { pose: 'concern' }); return false; }
+    if (!canWrite()) { say('You can only view this calendar, so I can\'t change it for you. 🔒', { pose: 'concern' }); return false; }
+    return true;
+  }
+  function persist() { if (has('save')) save(); if (has('renderView')) renderView(); refreshAttention(); }
+
+  /* ---- add ---- */
+  const ADD_RE = /^(?:please\s+|pls\s+|can you\s+|could you\s+|maya\s+)*(?:add|create|schedule|book|log|put|set up|plan in)\s+(.*)$/i;
+  const NOT_ACT = /^(?:an?\s+|the\s+|new\s+|my\s+)?(evidence|campaign|user|employee|holiday|glossary|term|kpi|role|risk|brand custodian|sbu|charter|process|objective|link|tool|answer)\b/i;
+  const ACT_NOUN = /\b(activity|task|meeting|call|visit|review|session|workshop|event|presentation|training|follow[- ]?up|catch[- ]?up|check[- ]?in|appointment|deadline|reminder|discussion|briefing|interview|report|survey|shoot|launch|planning|sync)\b/i;
+  function parseAdd(raw) {
+    const m = ADD_RE.exec(String(raw).trim());
+    if (!m) return null;
+    let rest = m[1].trim();
+    if (!rest || NOT_ACT.test(rest)) return null;
+    const t = norm(rest);
+    const date = parseDateQ(t);
+    if (!date && !ACT_NOUN.test(rest)) return null;   /* "add more detail" etc. — not an activity */
+    const d = { activity: '', date, hours: null, time: '', category: /\binnovative\b/i.test(rest) ? 'Innovative' : 'Repetitive' };
+    let h = /\bfor\s+(\d+(?:\.\d+)?)\s*(?:h|hr|hrs|hour|hours)\b/i.exec(rest) || /\b(\d+(?:\.\d+)?)\s*(?:h|hrs?|hours?)\b/i.exec(rest);
+    if (h) { d.hours = Math.min(12, Math.max(.25, parseFloat(h[1]))); rest = rest.replace(h[0], ' '); }
+    else if (/\b(?:for\s+)?(?:half an hour|30\s*min(?:ute)?s?)\b/i.test(rest)) { d.hours = .5; rest = rest.replace(/\b(?:for\s+)?(?:half an hour|30\s*min(?:ute)?s?)\b/i, ' '); }
+    const tm = /\bat\s+(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?\b/i.exec(rest);
+    if (tm) { let hh = +tm[1]; const ap = (tm[3] || '').toLowerCase(); if (ap === 'pm' && hh < 12) hh += 12; if (ap === 'am' && hh === 12) hh = 0; if (!ap && hh >= 1 && hh <= 6) hh += 12; if (hh < 24) d.time = pad(hh) + ':' + (tm[2] || '00'); rest = rest.replace(tm[0], ' '); }
+    rest = rest
+      .replace(/\b(?:on\s+)?(?:\d{4}-\d{2}-\d{2})\b/i, ' ')
+      .replace(/\b(?:on\s+)?(?:the\s+)?\d{1,2}(?:st|nd|rd|th)?\s+(?:of\s+)?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*(?:\s+\d{4})?\b/i, ' ')
+      .replace(/\b(?:on\s+)?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{1,2}(?:st|nd|rd|th)?(?:\s+\d{4})?\b/i, ' ')
+      .replace(/\b(?:on\s+|for\s+)?(?:(?:next|this|coming)\s+)?(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/i, ' ')
+      .replace(/\b(?:for\s+|on\s+)?(?:today|tomorrow)\b/i, ' ')
+      .replace(/\b(?:in|to|on|into)\s+(?:my\s+|the\s+)?(?:calendar|diary|schedule|tasks)\b/i, ' ')
+      .replace(/\binnovative\b/i, ' ')
+      .replace(/^(?:an?|new|the|my)\s+/i, '')
+      .replace(/^(?:activity|task)\s*(?:called|named|for|about|:|-)?\s*/i, '')
+      .replace(/^(?:called|named)\s+/i, '')
+      .replace(/[\s,.;:–-]+$/, '').replace(/\s+/g, ' ').trim();
+    if (/^(activity|task|an? (activity|task))?$/i.test(rest)) rest = '';
+    d.activity = rest ? rest.charAt(0).toUpperCase() + rest.slice(1) : '';
+    return d;
+  }
+  function startAdd(d) {
+    if (!writable()) return;
+    S.flow = { name: 'add', data: d, step: '', handle: addHandle };
+    addNext();
+  }
+  function hoursChips(d) { return [0.5, 1, 2, 3].map(h => ({ label: h + 'h', run: () => { d.hours = h; addNext(); } })); }
+  function addNext() {
+    const f = S.flow; if (!f || f.name !== 'add') return; const d = f.data;
+    if (!d.activity) { f.step = 'activity'; return say('<p>Sure! What\'s the activity? (Type <i>cancel</i> to stop.)</p>', { pose: 'listen', hold: 0 }); }
+    if (!d.date) {
+      f.step = 'date'; const nx = workingDay(today()) ? today() : nextWorking(today()), n2 = nextWorking(nx);
+      return say(`<p>Which day is <b>${escH(d.activity)}</b>? You can also type a date, e.g. <i>24 Dec</i> or <i>next Monday</i>.</p>`, { pose: 'listen', hold: 0,
+        chips: [{ label: dayName(nx) + ' ' + fmtD(nx), run: () => { d.date = nx; addNext(); } }, { label: dayName(n2) + ' ' + fmtD(n2), run: () => { d.date = n2; addNext(); } }] });
+    }
+    if (d.hours == null) { f.step = 'hours'; return say('<p>About how many hours will it take?</p>', { pose: 'listen', hold: 0, chips: hoursChips(d) }); }
+    f.step = 'confirm';
+    const shown = workingDay(d.date) ? d.date : nextWorking(addDays(d.date, -1));
+    const shift = shown !== d.date ? `<li class="m-muted">${escH(fmtD(d.date))} is ${holidayOn(d.date) ? 'a holiday' : 'the weekend'}, so it will show on <b>${escH(dayName(shown))}, ${escH(fmtD(shown))}</b>.</li>` : '';
+    say(`<p>Add this to ${escH(whose())} calendar?</p><ul><li><b>${d.category === 'Innovative' ? '✦ ' : ''}${escH(d.activity)}</b></li><li>${escH(dayName(d.date))}, ${escH(fmtD(d.date))}${d.time ? ' at ' + escH(d.time) : ''} · ${escH(d.hours)}h · one-off</li>${shift}</ul>`,
+      { pose: 'think', hold: 0, chips: [{ label: '➕ Add it', run: saveAdd, cls: 'solid' }, { label: '✏️ Change the day', run: () => { d.date = ''; addNext(); } }, { label: '⏱ Change hours', run: () => { d.hours = null; addNext(); } }, { label: 'Cancel', run: () => { S.flow = null; say('Okay, not added. 👍', { fast: true }); } }] });
+  }
+  function addHandle(text, t) {
+    const f = S.flow, d = f.data, v = String(text).trim();
+    if (f.step === 'activity') { const p = parseAdd('add ' + v); if (p && p.activity) { Object.assign(d, { activity: p.activity, date: d.date || p.date, hours: d.hours != null ? d.hours : p.hours, time: d.time || p.time, category: p.category }); } else d.activity = v.slice(0, 200); return addNext(); }
+    if (f.step === 'date') { const ds = parseDateQ(t); if (!ds) return say('I didn\'t catch the date. Try <i>tomorrow</i>, <i>next Sunday</i> or <i>24 Dec</i>.', { hold: 0 }); d.date = ds; return addNext(); }
+    if (f.step === 'hours') { const m = /(\d+(?:\.\d+)?)/.exec(t); const hv = m ? parseFloat(m[1]) : /half/.test(t) ? .5 : NaN; if (!(hv > 0)) return say('How many hours? e.g. <i>1</i> or <i>1.5</i>.', { hold: 0, chips: hoursChips(d) }); d.hours = Math.min(12, hv); return addNext(); }
+    if (f.step === 'confirm') { if (/\b(yes|add|ok|okay|sure|yep|confirm|haan|ha|save)\b/.test(t)) return saveAdd(); if (/\b(no|cancel)\b/.test(t)) { S.flow = null; return say('Okay, not added. 👍'); } const ds = parseDateQ(t); if (ds) { d.date = ds; return addNext(); } return say('Shall I add it? Tap “Add it” or type <i>yes</i>.', { hold: 0 }); }
+  }
+  function saveAdd() {
+    const f = S.flow; if (!f || f.name !== 'add') return; S.flow = null;
+    if (!writable()) return;
+    const d = f.data, s = appState();
+    const sup = s.profile && s.profile.supervisor;
+    const c = {
+      id: has('uid') ? uid('cal') : 'cal_' + Date.now().toString(36), createdOn: today(),
+      timeline: 'single', date: d.date, endDate: '', frequency: 'once', weekdays: [], monthlyMode: 'day', lastDays: '', period: '',
+      activity: d.activity, objective: '', details: (d.time ? 'Time: ' + d.time + '. ' : '') + 'Added through MAYA.', evidence: '',
+      owner: has('currentProfileName') ? currentProfileName() || '' : '', signoff: sup ? (has('personName') ? personName(sup) : String(sup)) : '',
+      status: 'not_started', category: d.category, hours: d.hours, statusOverrides: {}
+    };
+    try { s.calendar.push(c); persist(); }
+    catch (e) { return say('Sorry, I couldn\'t add it: ' + escH(e.message || e), { pose: 'concern' }); }
+    pose('happy', 2500);
+    say(`✅ Added <b>${escH(c.activity)}</b> on ${escH(dayName(c.date))}, ${escH(fmtD(c.date))}${d.time ? ' at ' + escH(d.time) : ''} (${escH(c.hours)}h).`,
+      { pose: 'happy', chips: [{ label: '↩️ Undo', run: () => undoAdd(c) }, { label: '✏️ Edit details', run: () => { go('calendar'); setTimeout(() => { if (has('calendarForm')) calendarForm(c); }, 400); } }, { label: '📅 My day', run: showToday }] });
+  }
+  function undoAdd(c) {
+    const l = appState().calendar, i = l.indexOf(c);
+    if (i === -1) return say('That activity is already gone.', { fast: true });
+    l.splice(i, 1); persist();
+    say(`↩️ Removed <b>${escH(c.activity)}</b> again.`, { fast: true, pose: 'idle' });
+  }
+
+  /* ---- mark done / start ---- */
+  const DONE_RE = [
+    /^(?:please\s+)?(?:mark|set|tick off|tick|check off|close)\s+(.+?)\s+(?:as\s+)?(?:done|complete|completed|finished)$/,
+    /^(?:please\s+)?(?:mark|tick off|check off)\s+(.+)$/,
+    /^(?:please\s+)?(?:complete|finish)\s+(.+)$/,
+    /^(?:i\s+)?(?:have\s+|just\s+)?(?:finished|completed|done with|did)\s+(.+)$/,
+    /^(.+?)\s+(?:is\s+)?(?:done|completed|finished)$/
+  ];
+  const START_RE = /^(?:please\s+)?(?:start|starting|begin|beginning|i(?:m| am)\s+(?:starting|working on|on))\s+(.+)$/;
+  function kbDo(q) {
+    const t = q.t.trim();
+    const mt = parseMeeting(q.text);
+    if (mt) return () => startMeeting(mt);
+    const add = parseAdd(q.text);
+    if (add) return () => startAdd(add);
+    if (!/\b(tour|guide|over|again|chat)\b/.test(t)) {
+      const sm = START_RE.exec(t);
+      if (sm) { const hits = findTasks(sm[1], todayPool()); if (hits.length) return () => pickTask(hits, 'in_progress'); }
+    }
+    for (const re of DONE_RE) {
+      const m = re.exec(t);
+      if (!m) continue;
+      const phrase = m[1];
+      if (!words(norm(phrase)).filter(w => !MATCH_FILLER.has(w)).length) return null;   /* "mark done" alone → the today list */
+      if (re === DONE_RE[4] && !todayPool().length) return null;
+      const hits = findTasks(phrase, todayPool());
+      if (hits.length) return () => pickTask(hits, 'done');
+      const late = findTasks(phrase, overduePool());
+      if (late.length) return () => pickTask(late, 'done');
+      if (re === DONE_RE[4]) return null;
+      return () => say(`I couldn't find an activity called “${escH(phrase)}” today. Here's your list. Tap <b>Done ✓</b> on the right one:`, { pose: 'concern', fast: true }).then(() => showToday(true));
+    }
+    const mv = MOVE_RE.exec(t);
+    if (mv) return () => startMove(mv[1], mv[2]);
+    return null;
+  }
+  function pickTask(hits, status) {
+    if (!writable()) return;
+    const open = hits.filter(h => st(h.c, h.ds) !== status);
+    if (!open.length) return say(`<b>${escH(hits[0].c.activity)}</b> is already ${status === 'done' ? 'done ✅' : 'in progress 🟡'}${hits[0].ds !== today() ? ' for ' + escH(fmtD(hits[0].ds)) : ''}.`, { pose: 'happy', fast: true });
+    hits = open;
+    if (hits.length === 1) return setStatus(hits[0].c, hits[0].ds, status);
+    say(`<p>Which one?</p>`, { pose: 'think', chips: hits.slice(0, 5).map(h => ({ label: (h.ds !== today() ? fmtD(h.ds) + ' · ' : '') + h.c.activity.slice(0, 48), run: () => { if (writable()) setStatus(h.c, h.ds, status); } })) });
+  }
+
+  /* ---- move a one-off activity ---- */
+  const MOVE_RE = /^(?:please\s+)?(?:move|reschedule|shift|postpone|push|change)\s+(.+?)\s+(?:to|till|until|for|on)\s+(.+)$/;
+  function startMove(phrase, when) {
+    if (!writable()) return;
+    const ds = parseDateQ(' ' + when + ' ');
+    if (!ds) return say(`Which day should it move to? I couldn't read “${escH(when)}”. Try <i>tomorrow</i>, <i>next Monday</i> or <i>24 Dec</i>.`, { pose: 'concern' });
+    const pool = appState().calendar.filter(c => c && c.activity).map(c => ({ c, ds: c.date || today() }));
+    const hits = findTasks(phrase, pool);
+    if (!hits.length) return say(`I couldn't find an activity like “${escH(phrase)}” in your calendar.`, { pose: 'concern', chips: [{ label: '🗓 Open Calendar', run: () => go('calendar') }] });
+    const go1 = h => {
+      const c = h.c;
+      if ((c.frequency || 'once') !== 'once' || c.timeline === 'range') return say(`<b>${escH(c.activity)}</b> repeats (${escH(c.frequency)}), so moving one day of it needs the Calendar. Open it, click the day and edit the activity.`, { pose: 'concern', chips: [{ label: '🗓 Open Calendar', run: () => go('calendar') }] });
+      if (c.date === ds) return say(`<b>${escH(c.activity)}</b> is already on ${escH(fmtD(ds))}. 🙂`, { fast: true });
+      say(`Move <b>${escH(c.activity)}</b> from ${escH(dayName(c.date))} ${escH(fmtD(c.date))} to <b>${escH(dayName(ds))}, ${escH(fmtD(ds))}</b>?${workingDay(ds) ? '' : ' <span class="m-muted">(That\'s not a working day, so it will show on the next working day.)</span>'}`,
+        { pose: 'think', chips: [{ label: '📆 Move it', cls: 'solid', run: () => {
+          if (!writable()) return;
+          const from = c.date; c.date = ds; persist();
+          say(`📆 Moved <b>${escH(c.activity)}</b> to ${escH(dayName(ds))}, ${escH(fmtD(ds))}.`, { pose: 'happy', chips: [{ label: '↩️ Undo', run: () => { c.date = from; persist(); say('↩️ Moved it back to ' + escH(fmtD(from)) + '.', { fast: true }); } }] });
+        } }, { label: 'Cancel', run: () => say('Okay, left where it was. 👍', { fast: true }) }] });
+    };
+    if (hits.length === 1) return go1(hits[0]);
+    say('<p>Which one should I move?</p>', { pose: 'think', chips: hits.slice(0, 5).map(h => ({ label: fmtD(h.ds) + ' · ' + h.c.activity.slice(0, 48), run: () => go1(h) })) });
+  }
+
+  /* =====================================================================
+     6h. Meetings (meetings.js) — "call a meeting with Brand and Rahim
+         tomorrow at 3pm for 1 hour": MAYA asks what's missing, checks the
+         Google Meet / Zoom link, and sends the invites.
+     ===================================================================== */
+  const MEET_VERB = /^(?:please\s+|pls\s+|can you\s+|could you\s+|maya\s+|i want to\s+|i need to\s+|i(?:d| would) like to\s+|lets\s+|let us\s+)*(?:add|create|schedule|book|set up|setup|arrange|call|organi[sz]e|host|plan|fix|have|new)\b\s*/i;
+  const MEET_NOUN = /\b(meeting|meetings|zoom|google meet|gmeet|video call)\b/i;
+  const meetOn = () => !!window.MEET;
+  function parseMeeting(raw) {
+    if (!meetOn()) return null;
+    const txt = String(raw).trim();
+    if (!MEET_VERB.test(txt) || !MEET_NOUN.test(txt)) return null;
+    let body = txt.replace(MEET_VERB, '');
+    const d = { title: '', date: '', time: '', hours: null, link: '', agenda: '', fns: [], people: [], who: '' };
+    const lk = /https?:\/\/\S+/i.exec(body); if (lk) { d.link = lk[0]; body = body.replace(lk[0], ' '); }
+    const w = /\bwith\s+(.+?)(?=\s+(?:on|at|for|from|tomorrow|today|next|this|coming|about|regarding|to discuss)\b|[.,;]?$)/i.exec(body);
+    if (w) { d.who = w[1].trim(); body = body.replace(w[0], ' '); }
+    const ab = /\b(?:about|regarding|to discuss|on the topic of)\s+(.+?)(?=\s+(?:on|at|for|tomorrow|today|next|this|coming)\b|$)/i.exec(body);
+    if (ab) { d.agenda = ab[1].trim(); body = body.replace(ab[0], ' '); }
+    const p = parseAdd('add ' + body + ' meeting') || {};
+    d.date = p.date || ''; d.time = p.time || ''; d.hours = p.hours != null ? p.hours : null;
+    let title = String(p.activity || '').replace(/\b(an?|the|new)\b/gi, ' ').replace(/\b(zoom|google meet|gmeet|video call)\b/gi, ' ').replace(/\s+/g, ' ').trim();
+    title = title.replace(/(^| )meeting( meeting)+$/i, ' meeting').trim();
+    if (/^(meeting|meetings)?$/i.test(title)) title = '';
+    if (!title && d.agenda) title = d.agenda.charAt(0).toUpperCase() + d.agenda.slice(1);
+    d.title = title ? title.charAt(0).toUpperCase() + title.slice(1) : '';
+    if (d.who) { const a = parseAttendees(d.who); d.fns = a.fns; d.people = a.people; d.unknown = a.unknown; if (!d.title) d.title = 'Meeting with ' + d.who.replace(/\b(the|team)\b/gi, ' ').replace(/\s+/g, ' ').trim(); }
+    return d;
+  }
+  /* "Brand, Rahim and the Creative team" → functions + people */
+  function parseAttendees(str) {
+    const out = { fns: [], people: [], unknown: [], ambiguous: [] };
+    if (!meetOn() || !MEET.signedIn()) return out;
+    const roster = MEET.invitable();
+    String(str).split(/,|;|\band\b|&|\+|\//i).map(x => x.trim()).filter(Boolean).forEach(part => {
+      const pw = words(norm(part)).filter(x => ['team', 'function', 'all', 'everyone', 'people', 'members', 'whole', 'department', 'dept', 'from', 'in'].indexOf(x) === -1);
+      if (!pw.length) return;
+      const fk = Object.keys(FN_KEYS).find(k => k === pw.join('') || (() => { const lw = norm(FN_KEYS[k]).trim().split(' '); return pw.every(x => lw.some(l => l === x || tokMatch(l, x) >= 1.2 || (x.length >= 3 && l.indexOf(x) === 0))); })());
+      if (fk && /team|function|all|everyone|whole|department/i.test(part) || (fk && !roster.some(e => norm(e.name).indexOf(' ' + pw[0]) !== -1))) { if (out.fns.indexOf(fk) === -1) out.fns.push(fk); return; }
+      const scored = roster.map(e => { const nt = norm(e.name).trim().split(' '); let sc = 0; pw.forEach(x => { if (nt.some(l => l === x || (x.length >= 4 && tokMatch(l, x) >= 1.2))) sc++; }); return { e, sc }; }).filter(x => x.sc === pw.length);
+      if (scored.length === 1) { if (out.people.indexOf(scored[0].e.enroll) === -1) out.people.push(scored[0].e.enroll); }
+      else if (scored.length > 1) out.ambiguous.push({ part, opts: scored.slice(0, 6).map(x => x.e) });
+      else if (fk) { if (out.fns.indexOf(fk) === -1) out.fns.push(fk); }
+      else out.unknown.push(part);
+    });
+    return out;
+  }
+  function inviteeSummary(d) {
+    const bits = d.fns.map(k => `<b>${escH(FN_KEYS[k])}</b> (${MEET.resolveInvitees([k], []).length})`).concat(d.people.map(en => '<b>' + escH(short(nameOfEnroll(en))) + '</b>'));
+    return bits.join(', ');
+  }
+  function startMeeting(d) {
+    if (!meetOn()) return say('Meetings aren\'t available on this page.', { pose: 'concern' });
+    if (needsSignIn()) return say('Please sign in first, then I can send meeting invites. 🔐', { pose: 'concern' });
+    if (guest()) return say('Guests can\'t call meetings. Ask a colleague to invite you. 🙂', { pose: 'concern' });
+    d.fns = d.fns || []; d.people = d.people || [];
+    S.flow = { name: 'meet', data: d, step: '', handle: meetHandle };
+    say('<p>🎥 Let\'s set up the meeting. (Type <i>cancel</i> to stop.)</p>', { pose: 'happy', fast: true });
+    meetNext();
+  }
+  function meetNext() {
+    const f = S.flow; if (!f || f.name !== 'meet') return; const d = f.data;
+    if (!d.title) { f.step = 'title'; return say('<p>What\'s the meeting about? I\'ll use it as the title.</p>', { pose: 'listen', hold: 0 }); }
+    if (!d.date) {
+      f.step = 'date'; const nx = workingDay(today()) ? today() : nextWorking(today()), n2 = nextWorking(nx);
+      return say(`<p>Which day is <b>${escH(d.title)}</b>?</p>`, { pose: 'listen', hold: 0, chips: [nx, n2, nextWorking(n2)].map(x => ({ label: dayName(x).slice(0, 3) + ' ' + fmtD(x), run: () => { d.date = x; meetNext(); } })) });
+    }
+    if (!d.time) { f.step = 'time'; return say('<p>What time does it start?</p>', { pose: 'listen', hold: 0, chips: ['10:00', '11:00', '12:00', '14:30', '15:00', '16:00'].map(x => ({ label: MEET.fmtTime(x), run: () => { d.time = x; meetNext(); } })) }); }
+    if (d.hours == null) { f.step = 'hours'; return say('<p>How long will it run?</p>', { pose: 'listen', hold: 0, chips: [[.5, '30 min'], [1, '1 hour'], [1.5, '1½ hours'], [2, '2 hours']].map(x => ({ label: x[1], run: () => { d.hours = x[0]; meetNext(); } })) }); }
+    if (!d.link) { f.step = 'link'; return say('<p>Please paste the <b>meeting link</b>: a Google Meet (<i>https://meet.google.com/…</i>) or Zoom (<i>https://…zoom.us/j/…</i>) link.</p><p class="m-muted">Create the meeting in Google Meet or Zoom first, then copy its link here.</p>', { pose: 'listen', hold: 0 }); }
+    if (MEET.signedIn() && !d.fns.length && !d.people.length) {
+      f.step = 'who';
+      return say(`<p>Who should be in the meeting? Type <b>names</b> and/or <b>functions</b>, separated by commas, e.g. <i>Brand, Creative, Rahim</i>.</p>${d.unknown && d.unknown.length ? `<p class="m-muted">I couldn't find: ${escH(d.unknown.join(', '))}.</p>` : ''}`,
+        { pose: 'listen', hold: 0, chips: [{ label: '📋 Pick from a list', run: () => { S.flow = null; MEET.open(d); say('I\'ve opened the meeting form with what you told me. Pick the people and functions there, then press <b>Send invites</b>. 🙂', { fast: true }); } }] });
+    }
+    f.step = 'confirm';
+    const n = MEET.signedIn() ? MEET.resolveInvitees(d.fns, d.people).length : 0;
+    say(`<p>Here's the meeting — shall I ${n ? 'send the invites' : 'add it'}?</p><ul>
+      <li><b>${escH(d.title)}</b>${d.agenda && d.agenda !== d.title ? ' — ' + escH(d.agenda) : ''}</li>
+      <li>${escH(dayName(d.date))}, ${escH(fmtD(d.date))} · ${escH(MEET.fmtTime(d.time))}, ${escH(d.hours)}h${workingDay(d.date) ? '' : ' <span class="m-muted">(not a working day)</span>'}</li>
+      <li>🔗 ${escH(d.link)}</li>
+      ${n ? `<li>👥 ${inviteeSummary(d)}: <b>${plural(n, 'person', 'people')}</b></li>` : MEET.signedIn() ? '' : '<li class="m-muted">Not signed in: it goes into this browser\'s calendar only.</li>'}</ul>`,
+      { pose: 'think', hold: 0, chips: [{ label: n ? '📨 Send invites' : '➕ Add it', cls: 'solid', run: saveMeeting },
+        { label: '👥 Change people', run: () => { d.fns = []; d.people = []; meetNext(); } }, { label: '🕒 Change time', run: () => { d.date = ''; d.time = ''; meetNext(); } },
+        { label: 'Cancel', run: () => { S.flow = null; say('Okay, no meeting. 👍', { fast: true }); } }] });
+  }
+  function meetHandle(text, t) {
+    const f = S.flow, d = f.data, v = String(text).trim();
+    if (f.step === 'title') { if (v.length < 2) return say('Please type a short title. 🙂', { hold: 0 }); d.title = v.charAt(0).toUpperCase() + v.slice(1, 200); return meetNext(); }
+    if (f.step === 'date') { const ds = parseDateQ(t); if (!ds) return say('I didn\'t catch the date. Try <i>tomorrow</i>, <i>next Sunday</i> or <i>24 Dec</i>.', { hold: 0 }); if (ds < today()) return say('That date has passed. Which day?', { hold: 0 }); d.date = ds; const tm = /\b(?:at\s+)?(\d{1,2}(?:[:.]\d{2})?\s*(?:am|pm)?)\b/i.exec(v.replace(/\b\d{1,2}(?:st|nd|rd|th)?\s+[a-z]{3}/i, '')); if (tm && /[:.]|am|pm/i.test(tm[1])) d.time = MEET.normTime(tm[1]) || d.time; return meetNext(); }
+    if (f.step === 'time') { const tm = MEET.normTime(v.replace(/^at\s+/i, '')); if (!tm) return say('What time? e.g. <i>11am</i>, <i>2:30 pm</i> or <i>15:00</i>.', { hold: 0 }); d.time = tm; return meetNext(); }
+    if (f.step === 'hours') { const m = /(\d+(?:\.\d+)?)\s*(min|minute|minutes|m)?\b/i.exec(v); let hv = m ? parseFloat(m[1]) : /half/.test(t) ? .5 : NaN; if (m && m[2]) hv = hv / 60; if (!(hv > 0 && hv <= 12)) return say('How long? e.g. <i>1 hour</i>, <i>90 min</i> or <i>0.5</i>.', { hold: 0 }); d.hours = Math.round(hv * 4) / 4 || .25; return meetNext(); }
+    if (f.step === 'link') { const lk = (/https?:\/\/\S+/i.exec(v) || [''])[0].replace(/[).,;]+$/, ''); if (!MEET.validLink(lk)) return say('That doesn\'t look like a Google Meet or Zoom link. 🤔 It should start with <i>https://meet.google.com/</i> or <i>https://…zoom.us/</i>. Please paste it again.', { pose: 'concern', hold: 0 }); d.link = lk; return meetNext(); }
+    if (f.step === 'who') {
+      const a = parseAttendees(v);
+      d.fns = a.fns; d.people = a.people; d.unknown = a.unknown;
+      if (a.ambiguous.length) {
+        const amb = a.ambiguous[0];
+        return say(`<p>Which <b>${escH(amb.part)}</b> do you mean?</p>`, { pose: 'think', hold: 0, chips: amb.opts.map(e => ({ label: short(e.name) + (e.designation ? ' · ' + e.designation.slice(0, 24) : ''), run: () => { if (d.people.indexOf(e.enroll) === -1) d.people.push(e.enroll); meetNext(); } })) });
+      }
+      if (!d.fns.length && !d.people.length) return say(`I couldn't find ${escH(a.unknown.join(', ') || 'anyone')} in the roster. Try first and last names, or a function such as <i>Brand</i> or <i>Digital</i>.`, { pose: 'concern', hold: 0 });
+      return meetNext();
+    }
+    if (f.step === 'confirm') { if (/\b(yes|send|ok|okay|sure|yep|confirm|haan|ha|add)\b/.test(t)) return saveMeeting(); if (/\b(no|cancel)\b/.test(t)) { S.flow = null; return say('Okay, no meeting. 👍'); } return say('Shall I send it? Tap “Send invites” or type <i>yes</i>.', { hold: 0 }); }
+  }
+  async function saveMeeting() {
+    const f = S.flow; if (!f || f.name !== 'meet') return; S.flow = null;
+    const d = f.data;
+    const r = await MEET.create({ title: d.title, date: d.date, time: d.time, hours: d.hours, link: d.link, agenda: d.agenda, fns: d.fns, people: d.people });
+    if (!r.ok) { S.flow = f; return say('I couldn\'t set it up: ' + escH(r.error || 'unknown error'), { pose: 'concern', chips: [{ label: 'Try again', run: saveMeeting }, { label: '📋 Open the form', run: () => { S.flow = null; MEET.open(d); } }] }); }
+    pose('happy', 3000);
+    say(r.count ? `📨 Invites sent to <b>${plural(r.count, 'person', 'people')}</b> for <b>${escH(d.title)}</b>, ${escH(fmtD(d.date))} at ${escH(MEET.fmtTime(d.time))}. It's in your calendar too, and theirs. I'll let you know as people reply.` : `✅ <b>${escH(d.title)}</b> is in your calendar for ${escH(fmtD(d.date))} at ${escH(MEET.fmtTime(d.time))}.`,
+      { pose: 'happy', chips: [{ label: '🎥 My meetings', run: showMeetings }].concat(r.count ? [{ label: '✖ Cancel this meeting', run: () => MEET.cancel(r.meetingId).then(ok => ok && say('Cancelled. Everyone invited is told. 👍', { fast: true })) }] : []) });
+  }
+  function showMeetings() {
+    if (!meetOn()) return say('Meetings aren\'t available on this page.', { pose: 'concern' });
+    const td = today(), list = MEET.meetings().filter(m => m.date >= td && !m.cancelled).slice(0, 8);
+    const pend = MEET.pending();
+    if (!list.length) return say('You have no upcoming meetings. 📭', { pose: 'happy', chips: [{ label: '🎥 Call a meeting', run: () => startMeeting({}) }] });
+    const rows = list.map(m => `<li><b>${escH(dayName(m.date).slice(0, 3))} ${escH(fmtD(m.date))}, ${escH(MEET.fmtTime(m.time))}</b> — ${escH(m.title)}${m.myStatus === 'invited' ? ' <span class="m-muted">(not answered)</span>' : m.mine ? ' <span class="m-muted">(you organised)</span>' : ''}${m.link ? ` · <a href="${escH(m.link)}" target="_blank" rel="noopener">Join</a>` : ''}</li>`);
+    const chips = pend.slice(0, 2).reduce((a, x) => a.concat([{ label: '✅ Accept “' + x.title.slice(0, 24) + '”', run: () => MEET.respond(x.id, 'accepted') }, { label: '❌ Decline', run: () => MEET.respond(x.id, 'declined') }]), []);
+    return ans(`<p>🎥 Your upcoming meetings:</p><ul>${rows.join('')}</ul>${pend.length ? `<p>${plural(pend.length, 'invite')} waiting for your reply.</p>` : ''}`,
+      { pose: 'talk', chips: chips.concat([{ label: '📋 Meetings page', run: () => go('meetings') }, { label: '🎥 Call a meeting', run: () => startMeeting({}) }]) });
+  }
+  function kbMeet(q) {
+    if (!meetOn()) return null;
+    if (/\b(my meetings|next meeting|upcoming meetings?|meetings? (today|tomorrow|this week)|any meetings?|meeting invites?|do i have (a |any )?meetings?)\b/.test(q.t)) return () => { S.fbQ = null; showMeetings(); };
+    if (/^ (call|new|start|arrange|set up|setup|schedule|organi[sz]e) (a |an )?(meeting|zoom|google meet) $/.test(q.t)) return () => startMeeting({});
+    return null;
+  }
+
+  /* =====================================================================
+     6g. Daily brief — what needs attention: today, overdue, due soon,
+         sign-offs and tasks waiting on you, and (admins) problem reports
+     ===================================================================== */
+  function dueSoon() {
+    if (!has('calOccursOn')) return [];
+    const out = []; let ds = today();
+    for (let i = 0; i < 2; i++) {
+      ds = nextWorking(ds);
+      occ(ds).forEach(c => { if ((c.frequency || 'once') === 'once' && st(c, ds) !== 'done') out.push({ c, ds }); });
+    }
+    return out;
+  }
+  function inbox() {
+    if (!signedIn() || guest() || !has('notifCounts')) return { orders: 0, so: 0, mine: 0, meet: 0 };
+    try { const n = notifCounts(); return { orders: n.orders || 0, so: n.so || 0, mine: n.mine || 0, meet: n.meet || 0 }; } catch (e) { return { orders: 0, so: 0, mine: 0, meet: 0 }; }
+  }
+  function attention() {
+    let todayOpen = 0, overdue = 0, soon = [];
+    try { if (has('calOccursOn') && calList().length && !needsSignIn()) { todayOpen = todayOpenCount(); overdue = overdueList().length; soon = dueSoon(); } } catch (e) { /* calendar not ready */ }
+    const ib = inbox();
+    return { todayOpen, overdue, soon, ib, total: todayOpen + overdue + soon.length + ib.orders + ib.so + ib.mine + ib.meet };
+  }
+  function refreshAttention() {
+    const a = attention();
+    S.attn = a.total; updateBadge();
+    if (elLaunch) elLaunch.title = a.total ? 'MAYA: ' + plural(a.total, 'thing') + ' need your attention' : 'Ask MAYA';
+    return a;
+  }
+  async function showBrief() {
+    if (needsSignIn()) return say('Please sign in first, then I can brief you. 🔐', { pose: 'concern' });
+    const a = refreshAttention(), k = await adminOpenCount(), ds = today(), rows = [], chips = [];
+    if (workingDay(ds)) { rows.push(a.todayOpen ? `📅 <b>${plural(a.todayOpen, 'task')}</b> still open today` : '📅 Today\'s tasks are all done ✅'); if (a.todayOpen) chips.push({ label: '📅 Today', run: showToday }); }
+    else rows.push(`🌴 No work today (${holidayOn(ds) ? escH(holidayOn(ds).name) : 'weekend'})`);
+    if (a.overdue) { rows.push(`⏰ <b>${plural(a.overdue, 'activity', 'activities')}</b> with past days not marked done`); chips.push({ label: '⏰ Overdue', run: showOverdue }); }
+    if (a.soon.length) { rows.push(`🔜 Due in the next 2 working days: ${a.soon.slice(0, 4).map(x => `<b>${escH(x.c.activity)}</b> (${escH(dayName(x.ds).slice(0, 3))})`).join(', ')}${a.soon.length > 4 ? ` and ${a.soon.length - 4} more` : ''}`); chips.push({ label: '📆 This week', run: showWeek }); }
+    const ib = a.ib;
+    if (meetOn()) {
+      const mt = MEET.meetings().filter(m => m.date === ds && !m.cancelled && m.myStatus !== 'declined');
+      if (mt.length) rows.push('🎥 Meetings today: ' + mt.map(m => `<b>${escH(MEET.fmtTime(m.time))}</b> ${escH(m.title)}${m.link ? ` (<a href="${escH(m.link)}" target="_blank" rel="noopener">join</a>)` : ''}`).join(', '));
+      if (ib.meet) { rows.push(`📩 <b>${plural(ib.meet, 'meeting invite')}</b> waiting for your reply`); chips.push({ label: '🎥 My meetings', run: showMeetings }); }
+    }
+    if (ib.so) rows.push(`✍️ <b>${plural(ib.so, 'sign-off request')}</b> waiting for your review`);
+    if (ib.orders) rows.push(`📨 <b>${plural(ib.orders, 'assigned task')}</b> to accept`);
+    if (ib.mine) rows.push(`🔁 <b>${plural(ib.mine, 'decision')}</b> on your submitted work (approved, revision or rejected)`);
+    if ((ib.so || ib.orders || ib.mine) && has('openOrdersModal')) chips.push({ label: '🔔 Open notifications', run: () => openOrdersModal(), cls: 'solid' });
+    if (k) { rows.push(`🛠 <b>${plural(k, 'problem report')}</b> from users (admin)`); chips.push({ label: '🛠 Reports', run: showAdminReports }); }
+    const quiet = !a.overdue && !a.soon.length && !ib.so && !ib.orders && !ib.mine && !ib.meet && !k && !a.todayOpen;
+    return ans(`<p>${greetWord()}${firstName() ? ', <b>' + escH(firstName()) + '</b>' : ''}! Here's what needs your attention:</p><ul>${rows.map(r => '<li>' + r + '</li>').join('')}</ul>${quiet ? '<p>Nothing else waiting. Enjoy the calm. 😌</p>' : ''}`,
+      { pose: quiet ? 'happy' : 'point', chips: chips.concat(workingDay(ds) && a.todayOpen ? [{ label: '🗓 Plan my day', run: planDay }] : []) });
+  }
+  function kbBrief(q) {
+    return /\b(brief|briefing|catch me up|needs? my attention|anything (for me|new|i should know|pending)|whats? (new|waiting|pending for me)|my reminders|reminders?|notifications?|what do i need to do)\b/.test(q.t) ? () => { S.fbQ = null; showBrief(); } : null;
+  }
+
+  /* =====================================================================
      7. Proactive nudges and launcher badge
      ===================================================================== */
   function todayOpenCount() {
@@ -1727,7 +2105,7 @@
     if (!signedIn() || !admin() || !c.sb) return 0;
     try { const r = await c.sb.from('maya_reports').select('id', { count: 'exact', head: true }).eq('status', 'open'); return r.error ? 0 : (r.count || 0); } catch (e) { return 0; }
   }
-  function refreshBadge() { if (!S.open) updateBadge(); }
+  function refreshBadge() { if (!S.open) refreshAttention(); }
   function tourRunning() { return typeof tour !== 'undefined' && tour.on; }
   function nudge() {
     if (S.open || needsSignIn() || gateUp()) { if (gateUp()) setTimeout(nudge, 4000); return; }
@@ -1737,11 +2115,26 @@
       bubble(`Hi${n ? ' <b>' + escH(n) + '</b>' : ''}! I'm <b>MAYA</b> 👋 New to the MMS? I can show you around.`, () => guideMenu(), 16000);
       return;
     }
-    if (lsGet('greeted', '') === td) return;
-    lsSet('greeted', td);
-    const open = todayOpenCount();
-    if (workingDay(td) && open) { S.unread = open; updateBadge(); bubble(`${greetWord()}${n ? ', <b>' + escH(n) + '</b>' : ''}! You have <b>${plural(open, 'task')}</b> open today. Want a quick plan?`, () => showToday()); }
-    adminOpenCount().then(k => { if (k) { S.unread += k; updateBadge(); setTimeout(() => bubble(`🛠 <b>${plural(k, 'problem report')}</b> from users waiting for you.`, () => showAdminReports()), open ? 15000 : 0); } });
+    const a = refreshAttention();
+    if (lsGet('greeted', '') !== td) {
+      lsSet('greeted', td);
+      const bits = [];
+      if (workingDay(td) && a.todayOpen) bits.push(plural(a.todayOpen, 'task') + ' today');
+      if (a.overdue) bits.push(a.overdue + ' overdue');
+      if (a.soon.length) bits.push(a.soon.length + ' due soon');
+      const inb = a.ib.so + a.ib.orders + a.ib.mine + a.ib.meet; if (inb) bits.push(plural(inb, 'notification'));
+      adminOpenCount().then(k => {
+        if (k) bits.push(plural(k, 'problem report'));
+        if (bits.length) bubble(`${greetWord()}${n ? ', <b>' + escH(n) + '</b>' : ''}! You have <b>${bits.join(' · ')}</b>. Want your brief?`, () => showBrief(), 20000);
+      });
+      return;
+    }
+    /* once a day near the end of work: a reminder to close the day */
+    const h = new Date().getHours() * 60 + new Date().getMinutes();
+    if (workingDay(td) && h >= 16 * 60 + 30 && h < 20 * 60 && lsGet('eod', '') !== td && a.todayOpen) {
+      lsSet('eod', td);
+      bubble(`⏳ ${plural(a.todayOpen, 'task')} still open today. Mark what's done before you leave, and add evidence while it's fresh.`, () => showToday(true), 20000);
+    }
   }
 
   /* =====================================================================
@@ -1760,6 +2153,7 @@
     LIVE.init();
     watchGate(); setInterval(watchGate, 1200);
     setTimeout(nudge, 3500);
+    setInterval(() => { if (!S.open) nudge(); }, 10 * 60 * 1000);   /* new day, end-of-day reminder, fresh badge */
     document.addEventListener('keydown', e => { if (e.altKey && (e.key === 'm' || e.key === 'M')) { e.preventDefault(); toggle(); } });
   }
   window.MAYA = { live: LIVE, open: openPanel, close: closePanel, ask: t => { openPanel(); addMe(t); respond(t); }, pose, report: startReport };

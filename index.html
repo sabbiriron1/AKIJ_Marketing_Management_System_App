@@ -10978,7 +10978,7 @@ function openCalendarDay(ds) {
     const curStatus = calStatusOn(c, ds);
     const col = calColor(c);
     return `<tr>
-      <td><div class="day-act-wrap"><span class="day-act-color" style="background:${col.border}"></span><div><div class="cell-title">${c.category === 'Innovative' ? '✦ ' : ''}${esc(c.activity)} ${objectiveBadge(c.objective)}</div>${c.period ? `<div class="cell-sub">${esc(c.period)}</div>` : ''}${c.details ? `<div class="cell-sub">${esc(c.details)}</div>` : ''}${c.evidence ? `<div class="cell-sub">Evidence: ${linkify(c.evidence)}</div>` : ''}${c.assignedBy ? `<div class="cell-sub">Assigned by ${esc(c.assignedBy)}</div>` : ''}</div></div></td>
+      <td><div class="day-act-wrap"><span class="day-act-color" style="background:${col.border}"></span><div><div class="cell-title">${c.category === 'Innovative' ? '✦ ' : ''}${esc(c.activity)} ${objectiveBadge(c.objective)}</div>${c.period ? `<div class="cell-sub">${esc(c.period)}</div>` : ''}${c.details ? `<div class="cell-sub">${esc(c.details)}</div>` : ''}${c.evidence ? `<div class="cell-sub">Evidence: ${linkify(c.evidence)}</div>` : ''}${c.assignedBy && !c.meetLink ? `<div class="cell-sub">Assigned by ${esc(c.assignedBy)}</div>` : ''}${window.meetLine ? window.meetLine(c) : ''}</div></div></td>
       <td class="nowrap">${categoryBadge(c)}</td>
       <td>${esc(frequencyTitle(c))}</td>
       <td class="nowrap">${c.hours != null ? esc(c.hours) + 'h' : '—'}</td>
@@ -11082,7 +11082,7 @@ function renderCalendar() {
         return `<div class="cal-undated-item" data-action="edit-calendar" data-id="${esc(c.id)}" title="Click to edit / assign a date">
           <span class="day-act-color" style="background:${col.border}"></span>
           <span class="badge ${periodTone(c.period)}">${esc(c.period || 'Cycle')}</span>
-          <span class="activity">${esc(c.activity)}</span>
+          <span class="activity">${c.meetLink ? '🎥 ' : ''}${esc(c.activity)}</span>
           ${badge(st.label, st.tone)}
           ${icon('edit', 14)}
         </div>`;
@@ -11124,7 +11124,7 @@ function renderCalendar() {
       <td class="nowrap">${badge(frequencyTitle(c), freq.tone)}</td>
       <td class="nowrap">${c.hours != null ? esc(c.hours) + 'h' : '—'}</td>
       <td class="nowrap">${badge(c.period || 'General', periodTone(c.period))}</td>
-      <td><div class="day-act-wrap"><span class="day-act-color" style="background:${col.border}"></span><div><div class="cell-title">${c.category === 'Innovative' ? '✦ ' : ''}${esc(c.activity)}</div>${c.details ? `<div class="cell-sub">${esc(truncate(c.details, 90))}</div>` : ''}${c.assignedBy ? `<div class="cell-sub">Assigned by ${esc(c.assignedBy)}</div>` : ''}</div></div></td>
+      <td><div class="day-act-wrap"><span class="day-act-color" style="background:${col.border}"></span><div><div class="cell-title">${c.category === 'Innovative' ? '✦ ' : ''}${esc(c.activity)}</div>${c.details ? `<div class="cell-sub">${esc(truncate(c.details, 90))}</div>` : ''}${c.assignedBy && !c.meetLink ? `<div class="cell-sub">Assigned by ${esc(c.assignedBy)}</div>` : ''}${window.meetLine ? window.meetLine(c) : ''}</div></div></td>
       <td class="nowrap">${categoryBadge(c)}</td>
       <td>${objectiveBadge(c.objective) || '<span class="muted">—</span>'}</td>
       <td>${esc(c.owner || '—')}</td>
@@ -11285,7 +11285,7 @@ function renderTasks() {
       const col = calColor(c);
       const freq = FREQUENCY[c.frequency || 'once'] || { label: c.frequency || 'One-time', tone: 'neutral' };
       return `<tr>
-        <td><div class="day-act-wrap"><span class="day-act-color" style="background:${col.border}"></span><div class="cell-title">${c.category === 'Innovative' ? '✦ ' : ''}${esc(c.activity)}</div></div></td>
+        <td><div class="day-act-wrap"><span class="day-act-color" style="background:${col.border}"></span><div class="cell-title">${c.category === 'Innovative' ? '✦ ' : ''}${c.meetLink ? '🎥 ' : ''}${esc(c.activity)}</div>${window.meetLine ? window.meetLine(c) : ''}</div></td>
         <td class="nowrap">${badge(frequencyTitle(c), freq.tone)}</td>
         <td class="nowrap">${c.hours != null ? esc(c.hours) + 'h' : '—'}</td>
         <td>${esc(c.owner || '—')}</td>
@@ -30242,6 +30242,7 @@ async function ordersLoad(notify) {
     if (msgs.length) { toast(msgs.join(' · ') + ' — open the bell to see.', 'info'); desktopNotify(msgs); }
   }
   orders.loaded = true;
+  if (window.meetLoad) { try { await window.meetLoad(notify); } catch (err) { /* meetings are optional */ } }
   renderOrdersBell();
   if ($('#ordersModal')) renderOrdersModal();
   /* review badges on the calendar: redraw only when a result changed */
@@ -30272,7 +30273,7 @@ function ordersLive() {
   const kick = () => { clearTimeout(t); t = setTimeout(() => ordersLoad(true), 300); };
   try {
     const ch = cloud.sb.channel('notify-' + me);
-    [['task_orders', 'to_enroll'], ['task_orders', 'from_enroll'], ['signoff_events', 'signoff_enroll'], ['signoff_events', 'owner_enroll']]
+    [['task_orders', 'to_enroll'], ['task_orders', 'from_enroll'], ['signoff_events', 'signoff_enroll'], ['signoff_events', 'owner_enroll'], ['meeting_invites', 'to_enroll'], ['meeting_invites', 'from_enroll']]
       .forEach(([table, col]) => ch.on('postgres_changes', { event: '*', schema: 'public', table, filter: col + '=eq.' + me }, kick));
     /* a withdrawn order arrives as a delete, which cannot be filtered by person */
     ch.on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'task_orders' }, kick);
@@ -30295,14 +30296,15 @@ function soMineUnseen() { return soMine().filter(x => x.decision !== 'pending' &
 /* the resubmission that answers an item sent back for revision, if any */
 function soResubOf(x) { return orders.so.find(o => o.prev_id === x.id) || null; }
 function notifCounts() {
-  return { orders: ordersWaiting().length, so: soToDecide().length + soUnseen().length, mine: soMineUnseen().length, leave: leaveToDecide().length + leaveMineUnseen().length, move: mvToDecide().length + mvMineUnseen().length };
+  return { orders: ordersWaiting().length, so: soToDecide().length + soUnseen().length, mine: soMineUnseen().length, leave: leaveToDecide().length + leaveMineUnseen().length, move: mvToDecide().length + mvMineUnseen().length, meet: window.meetCount ? window.meetCount() : 0 };
 }
 function renderOrdersBell() {
   const b = $('#ordersBell');
   if (!b) return;
   if (!cloudSignedIn() || isGuest()) { b.hidden = true; return; }
-  const c = notifCounts(), n = c.orders + c.so + c.mine + c.leave + c.move;
+  const c = notifCounts(), n = c.orders + c.so + c.mine + c.leave + c.move + (c.meet || 0);
   const parts = [];
+  if (c.meet) parts.push(c.meet + ' meeting invite(s) to answer');
   if (c.orders) parts.push(c.orders + ' task order(s) to receive');
   if (soToDecide().length) parts.push(soToDecide().length + ' activity(ies) to sign off');
   if (soUnseen().length) parts.push(soUnseen().length + ' status update(s)');
@@ -30591,7 +30593,7 @@ async function signoffMarkSeen(ids) {
 function openOrdersModal() {
   const c = notifCounts();
   if (!orders.tab || !document.querySelector('#ordersModal')) {
-    orders.tab = c.orders ? 'in' : soToDecide().length || soUnseen().length ? 'so' : c.mine ? 'mine' : (orders.tab || 'in');
+    orders.tab = c.meet ? 'meet' : c.orders ? 'in' : soToDecide().length || soUnseen().length ? 'so' : c.mine ? 'mine' : (orders.tab || 'in');
   }
   $('#modalRoot').innerHTML = `<div class="modal-overlay" data-modal-overlay><div class="modal lg" role="dialog" aria-modal="true" id="ordersModal"></div></div>`;
   document.body.classList.add('modal-open');
@@ -30664,12 +30666,15 @@ function renderOrdersModal() {
   const sent = orders.list.filter(o => o.from_enroll === me);
   const soList = soForMe().slice().sort((a, b) => ((b.kind === 'done' && b.decision === 'pending') - (a.kind === 'done' && a.decision === 'pending')) || String(b.created_at).localeCompare(String(a.created_at)));
   const mine = soMine().slice().sort((a, b) => ((b.decision === 'revision' && !soResubOf(b)) - (a.decision === 'revision' && !soResubOf(a))) || String(b.created_at).localeCompare(String(a.created_at)));
-  const tab = ['in', 'so', 'mine', 'out', 'leave', 'move'].indexOf(orders.tab) !== -1 ? orders.tab : 'in';
+  const tab = ['in', 'so', 'mine', 'out', 'leave', 'move', 'meet'].indexOf(orders.tab) !== -1 ? orders.tab : 'in';
   const c = notifCounts();
   const toDecide = soToDecide(), unseen = soUnseen(), mineUnseen = soMineUnseen();
   const tabBtn = (id, label, n) => `<button type="button" class="tab${tab === id ? ' active' : ''}" data-action="orders-tab" data-tab="${id}">${esc(label)}${n ? ' (' + n + ')' : ''}</button>`;
   let body = '', tools = '';
-  if (tab === 'in') {
+  if (tab === 'meet' && window.meetTabHtml) {
+    const mt = window.meetTabHtml();
+    tools = mt.tools; body = mt.body;
+  } else if (tab === 'in') {
     body = incoming.length ? `<table class="data-table"><thead><tr><th scope="col">Task</th><th scope="col">When</th><th scope="col">Status</th><th scope="col" class="right"></th></tr></thead><tbody>${orderRows(incoming, 'in')}</tbody></table>`
       : emptyState('send', 'No task orders for you', 'When your supervisor or Strategic Planning sends you a task, it appears here.');
   } else if (tab === 'leave') {
@@ -30696,14 +30701,14 @@ function renderOrdersModal() {
     body = mine.length ? `<table class="data-table"><thead><tr><th scope="col">Activity</th><th scope="col">Result</th><th scope="col" class="right"></th></tr></thead><tbody>${soRows(mine, 'mine')}</tbody></table>`
       : emptyState('check', 'No reviews yet', 'When you mark an activity done, your sign-off person reviews it and the result appears here.');
   }
-  const summary = [c.orders ? c.orders + ' task order(s) to receive' : '', toDecide.length ? toDecide.length + ' to sign off' : '', unseen.length ? unseen.length + ' new update(s)' : '', leaveToDecide().length ? leaveToDecide().length + ' leave request(s) to approve' : '', leaveMineUnseen().length ? leaveMineUnseen().length + ' leave result(s)' : '', mvToDecide().length ? mvToDecide().length + ' movement request(s) to approve' : '', mvMineUnseen().length ? mvMineUnseen().length + ' movement result(s)' : '', c.mine ? c.mine + ' new review result(s)' : ''].filter(Boolean).join(' · ') || 'You are all caught up';
+  const summary = [c.meet ? c.meet + ' meeting invite(s) to answer' : '', c.orders ? c.orders + ' task order(s) to receive' : '', toDecide.length ? toDecide.length + ' to sign off' : '', unseen.length ? unseen.length + ' new update(s)' : '', leaveToDecide().length ? leaveToDecide().length + ' leave request(s) to approve' : '', leaveMineUnseen().length ? leaveMineUnseen().length + ' leave result(s)' : '', mvToDecide().length ? mvToDecide().length + ' movement request(s) to approve' : '', mvMineUnseen().length ? mvMineUnseen().length + ' movement result(s)' : '', c.mine ? c.mine + ' new review result(s)' : ''].filter(Boolean).join(' · ') || 'You are all caught up';
   box.innerHTML = `
     <div class="modal-head">
       <div><h2>Notifications</h2><p>${esc(summary)}</p></div>
       <button type="button" class="icon-btn" data-action="close-modal" aria-label="Close">${icon('close', 18)}</button>
     </div>
     <div class="modal-body">
-      <div class="tabs">${tabBtn('in', 'Task orders', c.orders)}${tabBtn('so', 'Sign-off', c.so)}${tabBtn('mine', 'My reviews', c.mine)}${tabBtn('leave', 'Leave', c.leave)}${tabBtn('move', 'Movement', c.move)}${tabBtn('out', 'Sent by me', 0)}</div>
+      <div class="tabs">${window.meetTabHtml ? tabBtn('meet', 'Meetings', c.meet) : ''}${tabBtn('in', 'Task orders', c.orders)}${tabBtn('so', 'Sign-off', c.so)}${tabBtn('mine', 'My reviews', c.mine)}${tabBtn('leave', 'Leave', c.leave)}${tabBtn('move', 'Movement', c.move)}${tabBtn('out', 'Sent by me', 0)}</div>
       ${(tools || desktopButton()) ? `<div class="order-actions mt-12" style="justify-content:flex-start">${tools}<span style="flex:1"></span>${desktopButton()}</div>` : ''}
       <div class="table-wrap flat mt-12">${body}</div>
     </div>
@@ -31145,6 +31150,7 @@ if (document.readyState === 'loading') {
 
   </script>
   <script src="mlr.js"></script>
+  <script src="meetings.js"></script>
   <script src="maya.js"></script>
 </body>
 </html>

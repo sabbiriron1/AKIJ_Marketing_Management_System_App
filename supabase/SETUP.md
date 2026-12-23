@@ -197,3 +197,10 @@ Brand Custodians (offline gate), Digital and PR report each month's marketing-le
 4. Coverage changes: System Admin → Marketing Led Revenue → "Edit coverage".
 5. How the Offline gate is calculated: Brand Custodians do not type a revenue figure. They enter the SBU's total sales, gross profit %, one method (customer source × credit %, the share % from Strategic Planning, total sales − expected sales without offline marketing, or traced only) and their offline campaigns (spend, staff effort, months it keeps working, traced revenue + evidence). Offline revenue = the larger of the estimate and the traced revenue; each campaign's cost is spread over its months; ROMI = (revenue × GP% − this month's cost) ÷ cost. The credit % (60) and the "Profitable" bar (20%) are under System Admin → "Calculation settings". The detailed ROMI sheet link can be attached at submission or later from the report.
 6. `mlr.sql` can be run again safely on a database that already has the first version: it adds the new columns, the `mlr_settings` table and the functions `mlr_offline_calc` and `mlr_set_link`.
+
+## Meetings
+
+Anyone signed in can call a meeting (Planning → Meetings, the bell's Meetings tab, or by asking MAYA "call a meeting") with whole functions and/or individual people. Every meeting needs a Google Meet or Zoom link. Each invited person is notified and the meeting goes straight into their calendar with its time and a Join link; they accept or decline (declining takes it off their calendar), and the organiser can cancel it for everyone.
+
+1. SQL Editor: run `supabase/meetings.sql` (safe to re-run). It adds the `meeting_invites` table, its rules, the `meeting_respond` and `meeting_cancel` functions and live notifications.
+2. Deploy the site with `meetings.js` next to `index.html` (the page loads it).
