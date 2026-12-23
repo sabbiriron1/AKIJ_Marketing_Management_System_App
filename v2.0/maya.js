@@ -665,7 +665,7 @@
       { label: '🧭 Find a page', run: findMenu },
       { label: '🚀 I\'m new here', run: guideMenu },
       { label: '🛠 Report a problem', run: startReport, cls: 'warn' }
-    ];
+    ].concat(teamOK() ? [{ label: '📊 Team performance', run: () => teamPerformance(' ') }] : []);
   }
   function welcome(again) {
     const n = firstName();
@@ -700,7 +700,7 @@
     pose('think', 900);
     S.lastText = orig;
     const q0 = { text, t, toks };
-    let early = null; try { early = kbVoice(q0) || kbWalk(q0) || kbFollowUp(q0); } catch (e) { early = null; }
+    let early = null; try { early = kbVoice(q0) || kbWalk(q0) || kbFollowUp(q0) || kbTeam(q0); } catch (e) { early = null; }
     if (early) { S.fbSrc = 'kb'; return early(); }
     let doFn = null; try { doFn = kbDo(q0); } catch (e) { doFn = null; }
     if (doFn) { S.fbQ = null; return doFn(); }
@@ -766,6 +766,7 @@
       <li><b>Roles & processes</b> — “who is accountable for …”, “KPIs of a brand manager”, “what is C3”, “reserved decisions”</li>
       <li><b>Brands & status</b> — “custodian for AAFL”, “open risks”, “our objectives”, “who owns Power BI”</li>
       <li><b>Rules & dates</b> — “can I use currency?”, “level 2 crisis”, “is 16 Dec a holiday?”, “working days left”</li>
+      ${teamOK() ? '<li><b>Team performance</b> (Strategic Planning & CBDO) — “team performance”, “who needs attention”, “brand team progress today”, “how is Rasel doing”, “activities without evidence this week” → ↩ Ask for evidence, “evidence requests”</li>' : '<li><b>Your score</b> — “my performance”, “my work without evidence”, “evidence requests for me”</li>'}
       <li><b>Show me how</b> — “show me how to add an activity”, “walk me through calling a meeting”: I light up each button on screen</li>
       <li><b>Search your work</b> — “find activities about Eid in March”, “what did I do last week?”, “search vendor”</li>
       <li><b>Voice</b> — tap 🎙 to speak, 🔈 to hear my answers (“voice Bangla” for Bangla)</li>
@@ -2110,6 +2111,11 @@
     ['help koro|sahajjo|shahajjo|sahajjo koro|সাহায্য করো|সাহায্য', 'help'],
     ['somossa|shomossha|somossha|shomossa|সমস্যা', 'problem'],
     ['assalamu alaikum|assalamualaikum|salam|আসসালামু আলাইকুম|সালাম|হ্যালো', 'hello'],
+    ['evidence chara|evidence charai|evidence chhara|proman chara|প্রমাণ ছাড়া|এভিডেন্স ছাড়া', 'without evidence'],
+    ['evidence soho|evidence shoho|evidence diye|প্রমাণ সহ|এভিডেন্স সহ', 'with evidence'],
+    ['kemon korche|kemon kaj korche|kemon cholche|কেমন করছে|কেমন চলছে', 'how is doing performance'],
+    ['shobar|sobar|sokoler|shokoler|সবার|সকলের', 'team'],
+    ['agrogoti|ogrogoti|progoti|অগ্রগতি|প্রগতি', 'progress'],
     ['dhonnobad|dhonyobad|ধন্যবাদ', 'thanks']
   ].map(([k, v]) => [k.split('|').map(nfc).sort((a, b) => b.length - a.length), v]);
   const BN_WORDS = {
@@ -2125,7 +2131,7 @@
   Object.keys(BN_WORDS).forEach(k => { const n = nfc(k); if (n !== k) BN_WORDS[n] = BN_WORDS[k]; });
   const BN_SUFFIX = ['গুলো', 'গুলি', 'টায়', 'টার', 'টা', 'টি', 'কে', 'তে', 'ের', 'এর', 'র', 'ে', 'য়'].map(nfc);
   const hasBn = s => /[\u0980-\u09ff]/.test(s);
-  const BANGLISH_CUE = /\b(amar|amr|ami|kaj|kaaj|kothay|kothai|kivabe|kibhabe|dekhao|koro|korbo|korchi|korlam|ajke|aajke|gotokal|agamikal|dhonnobad|somossa|shomossha|chuti|soptah|meeting dako|sesh|shesh|khojo|ghonta|bikel|sokal|dupur|sathe|shathe)\b/;
+  const BANGLISH_CUE = /\b(amar|amr|ami|kaj|kaaj|kothay|kothai|kivabe|kibhabe|dekhao|koro|korbo|korchi|korlam|ajke|aajke|gotokal|agamikal|dhonnobad|somossa|shomossha|chuti|soptah|meeting dako|sesh|shesh|khojo|ghonta|bikel|sokal|dupur|sathe|shathe|sobar|shobar|kemon|chara|chhara|agrogoti|progoti|proman)\b/;
   /* returns the English reading of a Bangla / Banglish message, or '' when it is already English */
   function toEnglish(raw) {
     let s = nfc(String(raw || '')).toLowerCase();
@@ -2550,6 +2556,334 @@
   }
 
   /* =====================================================================
+     6n. Team performance — for Strategic Planning, the CBDO and the admin:
+         effectiveness, efficiency, daily progress, done work with and
+         without evidence, and "Ask for evidence" (a revision request that
+         lands in the person's bell). Everyone can ask "my performance".
+         Scores follow the People Scorecard rules exactly (perfLive).
+     ===================================================================== */
+  const T_OK = () => typeof teamDataLoad === 'function' && typeof perfLive === 'function' && typeof teamData !== 'undefined';
+  function teamOK() {
+    const c = cloudObj();
+    return signedIn() && !guest() && !!(c && c.me) && (c.me.function_key === 'sp' || c.me.function_key === 'cbdo' || c.me.role === 'admin');
+  }
+  const FN_WORDS = { sp: ['strategic', 'sp'], brand: ['brand', 'brands', 'portfolio', 'custodian', 'custodians'], creative: ['creative', 'design', 'designers'], motion: ['motion', 'video', 'cinematography'],
+    digital: ['digital', 'social'], ooh: ['ooh', 'activation'], pr: ['pr', 'media'], crm: ['crm', 'ecommerce', 'cec'], bd: ['bd', 'partnership', 'partnerships', 'networking'] };
+  function fnKeyIn(t) { for (const k of Object.keys(FN_WORDS)) { if (FN_WORDS[k].some(w => t.indexOf(' ' + w + ' ') !== -1)) return k; } return ''; }
+  const fnLabel = k => (typeof FN_KEYS !== 'undefined' && FN_KEYS[k]) || k;
+  const r1 = v => Math.round(v * 10) / 10;
+  const pctS = (a, b) => b ? Math.round(a / b * 100) + '%' : '—';
+  const bandOf = v => (typeof perfBand === 'function' ? perfBand(v).label : '');
+  const hasEvd = c => !!String((c && c.evidence) || '').trim();
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  async function teamReady(month) {
+    if (!T_OK()) return 'Team data isn\'t available on this page.';
+    for (let i = 0; i < 50 && teamData.loading; i++) await sleep(200);
+    const fresh = teamData.key === teamDataKey(month) && Date.now() - teamData.at < 90000 && !teamData.error;
+    if (!fresh) { await teamDataLoad(month, true); for (let i = 0; i < 50 && teamData.loading; i++) await sleep(200); }
+    return teamData.error || '';
+  }
+  /* the span a question is about: a month for scores (this month by default) */
+  function perfSpan(t) {
+    const p = periodOf(t), td = today();
+    if (p && p.from <= td) return { from: p.from, to: p.to, cutoff: p.to < td ? p.to : td, label: p.label, month: p.from.slice(0, 7) };
+    const m = td.slice(0, 7), pp = typeof perfPeriod === 'function' ? perfPeriod(m) : { from: m + '-01', to: td, cutoff: td };
+    return { from: pp.from, to: pp.to, cutoff: pp.cutoff, label: 'this month', month: m };
+  }
+  /* people in scope (Strategic Planning & management see everyone), the CBDO left out of rankings */
+  function teamPeople(fnKey, enroll) {
+    return (teamData.people || []).filter(e => e && String(e.enroll).indexOf('guest:') !== 0 && (!fnKey || e.function_key === fnKey) && (!enroll || e.enroll === enroll)
+      && (enroll || !(typeof isCbdoEntry === 'function' && isCbdoEntry(e))));
+  }
+  function scoreRows(span, fnKey, enroll) {
+    return teamPeople(fnKey, enroll).map(e => {
+      const lv = typeof leaveSetOf === 'function' ? leaveSetOf(e.enroll, teamData.leave || []) : {};
+      const live = perfLive(teamCalOf(e.enroll), teamData.stats[e.enroll], span, e.name, e.joined_on || '', lv);
+      return { e, live, stats: teamData.stats[e.enroll] || {} };
+    });
+  }
+  const evDone = L => L.done.filter(u => hasEvd(u.c)).length;
+  function scoreLine(x, i) {
+    const L = x.live, nm = `<b>${escH(short(x.e.name))}</b>`;
+    if (!L.start) return `${nm} — <span class="m-muted">not signed up yet</span>`;
+    if (!L.scored) return `${nm} — <span class="m-muted">not scored yet · ${L.units.length ? '0 of ' + L.units.length + ' done' : 'nothing due'}</span>${L.overdue.length ? ' · ⏰ ' + L.overdue.length : ''}`;
+    return `${i != null ? (i + 1) + '. ' : ''}${nm} — <b>${L.composite}</b> ${escH(bandOf(L.composite))} <span class="m-muted">· eff ${L.eff} · effi ${L.effi} · ${L.done.length}/${L.units.length} done · 📎 ${pctS(evDone(L), L.done.length)}${L.overdue.length ? ' · ⏰ ' + L.overdue.length : ''}</span>`;
+  }
+  function deny() {
+    return say('<p>Team performance is for <b>Strategic Planning</b> and the <b>CBDO</b>. 🔒</p><p>You can ask about your own: “my performance”, “my work without evidence”.</p>',
+      { pose: 'concern', chips: [{ label: '📊 My performance', run: myPerformance }] });
+  }
+
+  /* ---------- the whole team, or one function ---------- */
+  async function teamPerformance(t, mode) {
+    if (!teamOK()) return deny();
+    const span = perfSpan(t), fnKey = fnKeyIn(t);
+    say(`📊 Working out ${fnKey ? escH(fnLabel(fnKey)) : 'the team'}'s scores for ${escH(span.label)}…`, { fast: true, pose: 'think', noFb: true, quiet: true });
+    const err = await teamReady(span.month);
+    if (err) return say('I couldn\'t load the team\'s data: ' + escH(err), { pose: 'concern' });
+    const rows = scoreRows(span, fnKey), scored = rows.filter(x => x.live.scored);
+    if (!rows.length) return ans('There\'s nobody in that group I can see.', { pose: 'concern' });
+    const avg = f => scored.length ? r1(scored.reduce((a, x) => a + f(x), 0) / scored.length) : 0;
+    const sum = f => rows.reduce((a, x) => a + f(x), 0);
+    const units = sum(x => x.live.units.length), done = sum(x => x.live.done.length), timed = sum(x => x.live.timed), onT = sum(x => x.live.onTime), ev = sum(x => evDone(x.live)), od = sum(x => x.live.overdue.length);
+    const comp = avg(x => x.live.composite);
+    const low = mode === 'low', top = mode === 'top';
+    let list = scored.slice().sort((a, b) => low ? a.live.composite - b.live.composite : b.live.composite - a.live.composite);
+    if (low) list = list.filter(x => x.live.composite < 50).concat(list.filter(x => x.live.composite >= 50)).slice(0, Math.max(5, list.filter(x => x.live.composite < 50).length));
+    const unscored = rows.filter(x => !x.live.scored && x.live.start);
+    const items = list.map((x, i) => scoreLine(x, low ? null : i));
+    if (!top && !low) unscored.forEach(x => items.push(scoreLine(x)));
+    const head = `<p>📊 <b>${fnKey ? escH(fnLabel(fnKey)) : 'Marketing department'}</b> — ${escH(span.label)} (to ${escH(fmtD(span.cutoff))})</p>
+      <p>Average score <b>${scored.length ? comp : '—'}</b>${scored.length ? ' ' + escH(bandOf(comp)) : ''} · effectiveness <b>${scored.length ? avg(x => x.live.eff) : '—'}</b>/50 · efficiency <b>${scored.length ? avg(x => x.live.effi) : '—'}</b>/50
+      <span class="m-muted">(${scored.length} of ${rows.length} scored)</span></p>
+      <p>✅ ${done} of ${units} due done (${pctS(done, units)}) · 🕒 ${pctS(onT, timed)} on time · 📎 ${pctS(ev, done)} with evidence · ⏰ ${od} overdue</p>
+      <p>${low ? '🔻 <b>Needs attention</b> (lowest first):' : top ? '🏆 <b>Top performers</b>:' : '<b>Ranking</b>:'}</p>`;
+    const chips = [low ? { label: '🏆 Top performers', run: () => teamPerformance(t, 'top') } : { label: '🔻 Who needs attention', run: () => teamPerformance(t, 'low') },
+      { label: '📈 Today\'s progress', run: () => teamProgress(fnKey ? ' ' + FN_WORDS[fnKey][0] + ' today ' : ' today ') },
+      { label: '📎 Without evidence', run: () => evidenceList(t, false) }];
+    if (has('goto')) chips.push({ label: '📊 People Scorecard', run: () => go('people') });
+    if (!low && !top && unscored.length) chips.push({ label: '😶 ' + unscored.length + ' not scored', run: () => ans(`<p>No done work yet in ${escH(span.label)}:</p>` + listHtml(unscored.map(x => scoreLine(x)), 30), { pose: 'concern' }) });
+    return ans(head + listHtml(items, top ? 5 : 10), { pose: low ? 'concern' : 'point', chips: moreChip(items, 'Scores — ' + span.label).concat(chips) });
+  }
+
+  /* ---------- one person ---------- */
+  function dayCounts(cal, name, ds, lv) {
+    const n = { done: 0, in_progress: 0, not_started: 0, ev: 0, items: [] };
+    if (lv && lv[ds]) n.leave = true;
+    (cal || []).forEach(c => {
+      if (!c || !c.date || (typeof perfIsOwn === 'function' && !perfIsOwn(c, name)) || !calOccursOn(c, ds)) return;
+      const f = c.frequency || 'once';
+      if ((f === 'daily' || f === 'weekly') && typeof perfRoutineUsed === 'function' && !perfRoutineUsed(c)) return;   /* JD routines count once in use, as in the scorecard */
+      const s = calStatusOn(c, ds) || 'not_started';
+      const k = s === 'done' ? 'done' : s === 'in_progress' ? 'in_progress' : 'not_started';
+      n[k]++; if (k === 'done' && hasEvd(c)) n.ev++;
+      n.items.push({ c, s: k, ds });
+    });
+    return n;
+  }
+  async function personPerformance(x, t) {
+    const e = x.r;
+    if (!teamOK() && !(cloudObj().me && e.enroll === cloudObj().me.enroll)) return deny();
+    const span = perfSpan(t || '');
+    const err = await teamReady(span.month);
+    if (err) return say('I couldn\'t load the data: ' + escH(err), { pose: 'concern' });
+    const row = scoreRows(span, '', e.enroll)[0];
+    if (!row) return ans(`I can't see ${escH(x.name)}'s work.`, { pose: 'concern' });
+    const L = row.live, st = row.stats, first = short(e.name).split(' ').find(w => !/^(md\.?|mohammad|muhammad|mohammed|mohd\.?)$/i.test(w)) || short(e.name);
+    const lv = typeof leaveSetOf === 'function' ? leaveSetOf(e.enroll, teamData.leave || []) : {};
+    const d = dayCounts(teamCalOf(e.enroll), e.name, today(), lv);
+    const asg = L.asg.length + L.asgOpen;
+    const body = !L.start ? '<p>Not signed up yet, so nothing is counted.</p>' : !L.scored ? `<p>Not scored yet — no done work in ${escH(span.label)}. ${L.units.length ? L.units.length + ' item' + (L.units.length > 1 ? 's were' : ' was') + ' due.' : ''}</p>` :
+      `<p>Score <b>${L.composite}</b> — <b>${escH(bandOf(L.composite))}</b> <span class="m-muted">(70% effectiveness + 30% efficiency)</span></p>
+       <p>🎯 Effectiveness <b>${L.eff}</b>/50 · ⚙️ Efficiency <b>${L.effi}</b>/50</p>`;
+    const facts = L.start ? `<ul><li>✅ Done <b>${L.done.length}</b> of ${L.units.length} due (${pctS(L.done.length, L.units.length)})${L.overdue.length ? ` · ⏰ <b>${L.overdue.length}</b> overdue` : ''}</li>
+       <li>🕒 On time: ${L.onTime} of ${L.timed} (${pctS(L.onTime, L.timed)})</li>
+       <li>📎 Evidence on ${evDone(L)} of ${L.done.length} done (${pctS(evDone(L), L.done.length)})</li>
+       <li>✦ Innovative: ${pctS(L.innovH, L.doneH)} of ${r1(L.doneH)} done hours</li>
+       ${asg ? `<li>📨 Assigned: ${asg} · ${L.asgDone.length} done${L.asgOpen ? ' · ' + L.asgOpen + ' not received' : ''}</li>` : ''}
+       ${st.revisions ? `<li>↩ Revisions asked by sign-off: ${st.revisions}</li>` : ''}
+       ${L.leaveDays ? `<li>🌴 Leave days: ${L.leaveDays}</li>` : ''}
+       <li>📅 Today: ${d.leave ? '🌴 on leave · ' : ''}✅ ${d.done} done · 🔵 ${d.in_progress} in progress · ⚪ ${d.not_started} not started</li></ul>` : '';
+    const chips = [{ label: '📅 ' + first + ' today', run: () => personDay(e, today()) }, { label: '📎 Without evidence', run: () => evidenceList(' ' + norm(e.name).trim() + ' ' + (t || ''), false, e.enroll) }];
+    if (typeof perfLoad === 'function' && typeof perfPersonModal === 'function') chips.push({ label: '📊 Full scorecard', run: async () => { await perfLoad(true); perfPersonModal(e.enroll); } });
+    if (has('cloudOpenCalendar') && teamOK()) chips.push({ label: '🗓 Open calendar', run: async () => { await cloudOpenCalendar(e.name); go('calendar'); } });
+    return ans(`<p>👤 <b>${escH(short(e.name))}</b> <span class="m-muted">· ${escH(e.designation || '')} · ${escH(fnLabel(e.function_key))}</span></p><p class="m-muted">${escH(span.label)} (to ${escH(fmtD(span.cutoff))})</p>${body}${facts}`,
+      { pose: L.scored && L.composite >= 65 ? 'happy' : L.scored ? 'talk' : 'concern', chips });
+  }
+  async function myPerformance() {
+    const c = cloudObj();
+    if (!signedIn() || !c.me) return say('Please sign in first — your score comes from the work you log in the MMS. 🔐', { pose: 'concern' });
+    const x = people().find(p => p.r && p.r.enroll === c.me.enroll) || { name: short(c.me.name), r: c.me };
+    return personPerformance(x, S.lastPerfT || '');
+  }
+
+  /* ---------- daily progress ---------- */
+  function statusIcon(s) { return s === 'done' ? '✅' : s === 'in_progress' ? '🔵' : '⚪'; }
+  function evButton(e, c, ds) {
+    if (!window.EVID || !EVID.canAsk() || !cloudObj().me || e.enroll === cloudObj().me.enroll) return '';
+    const open = EVID.openFor(e.enroll, c.id, ds);
+    return open ? '<button type="button" disabled>Asked ✓</button>' : `<button type="button" class="warn" data-maya="${act(b => askEvidence([{ e, c, ds }], '', b))}">↩ Ask for evidence</button>`;
+  }
+  function personDay(e, ds) {
+    if (!T_OK()) return;
+    const lv = typeof leaveSetOf === 'function' ? leaveSetOf(e.enroll, teamData.leave || []) : {};
+    const d = dayCounts(teamCalOf(e.enroll), e.name, ds, lv);
+    if (!d.items.length) return ans(`${escH(short(e.name))} has nothing scheduled on ${escH(dayName(ds))}, ${escH(fmtD(ds))}${d.leave ? ' (on leave)' : ''}.`, { pose: 'talk' });
+    const li = d.items.sort((a, b) => ['done', 'in_progress', 'not_started'].indexOf(a.s) - ['done', 'in_progress', 'not_started'].indexOf(b.s)).map(o =>
+      `<li class="${o.s === 'done' ? 'done' : ''}"><span class="t-txt">${statusIcon(o.s)} ${escH(o.c.activity)}<small>${escH(ST_LBL(o.s))}${o.c.hours ? ' · ' + escH(o.c.hours) + 'h' : ''}${o.s === 'done' ? (hasEvd(o.c) ? ' · 📎 ' + escH(String(o.c.evidence).slice(0, 60)) : ' · ⚠️ no evidence') : ''}</small></span>${o.s === 'done' && !hasEvd(o.c) ? evButton(e, o.c, ds) : ''}</li>`).join('');
+    return ans(`<p>📅 <b>${escH(short(e.name))}</b> — ${escH(dayName(ds))}, ${escH(fmtD(ds))}${d.leave ? ' · 🌴 on leave' : ''}</p><p>✅ ${d.done} done · 🔵 ${d.in_progress} in progress · ⚪ ${d.not_started} not started · 📎 ${d.ev} of ${d.done} done with evidence</p><ul class="maya-tasks">${li}</ul>`, { pose: 'talk' });
+  }
+  async function teamProgress(t, onlyEnroll) {
+    if (!teamOK()) return deny();
+    const p = periodOf(t), td = today();
+    const from = p ? p.from : td, to = p ? (p.to > td ? td : p.to) : td, label = p ? p.label : 'today';
+    const fnKey = fnKeyIn(t);
+    const err = await teamReady(from.slice(0, 7));
+    if (err) return say('I couldn\'t load the team\'s data: ' + escH(err), { pose: 'concern' });
+    if (from === to && !workingDay(from)) return ans(`${escH(dayName(from))}, ${escH(fmtD(from))} is not a working day${holidayOn(from) ? ' (' + escH(holidayOn(from).name) + ')' : ''}. Try “progress yesterday”.`, { pose: 'talk' });
+    const rows = teamPeople(fnKey, onlyEnroll).filter(e => e.joined_on).map(e => {
+      const lv = typeof leaveSetOf === 'function' ? leaveSetOf(e.enroll, teamData.leave || []) : {};
+      const tot = { done: 0, in_progress: 0, not_started: 0, ev: 0, leave: 0 };
+      for (let ds = from, g = 0; ds <= to && g < 40; ds = addDays(ds, 1), g++) {
+        if (ds < e.joined_on || !workingDay(ds)) continue;
+        const d = dayCounts(teamCalOf(e.enroll), e.name, ds, lv);
+        if (d.leave) tot.leave++;
+        tot.done += d.done; tot.in_progress += d.in_progress; tot.not_started += d.not_started; tot.ev += d.ev;
+      }
+      tot.all = tot.done + tot.in_progress + tot.not_started;
+      return { e, tot };
+    });
+    if (!rows.length) return ans('Nobody in that group has signed up yet.', { pose: 'concern' });
+    const S2 = k => rows.reduce((a, x) => a + x.tot[k], 0);
+    const all = S2('all'), dn = S2('done');
+    rows.sort((a, b) => (a.tot.all ? a.tot.done / a.tot.all : 2) - (b.tot.all ? b.tot.done / b.tot.all : 2) || b.tot.not_started - a.tot.not_started);
+    const items = rows.map(x => {
+      const o = x.tot, nm = `<b>${escH(short(x.e.name))}</b>`;
+      if (!o.all) return `${nm} — <span class="m-muted">${o.leave ? '🌴 on leave' : 'nothing scheduled'}</span>`;
+      return `${nm} — ✅ ${o.done} · 🔵 ${o.in_progress} · ⚪ ${o.not_started} <span class="m-muted">(${pctS(o.done, o.all)})</span>${o.done ? ` · 📎 ${o.ev}/${o.done}` : ''}${o.done - o.ev > 0 ? ' ⚠️' : ''}${o.leave ? ' · 🌴' : ''}`;
+    });
+    const nothing = rows.filter(x => x.tot.all && !x.tot.done).length;
+    const chips = [{ label: '📎 Done without evidence', run: () => evidenceList(t, false) }, { label: '📊 Scores this month', run: () => teamPerformance(fnKey ? ' ' + FN_WORDS[fnKey][0] + ' ' : ' ') }];
+    if (label === 'today') chips.unshift({ label: '⏪ Yesterday', run: () => teamProgress((fnKey ? ' ' + FN_WORDS[fnKey][0] : '') + ' yesterday ') });
+    return ans(`<p>📈 <b>${fnKey ? escH(fnLabel(fnKey)) : 'Team'} progress</b> — ${escH(label)}${from !== to ? ' (' + escH(fmtD(from)) + ' – ' + escH(fmtD(to)) + ')' : ''}</p>
+      <p>✅ <b>${dn}</b> done · 🔵 <b>${S2('in_progress')}</b> in progress · ⚪ <b>${S2('not_started')}</b> not started <span class="m-muted">of ${all} (${pctS(dn, all)} done)</span></p>
+      <p>📎 With evidence: <b>${S2('ev')}</b> · ⚠️ without: <b>${dn - S2('ev')}</b>${nothing ? ` · 😶 ${nothing} ${nothing === 1 ? 'person has' : 'people have'} nothing done yet` : ''}</p>
+      <p class="m-muted">Least done first. ✅ done · 🔵 in progress · ⚪ not started · 📎 done with evidence</p>` + listHtml(items, 12),
+      { pose: 'point', chips: moreChip(items, 'Progress — ' + label).concat(chips) });
+  }
+
+  /* ---------- done work with / without evidence, and asking for it ---------- */
+  async function evidenceList(t, withEv, onlyEnroll) {
+    const meE = cloudObj().me && cloudObj().me.enroll;
+    if (!teamOK() && onlyEnroll !== meE) return deny();
+    const span = perfSpan(t), fnKey = onlyEnroll ? '' : fnKeyIn(t);
+    const err = await teamReady(span.month);
+    if (err) return say('I couldn\'t load the data: ' + escH(err), { pose: 'concern' });
+    const groups = [];
+    scoreRows(span, fnKey, onlyEnroll).forEach(x => {
+      const by = {};
+      x.live.done.forEach(u => {
+        if (hasEvd(u.c) !== !!withEv) return;
+        const ds = u.dsDone || u.ds, g = by[u.c.id] || (by[u.c.id] = { e: x.e, c: u.c, dates: [] });
+        g.dates.push(ds);
+      });
+      Object.keys(by).forEach(k => { by[k].dates.sort(); by[k].ds = by[k].dates[by[k].dates.length - 1]; groups.push(by[k]); });
+    });
+    const who = onlyEnroll ? short((teamPeople('', onlyEnroll)[0] || {}).name || 'them') : fnKey ? fnLabel(fnKey) : 'the team';
+    const inS = /^(today|yesterday)$/.test(span.label) ? span.label : 'in ' + span.label;
+    if (!groups.length) return ans(withEv ? `No done work with evidence for ${escH(who)} ${escH(inS)}.` : `🎉 Every done activity of ${escH(who)} ${escH(inS)} has evidence.`, { pose: withEv ? 'concern' : 'happy' });
+    groups.sort((a, b) => a.e.name.localeCompare(b.e.name) || b.ds.localeCompare(a.ds));
+    const when = g => g.dates.length > 1 ? g.dates.length + '× · last ' + fmtD(g.ds) : fmtD(g.ds);
+    if (withEv) {
+      const items = groups.map(g => `<b>${escH(short(g.e.name))}</b> · ${escH(g.c.activity)} <span class="m-muted">(${escH(when(g))})</span><br>📎 ${linkOrText(g.c.evidence)}`);
+      return ans(`<p>📎 <b>${groups.length}</b> done activit${groups.length === 1 ? 'y has' : 'ies have'} evidence — ${escH(who)}, ${escH(span.label)}:</p>` + listHtml(items, 10),
+        { pose: 'point', chips: moreChip(items, 'With evidence — ' + span.label).concat([{ label: '⚠️ Without evidence', run: () => evidenceList(t, false, onlyEnroll) }]) });
+    }
+    const canAsk = window.EVID && EVID.canAsk();
+    const shown = groups.slice(0, 15);
+    const li = shown.map(g => `<li><span class="t-dot" style="background:#f59e0b"></span><span class="t-txt"><b>${escH(short(g.e.name))}</b> · ${escH(g.c.activity)}<small>done ${escH(when(g))}${g.c.hours ? ' · ' + escH(g.c.hours) + 'h' : ''}</small></span>${evButton(g.e, g.c, g.ds)}</li>`).join('');
+    const ppl = new Set(groups.map(g => g.e.enroll)).size;
+    const notAsked = groups.filter(g => !(window.EVID && EVID.openFor(g.e.enroll, g.c.id, g.ds)) && g.e.enroll !== cloudObj().me.enroll);
+    const chips = [];
+    if (canAsk && notAsked.length) {
+      chips.push({ label: `↩ Ask all ${notAsked.length} for evidence`, run: () => askEvidence(notAsked, ''), cls: 'solid' });
+      chips.push({ label: '✍️ Ask all, with a note', run: () => { S.flow = { name: 'evnote', data: {}, step: 'note', handle: text => { S.flow = null; askEvidence(notAsked, String(text).trim()); } }; say('What note should go with the request? (e.g. “Please attach the published post link.”) Type <i>cancel</i> to stop.', { pose: 'listen', hold: 0, noFb: true }); } });
+    }
+    chips.push({ label: '📎 With evidence', run: () => evidenceList(t, true, onlyEnroll) });
+    if (window.EVID && EVID.canAsk()) chips.push({ label: '📨 Requests I sent', run: showSentRequests });
+    return ans(`<p>⚠️ <b>${groups.length}</b> done activit${groups.length === 1 ? 'y has' : 'ies have'} <b>no evidence</b> — ${ppl} ${ppl === 1 ? 'person' : 'people'} (${escH(who)}, ${escH(span.label)}).</p>
+      <ul class="maya-tasks">${li}</ul>${groups.length > shown.length ? `<p class="m-muted">…and ${groups.length - shown.length} more (included in “Ask all”).</p>` : ''}
+      ${canAsk ? '<p class="m-muted">“Ask for evidence” sends a revision request to their 🔔 bell. It closes by itself when they add evidence.</p>' : ''}`,
+    { pose: 'point', chips });
+  }
+  function linkOrText(v) {
+    const s = String(v || '').trim();
+    return /^https?:\/\/\S+$/i.test(s) ? `<a href="${escH(s)}" target="_blank" rel="noopener">${escH(s.length > 60 ? s.slice(0, 57) + '…' : s)}</a>` : escH(s.slice(0, 140));
+  }
+  async function askEvidence(list, note, btn) {
+    if (!window.EVID) return say('Evidence requests aren\'t loaded on this page.', { pose: 'concern' });
+    if (btn) { btn.disabled = true; btn.textContent = 'Sending…'; }
+    const res = await EVID.ask(list.map(g => ({ enroll: g.e.enroll, calId: g.c.id, date: g.ds, activity: g.c.activity })), note);
+    if (!res.ok) { if (btn) { btn.disabled = false; btn.textContent = '↩ Ask for evidence'; } return say('Couldn\'t send: ' + escH(res.error), { pose: 'concern' }); }
+    if (btn) { btn.textContent = res.sent ? 'Asked ✓' : 'Already asked'; return; }
+    const ppl = new Set(list.map(g => g.e.enroll)).size;
+    return say(res.sent ? `📨 Asked for evidence on <b>${plural(res.sent, 'activity', 'activities')}</b>${ppl > 1 ? ' from ' + ppl + ' people' : ' from ' + escH(short(list[0].e.name))}. ${res.skipped ? res.skipped + ' already had an open request. ' : ''}They'll see it in the 🔔 bell, and I'll tell you when evidence comes in.`
+      : 'Those all have an open request already. 👍', { pose: 'happy', chips: [{ label: '📨 Requests I sent', run: showSentRequests }] });
+  }
+  async function showSentRequests() {
+    if (!window.EVID) return;
+    await EVID.load(false);
+    if (EVID.missing) return say('Evidence requests aren\'t switched on yet: the System Admin needs to run <code>supabase/evidence.sql</code> in Supabase.', { pose: 'concern' });
+    const list = EVID.sent();
+    if (!list.length) return ans('You haven\'t asked anyone for evidence yet. Try “activities without evidence this week”.', { pose: 'talk' });
+    const open = list.filter(x => x.status === 'open'), done = list.filter(x => x.status === 'done');
+    const items = open.map(x => `⏳ <b>${escH(short(nameOf(x.to_enroll)))}</b> · ${escH(x.activity)} <span class="m-muted">(asked ${escH(fmtD(String(x.created_at).slice(0, 10)))})</span>`)
+      .concat(done.slice(0, 10).map(x => `✅ <b>${escH(short(nameOf(x.to_enroll)))}</b> · ${escH(x.activity)}<br>📎 ${linkOrText(x.evidence)}`));
+    return ans(`<p>📨 Evidence requests you sent: <b>${open.length}</b> waiting · <b>${done.length}</b> answered</p>` + listHtml(items, 12),
+      { pose: 'point', chips: moreChip(items, 'Evidence requests').concat([{ label: '🔔 Open in the bell', run: openEvidTab }]) });
+  }
+  function nameOf(en) { return typeof nameOfEnroll === 'function' ? nameOfEnroll(en) : en; }
+  function openEvidTab() { if (!has('openOrdersModal')) return; openOrdersModal(); if (typeof orders !== 'undefined' && has('renderOrdersModal')) { orders.tab = 'evid'; renderOrdersModal(); } }
+  async function showMyEvRequests() {
+    if (!signedIn() || !window.EVID) return say('Sign in to see requests for evidence. 🔐', { pose: 'concern' });
+    await EVID.load(false);
+    const list = EVID.pending();
+    if (!list.length) return ans('🎉 Nobody is waiting for evidence from you.', { pose: 'happy' });
+    const li = list.map(x => `<li><span class="t-dot" style="background:#f59e0b"></span><span class="t-txt">${escH(x.activity)}<small>from ${escH(short(nameOf(x.from_enroll)))}${x.occ_date ? ' · done ' + escH(fmtD(x.occ_date)) : ''}${x.note ? ' · “' + escH(x.note) + '”' : ''}</small></span><button type="button" class="ok" data-maya="${act(() => { if (has('openActivityFromNotice')) openActivityFromNotice(x.cal_id, x.occ_date || ''); })}">Add evidence</button></li>`).join('');
+    return ans(`<p>📎 <b>${plural(list.length, 'request')}</b> to add evidence:</p><ul class="maya-tasks">${li}</ul><p class="m-muted">Add a link or a short note in the activity and save — the request closes by itself.</p>`, { pose: 'point' });
+  }
+
+  /* ---------- understanding the question ---------- */
+  const PERF_RE = /\b(performance|performances|perform|performing|performer|performers|score|scores|scorecard|scoring|efficiency|effectiveness|efficient|effective|ranking|rankings)\b/;
+  const PROG_RE = /\b(progress|daily activit(y|ies)|activity status|activities status|work status|daily update|daily status|status update|how many (done|completed)|who (has |have )?(done|finished|completed))\b/;
+  const EVNO_RE = /\b(without|no|missing|lacking|lack of|zero) (evidence|proof)\b|\bevidence (missing|pending|not (given|added|attached|provided|submitted))\b|\bdid ?n[o']?t (add|attach|give) evidence\b/;
+  const EVYES_RE = /\b(with|has|have|having) evidence\b|\bevidence (given|added|attached|submitted|list|links?)\b/;
+  const EVREQ_RE = /\bevidence requests?\b|\brequests? (for|to add) evidence\b|\b(asked|ask) for evidence\b|\bwho (added|has added|gave) evidence\b/;
+  const TEAM_RE = /\b(team|teams|department|dept|everyone|everybody|employees|staff|people|functions?|whole|each|members|individual|individually|person wise|personwise)\b/;
+  const LOW_RE = /\b(low|lowest|weak|weakest|worst|poor|poorly|bottom|lagging|behind|struggling|underperform\w*|needs? attention)\b/;
+  const TOP_RE = /\b(top|best|highest|strongest|star|stars)\b/;
+  function kbTeam(q) {
+    const t = q.t;
+    const doingQ = /\bhow (is|are|has|have) .+ (doing|been doing|getting on|performing|working)\b/.test(t);
+    const attnQ = /\b(needs? attention|underperform\w*|lagging|struggling|falling behind|top performers?|best performers?|low performers?)\b/.test(t);
+    const evReq = EVREQ_RE.test(t), evNo = EVNO_RE.test(t), evYes = !evNo && EVYES_RE.test(t), perfQ = PERF_RE.test(t) || doingQ || attnQ, progQ = PROG_RE.test(t);
+    if (!evReq && !evNo && !evYes && !perfQ && !progQ) return null;
+    if (/\b(where|open|go to|take me|navigate)\b/.test(t) && !/\b(who|how)\b/.test(t)) return null;   /* "where is the scorecard" → the page */
+    if (/\b(what is|what are|whats|define|meaning|explain|how (is|are) .* (calculated|scored|measured)|how does)\b/.test(t) && !TEAM_RE.test(t)) return null;
+    const meQ = /\b(my|mine|me|i)\b/.test(t);
+    const c = cloudObj(), meE = c && c.me && c.me.enroll;
+    const ppl = findPeople(q.toks).filter(x => x.r && x.r.enroll && x.r.enroll !== meE);
+    const person = ppl.length === 1 ? ppl[0] : null;
+    const strong = TEAM_RE.test(t);
+    const fnKey = meQ && !strong ? '' : fnKeyIn(t);
+    let teamQ = !!(person || fnKey || strong || LOW_RE.test(t) || TOP_RE.test(t) || (/\bwho\b/.test(t) && !meQ));
+    S.lastPerfT = t;
+    if (evReq) return () => { S.fbQ = null; return teamOK() && !/\b(for me|to me|my evidence requests|asked me)\b/.test(t) ? showSentRequests() : showMyEvRequests(); };
+    /* Strategic Planning / CBDO asking about evidence or progress without "my" mean the team */
+    if (!meQ && !teamQ && teamOK() && (evNo || evYes || progQ)) teamQ = true;
+    if (!meQ && !teamQ && signedIn() && (evNo || evYes)) return () => evidenceList(t, evYes, meE);
+    if (meQ && !teamQ) {
+      if (perfQ) return () => { S.fbSrc = 'intent:myperf'; return myPerformance(); };
+      if (evNo && signedIn()) return () => evidenceList(t, false, meE);
+      if (evYes && signedIn()) return () => evidenceList(t, true, meE);
+      return null;   /* "my progress", "my day" — the existing answers */
+    }
+    if (!teamQ) return null;
+    if (!teamOK()) return (perfQ || progQ || evNo || evYes) ? () => { S.fbQ = null; return deny(); } : null;
+    S.fbSrc = 'intent:team';
+    if (ppl.length > 1 && !fnKey && (perfQ || progQ)) return () => say('Which person do you mean?', { pose: 'think', chips: ppl.slice(0, 6).map(x => ({ label: '👤 ' + x.name, run: () => personPerformance(x, t) })) });
+    if (person) {
+      if (evNo || evYes) return () => evidenceList(t, evYes, person.r.enroll);
+      if (progQ && !perfQ) { const ds = parseDateQ(t) || today(); return async () => { const err = await teamReady(ds.slice(0, 7)); if (err) return say(escH(err)); return personDay(person.r, ds); }; }
+      return () => personPerformance(person, t);
+    }
+    if (evNo || evYes) return () => evidenceList(t, evYes);
+    if (progQ && !perfQ) return () => teamProgress(t);
+    if (perfQ) return () => teamPerformance(t, LOW_RE.test(t) ? 'low' : TOP_RE.test(t) ? 'top' : '');
+    return null;
+  }
+
+  /* =====================================================================
      6g. Daily brief — what needs attention: today, overdue, due soon,
          sign-offs and tasks waiting on you, and (admins) problem reports
      ===================================================================== */
@@ -2563,15 +2897,15 @@
     return out;
   }
   function inbox() {
-    if (!signedIn() || guest() || !has('notifCounts')) return { orders: 0, so: 0, mine: 0, meet: 0 };
-    try { const n = notifCounts(); return { orders: n.orders || 0, so: n.so || 0, mine: n.mine || 0, meet: n.meet || 0 }; } catch (e) { return { orders: 0, so: 0, mine: 0, meet: 0 }; }
+    if (!signedIn() || guest() || !has('notifCounts')) return { orders: 0, so: 0, mine: 0, meet: 0, evid: 0 };
+    try { const n = notifCounts(); return { orders: n.orders || 0, so: n.so || 0, mine: n.mine || 0, meet: n.meet || 0, evid: n.evid || 0 }; } catch (e) { return { orders: 0, so: 0, mine: 0, meet: 0, evid: 0 }; }
   }
   function attention() {
     let todayOpen = 0, overdue = 0, soon = [];
     try { if (has('calOccursOn') && calList().length && !needsSignIn()) { todayOpen = todayOpenCount(); overdue = overdueList().length; soon = dueSoon(); } } catch (e) { /* calendar not ready */ }
     const ib = inbox();
     const rep = S.repNews || 0;
-    return { todayOpen, overdue, soon, ib, rep, total: todayOpen + overdue + soon.length + ib.orders + ib.so + ib.mine + ib.meet + rep };
+    return { todayOpen, overdue, soon, ib, rep, total: todayOpen + overdue + soon.length + ib.orders + ib.so + ib.mine + ib.meet + ib.evid + rep };
   }
   function refreshAttention() {
     const a = attention();
@@ -2592,13 +2926,15 @@
       if (mt.length) rows.push('🎥 Meetings today: ' + mt.map(m => `<b>${escH(MEET.fmtTime(m.time))}</b> ${escH(m.title)}${m.link ? ` (<a href="${escH(m.link)}" target="_blank" rel="noopener">join</a>)` : ''}`).join(', '));
       if (ib.meet) { rows.push(`📩 <b>${plural(ib.meet, 'meeting invite')}</b> waiting for your reply`); chips.push({ label: '🎥 My meetings', run: showMeetings }); }
     }
+    if (ib.evid) { rows.push(`📎 <b>${plural(ib.evid, 'request')}</b> to add evidence to done work`); chips.push({ label: '📎 Add evidence', run: showMyEvRequests, cls: 'solid' }); }
+    if (teamOK()) chips.push({ label: '📈 Team progress today', run: () => teamProgress(' today ') });
     if (ib.so) rows.push(`✍️ <b>${plural(ib.so, 'sign-off request')}</b> waiting for your review`);
     if (ib.orders) rows.push(`📨 <b>${plural(ib.orders, 'assigned task')}</b> to accept`);
     if (ib.mine) rows.push(`🔁 <b>${plural(ib.mine, 'decision')}</b> on your submitted work (approved, revision or rejected)`);
     if ((ib.so || ib.orders || ib.mine) && has('openOrdersModal')) chips.push({ label: '🔔 Open notifications', run: () => openOrdersModal(), cls: 'solid' });
     if (k) { rows.push(`🛠 <b>${plural(k, 'problem report')}</b> from users (admin)`); chips.push({ label: '🛠 Reports', run: showAdminReports }); }
     if (a.rep) { rows.push('📬 The admin answered ' + (a.rep === 1 ? 'one of your <b>problem reports</b>' : '<b>' + a.rep + ' of your problem reports</b>')); chips.push({ label: '📬 See the reply', run: () => followUp(''), cls: 'solid' }); }
-    const quiet = !a.overdue && !a.soon.length && !ib.so && !ib.orders && !ib.mine && !ib.meet && !k && !a.todayOpen && !a.rep;
+    const quiet = !a.overdue && !a.soon.length && !ib.so && !ib.orders && !ib.mine && !ib.meet && !ib.evid && !k && !a.todayOpen && !a.rep;
     return ans(`<p>${greetWord()}${firstName() ? ', <b>' + escH(firstName()) + '</b>' : ''}! Here's what needs your attention:</p><ul>${rows.map(r => '<li>' + r + '</li>').join('')}</ul>${quiet ? '<p>Nothing else waiting. Enjoy the calm. 😌</p>' : ''}`,
       { pose: quiet ? 'happy' : 'point', chips: chips.concat(workingDay(ds) && a.todayOpen ? [{ label: '🗓 Plan my day', run: planDay }] : []) });
   }
@@ -2634,7 +2970,7 @@
       if (workingDay(td) && a.todayOpen) bits.push(plural(a.todayOpen, 'task') + ' today');
       if (a.overdue) bits.push(a.overdue + ' overdue');
       if (a.soon.length) bits.push(a.soon.length + ' due soon');
-      const inb = a.ib.so + a.ib.orders + a.ib.mine + a.ib.meet; if (inb) bits.push(plural(inb, 'notification'));
+      const inb = a.ib.so + a.ib.orders + a.ib.mine + a.ib.meet + a.ib.evid; if (inb) bits.push(plural(inb, 'notification'));
       Promise.all([adminOpenCount(), reportNews().catch(() => [])]).then(([k, news]) => {
         if (k) bits.push(plural(k, 'problem report'));
         S.repNews = news.length; if (news.length) { bits.push(plural(news.length, 'reply', 'replies') + ' on your reports'); noteNotified(news); refreshAttention(); }

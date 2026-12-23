@@ -204,3 +204,10 @@ Anyone signed in can call a meeting (Planning → Meetings, the bell's Meetings 
 
 1. SQL Editor: run `supabase/meetings.sql` (safe to re-run). It adds the `meeting_invites` table, its rules, the `meeting_respond` and `meeting_cancel` functions and live notifications.
 2. Deploy the site with `meetings.js` next to `index.html` (the page loads it).
+
+## Evidence requests (MAYA team performance)
+
+Strategic Planning, the CBDO and the System Admin can ask MAYA about the team: "team performance", "who needs attention", "brand team progress today", "how is Rasel doing", "activities without evidence this week". Scores are the People Scorecard's live scores (never the confidential audit scores). Next to each done activity without evidence there is "↩ Ask for evidence" (or "Ask all"): the person gets a request in the bell's Evidence tab, opens the activity from there, adds a link or note as evidence and saves. The request then closes by itself and the person who asked is told. Employees can ask about their own score and requests only.
+
+1. SQL Editor: run `supabase/evidence.sql` (safe to re-run). It adds the `evidence_requests` table, its rules, the `evidence_request_done` and `evidence_request_cancel` functions and live notifications.
+2. Deploy the site with `evidence.js` next to `index.html` (the page loads it, and `.vercelignore` publishes it).
