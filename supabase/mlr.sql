@@ -22,6 +22,16 @@
 -- approves, rejects or sends it back through the normal sign-off flow
 -- (signoff_events); only approved figures count.
 --
+-- Zone comparison (method 'zones', the recommended one): the Brand Custodian gives each zone's
+-- sales a year earlier (same month) and this month, and the zones with marketing activity are
+-- compared with the zones without. The untouched zones' growth sets the "expected" sales of the
+-- active zones; the lift (actual − expected) is the estimate. Reliability: B (4+ zones), B- (fewer),
+-- C (no untouched zone: seasonality baseline).
+-- Registers (Brand tab): demarcation, campaign and commission/trade-offer registers per brand. The
+-- Offline form takes its campaigns and offers from them (read-only); the Brand Custodian enters only
+-- the expense of each. IDs are automatic. A brand's registers can be read and changed by its Brand
+-- Custodians, the approver of those custodians, and the System Admin — nobody else.
+--
 -- Each person's Marketing-Led Revenue KPI (*-F01) for the month:
 --   Brand            — the full total (all three gates) of the SBUs they cover
 --   Digital, PR      — only their own gate's revenue for the SBUs they cover
@@ -88,6 +98,14 @@ alter table public.mlr_reports add column if not exists est_revenue    numeric(1
 alter table public.mlr_reports add column if not exists traced_revenue numeric(16,2);
 alter table public.mlr_reports add column if not exists new_customers  integer check (new_customers >= 0);
 alter table public.mlr_reports add column if not exists romi_link      text;            -- detailed ROMI sheet (optional, may come later)
+-- Zone comparison (method 'zones')
+alter table public.mlr_reports drop constraint if exists mlr_reports_method_check;
+alter table public.mlr_reports add constraint mlr_reports_method_check check (method in ('zones','source','share','baseline','traced'));
+alter table public.mlr_reports add column if not exists zones          jsonb not null default '[]'::jsonb;   -- [{zone, base, actual, active}]
+alter table public.mlr_reports add column if not exists season_idx     numeric(6,3);
+alter table public.mlr_reports add column if not exists zone_grade     text check (zone_grade in ('B','B-','C'));
+alter table public.mlr_reports add column if not exists zone_mode      text check (zone_mode in ('zones','baseline'));
+alter table public.mlr_reports add column if not exists lift_raw       numeric(16,2);   -- actual − expected, before the floor at 0
 
 -- Calculation settings (System Admin)
 create table if not exists public.mlr_settings (
@@ -152,11 +170,132 @@ language sql stable security definer set search_path = public, app as $$
     or app.is_supervisor_of(p_by)), false)
 $$;
 
+-- ---------------------------------------------------------------- Brand registers
+-- Who may use a brand's registers: its Brand Custodians (mlr_cover), the approver of those
+-- custodians, and the System Admin. Nobody else (not even oversight).
+create or replace function app.mlr_reg_can(p_sbu text) returns boolean
+language sql stable security definer set search_path = public, app as $$
+  select coalesce(app.my_enroll() not like 'guest:%' and (
+       app.my_role() = 'admin'
+    or exists (select 1 from public.mlr_cover c where c.sbu = p_sbu and c.enroll = app.my_enroll())
+    or exists (select 1 from public.mlr_cover c join public.employees e on e.enroll = c.enroll and e.active
+                where c.sbu = p_sbu and c.enroll <> app.my_enroll() and app.mlr_approver(c.enroll) = app.my_enroll())), false)
+$$;
+
+create table if not exists public.mlr_reg_seq (key text primary key, n integer not null default 0);
+alter table public.mlr_reg_seq enable row level security;       -- no policy: only the triggers below touch it
+
+create table if not exists public.mlr_demarc (
+  id              text primary key default gen_random_uuid()::text,   -- replaced by ACCL-DM-0001 style on insert
+  sbu             text not null references public.mlr_sbus(sbu) on update cascade,
+  level           text not null check (level in ('single','zone','region','area','territory')),
+  name            text not null check (length(trim(name)) between 1 and 200),
+  parent_id       text references public.mlr_demarc(id) on delete restrict,
+  created_by      text,
+  created_by_name text,
+  created_at      timestamptz not null default now()
+);
+create index if not exists mlr_demarc_sbu on public.mlr_demarc (sbu);
+create table if not exists public.mlr_campaigns (
+  id              text primary key default gen_random_uuid()::text,   -- ACCL-MC-26-0001
+  sbu             text not null references public.mlr_sbus(sbu) on update cascade,
+  name            text not null check (length(trim(name)) between 1 and 200),
+  activity_type   text not null check (activity_type in ('ATL','Digital','BTL','OOH','Research','Gifts & Printing','Others')),
+  channel         text,
+  kind            text,
+  status          text not null default 'active' check (status in ('draft','active','closed')),
+  start_date      date not null,
+  end_date        date not null,
+  kpi             text,
+  readout         boolean not null default false,
+  notes           text,
+  budgets         jsonb not null default '[]'::jsonb,                  -- [{demarc_id, amount}]
+  created_by      text,
+  created_by_name text,
+  created_at      timestamptz not null default now(),
+  check (end_date >= start_date)
+);
+create index if not exists mlr_campaigns_sbu on public.mlr_campaigns (sbu);
+create table if not exists public.mlr_offers (
+  id              text primary key default gen_random_uuid()::text,   -- ACCL-OF-26-0001
+  sbu             text not null references public.mlr_sbus(sbu) on update cascade,
+  name            text not null check (length(trim(name)) between 1 and 200),
+  kind            text not null check (kind in ('Commission','Trade offer','Offer')),
+  terms           text,
+  status          text not null default 'active' check (status in ('draft','active','closed')),
+  start_date      date not null,
+  end_date        date not null,
+  notes           text,
+  budgets         jsonb not null default '[]'::jsonb,
+  created_by      text,
+  created_by_name text,
+  created_at      timestamptz not null default now(),
+  check (end_date >= start_date)
+);
+create index if not exists mlr_offers_sbu on public.mlr_offers (sbu);
+
+-- Automatic ID and "registered by"; a counter that never goes back, so a deleted ID is never given again.
+create or replace function app.mlr_reg_stamp() returns trigger
+language plpgsql security definer set search_path = public, app as $$
+declare v_code text := case tg_table_name when 'mlr_demarc' then 'DM' when 'mlr_campaigns' then 'MC' else 'OF' end;
+        v_key text := tg_table_name || '|' || new.sbu; v_n integer; v_hi integer;
+begin
+  if tg_op = 'INSERT' then
+    execute format('select coalesce(max(substring(id from ''-([0-9]+)$'')::integer), 0) from public.%I where sbu = $1 and id ~ ''-[0-9]+$''', tg_table_name)
+      into v_hi using new.sbu;
+    insert into public.mlr_reg_seq as q (key, n) values (v_key, v_hi + 1)
+      on conflict (key) do update set n = greatest(q.n, v_hi) + 1 returning n into v_n;
+    new.id := new.sbu || '-' || v_code || case when tg_table_name = 'mlr_demarc' then '' else '-' || to_char((now() at time zone 'Asia/Dhaka'), 'YY') end
+              || '-' || lpad(v_n::text, 4, '0');
+    new.created_by := app.my_enroll();
+    new.created_by_name := (select name from public.employees where enroll = app.my_enroll());
+    new.created_at := now();
+  else   -- an update never changes the ID, the brand or who registered it
+    new.id := old.id; new.sbu := old.sbu; new.created_by := old.created_by; new.created_by_name := old.created_by_name; new.created_at := old.created_at;
+  end if;
+  return new;
+end $$;
+drop trigger if exists mlr_demarc_stamp    on public.mlr_demarc;
+drop trigger if exists mlr_campaigns_stamp on public.mlr_campaigns;
+drop trigger if exists mlr_offers_stamp    on public.mlr_offers;
+create trigger mlr_demarc_stamp    before insert or update on public.mlr_demarc    for each row execute function app.mlr_reg_stamp();
+create trigger mlr_campaigns_stamp before insert or update on public.mlr_campaigns for each row execute function app.mlr_reg_stamp();
+create trigger mlr_offers_stamp    before insert or update on public.mlr_offers    for each row execute function app.mlr_reg_stamp();
+
+-- A demarcation with budget on it, and a campaign/offer with expenses already reported, cannot be deleted.
+create or replace function app.mlr_reg_guard_delete() returns trigger
+language plpgsql security definer set search_path = public, app as $$
+declare v_ids text;
+begin
+  if tg_table_name = 'mlr_demarc' then
+    select string_agg(x.id, ', ') into v_ids from (
+      select id, budgets from public.mlr_campaigns where sbu = old.sbu
+      union all select id, budgets from public.mlr_offers where sbu = old.sbu) x
+     where exists (select 1 from jsonb_array_elements(x.budgets) b where b->>'demarc_id' = old.id);
+    if v_ids is not null then raise exception 'Cannot delete: % have budget on it.', v_ids; end if;
+  else
+    if exists (select 1 from public.mlr_reports r, jsonb_array_elements(r.lines) l
+                where r.gate = 'offline' and r.status <> 'rejected' and l->>'reg' = old.id) then
+      raise exception 'Expenses were already reported on %. Close it instead of deleting.', old.id;
+    end if;
+  end if;
+  return old;
+end $$;
+drop trigger if exists mlr_demarc_guard    on public.mlr_demarc;
+drop trigger if exists mlr_campaigns_guard on public.mlr_campaigns;
+drop trigger if exists mlr_offers_guard    on public.mlr_offers;
+create trigger mlr_demarc_guard    before delete on public.mlr_demarc    for each row execute function app.mlr_reg_guard_delete();
+create trigger mlr_campaigns_guard before delete on public.mlr_campaigns for each row execute function app.mlr_reg_guard_delete();
+create trigger mlr_offers_guard    before delete on public.mlr_offers    for each row execute function app.mlr_reg_guard_delete();
+
 -- ---------------------------------------------------------------- row rules
 alter table public.mlr_sbus    enable row level security;
 alter table public.mlr_cover   enable row level security;
 alter table public.mlr_targets enable row level security;
 alter table public.mlr_reports enable row level security;
+alter table public.mlr_demarc    enable row level security;
+alter table public.mlr_campaigns enable row level security;
+alter table public.mlr_offers    enable row level security;
 drop policy if exists mlr_sbus_read  on public.mlr_sbus;
 drop policy if exists mlr_sbus_admin on public.mlr_sbus;
 drop policy if exists mlr_cover_read  on public.mlr_cover;
@@ -165,6 +304,12 @@ drop policy if exists mlr_targets_read  on public.mlr_targets;
 drop policy if exists mlr_targets_admin on public.mlr_targets;
 drop policy if exists mlr_reports_read  on public.mlr_reports;
 drop policy if exists mlr_reports_admin on public.mlr_reports;
+drop policy if exists mlr_demarc_all    on public.mlr_demarc;
+drop policy if exists mlr_campaigns_all on public.mlr_campaigns;
+drop policy if exists mlr_offers_all    on public.mlr_offers;
+create policy mlr_demarc_all    on public.mlr_demarc    for all to authenticated using (app.mlr_reg_can(sbu)) with check (app.mlr_reg_can(sbu));
+create policy mlr_campaigns_all on public.mlr_campaigns for all to authenticated using (app.mlr_reg_can(sbu)) with check (app.mlr_reg_can(sbu));
+create policy mlr_offers_all    on public.mlr_offers    for all to authenticated using (app.mlr_reg_can(sbu)) with check (app.mlr_reg_can(sbu));
 create policy mlr_sbus_read  on public.mlr_sbus  for select to authenticated using (true);
 create policy mlr_sbus_admin on public.mlr_sbus  for all to authenticated using (app.my_role() = 'admin') with check (app.my_role() = 'admin');
 create policy mlr_cover_read  on public.mlr_cover for select to authenticated using (app.my_enroll() not like 'guest:%');
@@ -201,7 +346,10 @@ declare
   v_sum text := ''; v_ev text; v_n integer := 0; v_lines jsonb; v_clean jsonb;
   v_prev_sum text;
   v_method text; v_mval numeric; v_credit numeric; v_est numeric; v_traced numeric; v_newc integer; v_link text;
-  v_eff numeric; v_mo integer;
+  v_eff numeric; v_mo integer; v_ncn numeric;
+  v_reg text; v_rt text; v_rb jsonb; v_bud numeric; v_before numeric;
+  v_zs jsonb; v_zn integer; v_zact integer; v_zctl integer; v_zb integer; v_zcb numeric; v_zca numeric; v_zsum numeric;
+  v_zdup integer; v_zblank integer; v_zbadact integer; v_si numeric; v_growth numeric; v_lift numeric; v_zmode text; v_zgrade text;
 begin
   if v_me.enroll is null or v_me.enroll like 'guest:%' then raise exception 'Only registered employees can submit'; end if;
   if v_gate is null then raise exception 'Only Brand, Digital and PR submit Marketing Led Revenue'; end if;
@@ -273,7 +421,20 @@ begin
         exception when others then raise exception '%: staff effort and months must be numbers', v_sbu; end;
         if v_eff < 0 then raise exception '%: staff effort cannot be negative', v_sbu; end if;
         if v_mo < 1 or v_mo > 60 then raise exception '%: months “%” keeps working must be 1 to 60', v_sbu, ln->>'activity'; end if;
-        if v_lsp + v_eff <= 0 then raise exception '%: enter the amount spent, or the staff effort value, for “%”', v_sbu, ln->>'activity'; end if;
+        v_reg := nullif(trim(coalesce(ln->>'reg', '')), '');
+        if v_reg is not null then   -- the item comes from a register: it must exist for this brand; over budget needs a reason
+          v_rt := null; v_rb := null;
+          select 'c', c.budgets into v_rt, v_rb from public.mlr_campaigns c where c.id = v_reg and c.sbu = v_sbu;
+          if v_rt is null then select 'o', o.budgets into v_rt, v_rb from public.mlr_offers o where o.id = v_reg and o.sbu = v_sbu; end if;
+          if v_rt is null then raise exception '%: “%” is not in this brand''s registers', v_sbu, ln->>'activity'; end if;
+          select coalesce(sum((b->>'amount')::numeric), 0) into v_bud from jsonb_array_elements(v_rb) b;
+          select coalesce(sum(coalesce(nullif(l2->>'spend', ''), '0')::numeric), 0) into v_before
+            from public.mlr_reports r2, jsonb_array_elements(r2.lines) l2
+           where r2.gate = 'offline' and r2.sbu = v_sbu and r2.status <> 'rejected' and r2.month < v_month and l2->>'reg' = v_reg;
+          if v_bud > 0 and v_before + v_lsp > v_bud and coalesce(trim(ln->>'over_note'), '') = '' then
+            raise exception '%: “%” is over its budget — write why', v_sbu, ln->>'activity';
+          end if;
+        elsif v_lsp + v_eff <= 0 then raise exception '%: enter the amount spent, or the staff effort value, for “%”', v_sbu, ln->>'activity'; end if;
         if coalesce(trim(ln->>'channel'), '') = '' then raise exception '%: choose the channel for “%”', v_sbu, ln->>'activity'; end if;
         if trim(ln->>'channel') in ('Digital paid ads / boosting', 'Social media organic content', 'Influencer', 'Website, SEO & e-commerce', 'PR & media coverage') then
           raise exception '%: “%” is a digital or PR channel — Digital and PR report those themselves', v_sbu, ln->>'activity';
@@ -290,9 +451,12 @@ begin
       v_ev := coalesce(v_ev, nullif(trim(ln->>'evidence'), ''));
       v_clean := v_clean || (jsonb_build_object('activity', left(trim(ln->>'activity'), 200), 'channel', left(coalesce(trim(ln->>'channel'), ''), 80),
         'spend', v_lsp, 'revenue', v_lrev, 'how', left(coalesce(trim(ln->>'how'), ''), 120), 'evidence', left(coalesce(trim(ln->>'evidence'), ''), 500))
-        || case when v_gate = 'offline' then jsonb_build_object('kind', left(coalesce(trim(ln->>'kind'), ''), 60), 'effort', v_eff, 'months', v_mo)
+        || case when v_gate = 'offline' then jsonb_build_object('kind', left(coalesce(trim(ln->>'kind'), ''), 60), 'effort', v_eff, 'months', v_mo,
+             'zones', left(coalesce(ln->>'zones', ''), 800), 'ref', left(coalesce(trim(ln->>'ref'), ''), 60), 'reg', left(coalesce(trim(ln->>'reg'), ''), 60),
+             'over_note', left(coalesce(trim(ln->>'over_note'), ''), 300))
            else '{}'::jsonb end);
     end loop;
+    v_zs := '[]'::jsonb; v_si := null; v_zgrade := null; v_zmode := null; v_lift := null;
     v_method := null; v_mval := null; v_credit := null; v_est := null; v_traced := null; v_newc := null; v_link := null;
     if v_gate <> 'offline' and not v_none and v_rev <= 0 then
       raise exception '%: add the activities that brought revenue, or tick “no marketing-led revenue this month”', v_sbu;
@@ -306,10 +470,10 @@ begin
       if v_sales is null or v_sales < 0 then raise exception '%: enter the SBU''s total sales for the month', v_sbu; end if;
       if v_gp is null or v_gp < 0 or v_gp > 100 then raise exception '%: enter gross profit %% (0–100)', v_sbu; end if;
       v_method := lower(coalesce(trim(it->>'method'), ''));
-      if v_method not in ('source', 'share', 'baseline', 'traced') then
+      if v_method not in ('zones', 'source', 'share', 'baseline', 'traced') then
         raise exception '%: choose how you know marketing''s part of the sales', v_sbu;
       end if;
-      if v_method <> 'traced' then
+      if v_method not in ('traced', 'zones') then
         begin v_mval := nullif(trim(it->>'method_value'), '')::numeric;
         exception when others then raise exception '%: the figure for the method must be a number', v_sbu; end;
         if v_mval is null or v_mval < 0 then
@@ -321,7 +485,37 @@ begin
       if v_traced > v_sales then raise exception '%: revenue traced to the campaigns cannot be more than total sales', v_sbu; end if;
       select credit_pct into v_credit from public.mlr_settings where id = 1;
       v_credit := coalesce(v_credit, 60);
-      if v_method = 'source' then
+      if v_method = 'zones' then
+        if jsonb_typeof(coalesce(it->'zones', '[]'::jsonb)) <> 'array' or jsonb_array_length(coalesce(it->'zones', '[]'::jsonb)) = 0 then
+          raise exception '%: add your zones, each with a name', v_sbu; end if;
+        if jsonb_array_length(it->'zones') > 400 then raise exception '%: at most 400 zones', v_sbu; end if;
+        begin
+          select coalesce(jsonb_agg(jsonb_build_object('zone', zn, 'base', b, 'actual', a, 'active', ac) order by ord), '[]'::jsonb),
+                 count(*), count(*) filter (where zn = ''), count(*) - count(distinct lower(zn)), coalesce(sum(a), 0),
+                 count(*) filter (where ac), count(*) filter (where not ac and b > 0),
+                 coalesce(sum(b) filter (where not ac and b > 0), 0), coalesce(sum(a) filter (where not ac and b > 0), 0),
+                 count(*) filter (where b <= 0), count(*) filter (where ac and b <= 0)
+            into v_zs, v_zn, v_zblank, v_zdup, v_zsum, v_zact, v_zctl, v_zcb, v_zca, v_zb, v_zbadact
+            from (select left(trim(coalesce(z->>'zone', '')), 80) as zn, coalesce(nullif(trim(z->>'base'), ''), '0')::numeric as b,
+                         coalesce(nullif(trim(z->>'actual'), ''), '0')::numeric as a, coalesce((z->>'active')::boolean, false) as ac, ord
+                    from jsonb_array_elements(it->'zones') with ordinality as t(z, ord)) q;
+        exception when others then raise exception '%: zone sales must be numbers', v_sbu; end;
+        if v_zblank > 0 then raise exception '%: add your zones, each with a name', v_sbu; end if;
+        if v_zdup > 0 then raise exception '%: a zone name is used twice', v_sbu; end if;
+        if v_zb = v_zn or v_zbadact > 0 then raise exception '%: zones need their last-year sales (same month)', v_sbu; end if;
+        if abs(v_zsum - v_sales) > greatest(v_sales * 0.01, 1) then raise exception '%: the zones must add up to the SBU total sales (within 1%%)', v_sbu; end if;
+        begin v_si := nullif(trim(it->>'season_idx'), '')::numeric; exception when others then raise exception '%: the seasonality index must be a number', v_sbu; end;
+        if v_si is not null and (v_si < 0.5 or v_si > 2) then raise exception '%: the seasonality index must be between 0.5 and 2', v_sbu; end if;
+        if v_zact > 0 and v_zctl > 0 and v_zcb > 0 then
+          v_zmode := 'zones'; v_growth := v_zca / v_zcb; v_zgrade := case when v_zn >= 4 then 'B' else 'B-' end;
+          select coalesce(sum((e->>'actual')::numeric - (e->>'base')::numeric * v_growth), 0) into v_lift
+            from jsonb_array_elements(v_zs) e where (e->>'active')::boolean;
+        else
+          v_zmode := 'baseline'; v_growth := coalesce(nullif(v_si, 0), 1); v_zgrade := 'C';
+          select coalesce(sum((e->>'actual')::numeric - (e->>'base')::numeric * v_growth), 0) into v_lift from jsonb_array_elements(v_zs) e;
+        end if;
+        v_lift := round(v_lift, 2); v_est := greatest(v_lift, 0);
+      elsif v_method = 'source' then
         if v_mval > v_sales then raise exception '%: sales from marketing customers cannot be more than total sales', v_sbu; end if;
         v_est := round(v_mval * v_credit / 100, 2);
       elsif v_method = 'share' then
@@ -333,9 +527,10 @@ begin
         v_est := 0;
       end if;
       v_rev := greatest(v_est, v_traced);
-      begin v_newc := nullif(trim(it->>'new_customers'), '')::numeric::integer;
-      exception when others then raise exception '%: new customers must be a whole number', v_sbu; end;
-      if v_newc < 0 then raise exception '%: new customers cannot be negative', v_sbu; end if;
+      begin v_ncn := nullif(trim(it->>'new_customers'), '')::numeric;
+      exception when others then raise exception '%: new customers must be a whole number, 0 or more', v_sbu; end;
+      if v_ncn is not null and (v_ncn < 0 or v_ncn <> round(v_ncn)) then raise exception '%: new customers must be a whole number, 0 or more', v_sbu; end if;
+      v_newc := v_ncn::integer;
       v_link := nullif(trim(coalesce(it->>'romi_link', '')), '');
       if v_link is not null and v_link !~* '^https?://' then raise exception '%: the ROMI sheet link must start with http', v_sbu; end if;
     else
@@ -348,16 +543,20 @@ begin
 
     insert into public.mlr_reports as r (month, sbu, gate, batch_id, submitted_by, approver_enroll, status, no_revenue,
         total_sales, gp_pct, revenue, spend, lines, notes, late, round, submitted_at, decided_at, decision_note, signoff_id,
-        method, method_value, credit_pct, est_revenue, traced_revenue, new_customers, romi_link)
+        method, method_value, credit_pct, est_revenue, traced_revenue, new_customers, romi_link,
+        zones, season_idx, zone_grade, zone_mode, lift_raw)
     values (v_month, v_sbu, v_gate, v_batch, v_me.enroll, v_appr, 'pending', v_none, v_sales, v_gp, v_rev, v_spend,
         v_clean, nullif(left(trim(coalesce(it->>'notes', '')), 1000), ''), v_late, v_round, now(), null, null, null,
-        v_method, v_mval, case when v_method = 'source' then v_credit end, v_est, v_traced, v_newc, left(v_link, 500))
+        v_method, v_mval, case when v_method = 'source' then v_credit end, v_est, v_traced, v_newc, left(v_link, 500),
+        v_zs, case when v_method = 'zones' then v_si end, v_zgrade, v_zmode, case when v_method = 'zones' then v_lift end)
     on conflict (month, sbu, gate) do update set batch_id = excluded.batch_id, submitted_by = excluded.submitted_by,
         approver_enroll = excluded.approver_enroll, status = 'pending', no_revenue = excluded.no_revenue,
         total_sales = excluded.total_sales, gp_pct = excluded.gp_pct, revenue = excluded.revenue, spend = excluded.spend,
         lines = excluded.lines, notes = excluded.notes, method = excluded.method, method_value = excluded.method_value,
         credit_pct = excluded.credit_pct, est_revenue = excluded.est_revenue, traced_revenue = excluded.traced_revenue,
         new_customers = excluded.new_customers, romi_link = coalesce(excluded.romi_link, r.romi_link),
+        zones = excluded.zones, season_idx = excluded.season_idx, zone_grade = excluded.zone_grade, zone_mode = excluded.zone_mode,
+        lift_raw = excluded.lift_raw,
         late = case when p_prev is null then excluded.late else r.late end,
         round = excluded.round, submitted_at = now(), decided_at = null, decision_note = null, signoff_id = null;
   end loop;
@@ -481,12 +680,12 @@ end $$;
 drop function if exists public.mlr_offline_calc(date);
 create or replace function public.mlr_offline_calc(p_month date)
 returns table (sbu text, label text, report_id text, status text, submitter text, total_sales numeric, gp_pct numeric,
-               method text, method_value numeric, credit_pct numeric, est_revenue numeric, traced_revenue numeric,
+               method text, method_value numeric, credit_pct numeric, est_revenue numeric, zone_grade text, traced_revenue numeric,
                revenue numeric, new_customers integer, romi_link text, cost_new numeric, cost_carried numeric, cost_month numeric,
                profit numeric, romi numeric, verdict text, running jsonb)
 language sql stable security definer set search_path = public, app as $$
   with camp as (
-    select r.sbu, r.month as started, r.status, l->>'activity' as activity, l->>'channel' as channel,
+    select r.sbu, r.month as started, r.status, l->>'activity' as activity, l->>'channel' as channel, l->>'zones' as zones,
            greatest(coalesce((l->>'months')::integer, 1), 1) as months,
            (coalesce((l->>'spend')::numeric, 0) + coalesce((l->>'effort')::numeric, 0)) as cost
     from public.mlr_reports r cross join lateral jsonb_array_elements(r.lines) l
@@ -498,14 +697,14 @@ language sql stable security definer set search_path = public, app as $$
     select l.sbu,
            sum(l.per_month) filter (where l.started = p_month) as cost_new,
            sum(l.per_month) filter (where l.started < p_month) as cost_carried,
-           jsonb_agg(jsonb_build_object('activity', l.activity, 'channel', l.channel, 'started', l.started, 'months', l.months,
+           jsonb_agg(jsonb_build_object('activity', l.activity, 'channel', l.channel, 'zones', coalesce(l.zones, ''), 'started', l.started, 'months', l.months,
                      'per_month', round(l.per_month, 2), 'status', l.status) order by l.started, l.activity)
              filter (where l.started < p_month) as running
     from live l group by l.sbu),
   bar as (select coalesce((select profit_bar_pct from public.mlr_settings where id = 1), 20) as pb),
   base as (
     select s.sbu, s.label, s.sort, r.id, r.status, e.name as submitter, r.total_sales, r.gp_pct, r.method, r.method_value, r.credit_pct,
-           r.est_revenue, r.traced_revenue, case when r.status = 'rejected' then null else r.revenue end as revenue, r.new_customers, r.romi_link,
+           r.est_revenue, r.zone_grade, r.traced_revenue, case when r.status = 'rejected' then null else r.revenue end as revenue, r.new_customers, r.romi_link,
            coalesce(a.cost_new, 0) as cost_new, coalesce(a.cost_carried, 0) as cost_carried, a.running
     from public.mlr_sbus s
     left join public.mlr_reports r on r.sbu = s.sbu and r.month = p_month and r.gate = 'offline'
@@ -514,7 +713,7 @@ language sql stable security definer set search_path = public, app as $$
     where (r.id is not null or a.sbu is not null)
       and app.mlr_can_see('offline', coalesce(r.submitted_by, ''), coalesce(r.approver_enroll, '')))
   select b.sbu, b.label, b.id, b.status, b.submitter, b.total_sales, b.gp_pct, b.method, b.method_value, b.credit_pct,
-         b.est_revenue, b.traced_revenue, b.revenue, b.new_customers, b.romi_link,
+         b.est_revenue, b.zone_grade, b.traced_revenue, b.revenue, b.new_customers, b.romi_link,
          round(b.cost_new, 2), round(b.cost_carried, 2), round(b.cost_new + b.cost_carried, 2),
          round(coalesce(b.revenue, 0) * coalesce(b.gp_pct, 0) / 100, 2),
          case when b.cost_new + b.cost_carried > 0 and b.revenue is not null

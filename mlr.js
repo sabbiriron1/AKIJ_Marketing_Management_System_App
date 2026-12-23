@@ -21,6 +21,7 @@
   const ROMI_SHEET = 'https://docs.google.com/spreadsheets/d/12sGMJBre6zgjreVTylu3NLmBmmPDBSCLs14-e1rzZkk/edit';
   const WINDOW_DAYS = 5;
   const M = window.MLR = { sbus: [], cover: [], status: [], kpi: [], month: '', loadedFor: '', busy: false, shownPopup: false, tab: 'status' };
+  M.kinds = []; M.channels = [];
 
   /* ---------- small helpers ---------- */
   const fmtBDT = n => n == null || n === '' || isNaN(+n) ? '—' : Math.round(+n).toLocaleString('en-IN');
@@ -137,18 +138,37 @@
   const OFF_CHANNELS = [['Dealer / retailer meet', 1], ['Trade promotion', 1], ['Activation / BTL / health camp', 1], ['Events & activations', 3],
     ['OOH (billboard, signage)', 1], ['ATL (TV, print, radio)', 3], ['Gift & printing / POSM', 2], ['Partnership / corporate tie-up', 6],
     ['Networking / referral programme', 3], ['Outlet / branch launch (marketing part)', 12], ['CRM / SMS / WhatsApp / email', 1],
-    ['Research & consultancy', 6], ['Other', 1]];
+    ['Research & consultancy', 6], ['Digital campaigns (brand-run)', 1], ['Other', 1]];
   const KINDS = ['Campaign', 'Always-on (every month)', 'Event & networking', 'Partnership', 'Trade promotion', 'Brand asset / launch', 'Other'];
   const METHODS = {
+    zones: { label: 'Zone-wise sales: the MMS compares zones that had marketing activity with zones that had none (recommended)', value: '' },
     source: { label: 'We record where each customer came from (offline marketing)', value: 'Sales from customers brought by offline marketing (BDT)' },
     share: { label: 'Strategic Planning gave us the marketing share %', value: 'Marketing share of sales (%)' },
     baseline: { label: 'We estimate what sales would have been without offline marketing', value: 'Expected sales without offline marketing (BDT)' },
     traced: { label: 'Only the revenue traced to our campaigns', value: '' }
   };
+  M.channels = OFF_CHANNELS.map(c => c[0]); M.kinds = KINDS;
   const chMonths = ch => { const x = OFF_CHANNELS.find(c => c[0] === ch); return x ? x[1] : 1; };
   const num = v => (v === '' || v == null || isNaN(+v)) ? 0 : +v;
+  /* ACCL profile: fixed zones, same-month-last-year (SPLY) baseline, activity list from the marketing budget, zones per campaign */
+  const hasAccl = sbu => sbu === 'ACCL' && !!window.ACCL_DATA;
+  const acclCat = name => ((window.ACCL_DATA || {}).catalog || []).find(c => c.name === name) || null;
+  function acclZoneRows(month) {
+    const D = window.ACCL_DATA, got = (D.zones || {})[month];
+    return got ? got.map(z => ({ zone: z.zone, base: z.sply, actual: z.actual, active: false })) : D.zoneNames.map(n => ({ zone: n, base: '', actual: '', active: false }));
+  }
+  /* The registers (Demarcation, Campaign, Commission / Trade Offer / Offer) feed this form: the employee only enters expenses */
+  const regOn = sbu => !!(window.MLR_REG && window.MLR_REG.hasDemarc(sbu));
+  function regLines(sbu, month) { return regOn(sbu) ? window.MLR_REG.linesFor(sbu, month).map(l => Object.assign(emptyLine(), l)) : []; }
+  const splitZ = v => String(v || '').split(';').map(x => x.trim()).filter(Boolean);
+  function namedZones(lines, sbu) {
+    const set = new Set(), add = v => splitZ(v).forEach(x => set.add(x.toLowerCase()));
+    (lines || []).forEach(l => add(l.zones));
+    ((calcRow(sbu) || {}).running || []).forEach(c => add(c.zones));
+    return set;
+  }
   function draftKey(month) { return 'mms_mlr_draft:' + cloud.me.enroll + ':' + month; }
-  function emptyLine() { return { activity: '', kind: '', channel: '', spend: '', effort: '', months: '', revenue: '', how: '', evidence: '' }; }
+  function emptyLine() { return { activity: '', kind: '', channel: '', spend: '', effort: '', months: '', revenue: '', how: '', evidence: '', zones: '', ref: '', reg: '', note: '', budget: '', spentBefore: '' }; }
   const opt = (list, v, ph) => `<option value="">${esc(ph)}</option>` + list.map(o => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('');
   /* Digital / PR: one table row per activity */
   function lineRow(sbuIdx, i, l) {
@@ -163,10 +183,17 @@
     </tr>`;
   }
   /* Brand Custodian: one card per offline campaign */
-  function campCard(i, l) {
+  function campCard(i, l, accl) {
     const f = (k, label, input) => `<div class="field" style="margin:0"><label style="font-size:12px">${label}</label>${input}</div>`;
     const n = (k, ph, extra) => `<input type="number" class="mlr-in num" data-k="${k}" value="${esc(l[k] == null ? '' : l[k])}" min="0" step="1" placeholder="${ph}"${extra || ''}>`;
+    const groups = accl ? [...new Set(window.ACCL_DATA.catalog.map(c => c.group))] : [];
+    const pick = !accl ? '' : `<div class="field" style="margin:0 0 8px"><label style="font-size:12px">Pick from the ACCL marketing budget 2026-27 (fills type, channel and months)</label>
+        <select class="mlr-cat"><option value="">Choose an activity from the budget, or fill it in below…</option>${groups.map(g => `<optgroup label="${esc(g)}">${window.ACCL_DATA.catalog.map((c, k) => c.group === g ? `<option value="${k}"${l.ref === c.name ? ' selected' : ''}>${esc(c.name)}${c.budget ? ' — budget ' + fmtBDT(c.budget) : ''}</option>` : '').join('')}</optgroup>`).join('')}</select>
+        <input type="hidden" class="mlr-in" data-k="ref" value="${esc(l.ref || '')}"></div>`;
+    const where = !accl ? '' : `<div class="field" style="margin:8px 0 0"><label style="font-size:12px">Where did it run? <span class="muted">Tick the zones. Tick none for a national activity (counted as cost; it affects every zone alike, so it creates no zone lift).</span></label>
+        <div class="mlr-zchips" data-sig=""></div><input type="hidden" class="mlr-in" data-k="zones" value="${esc(l.zones || '')}"></div>`;
     return `<div class="mlr-camp" data-line="${i}" style="border:1px solid var(--line, #e5e7eb);border-radius:10px;padding:10px;margin-top:8px">
+      ${pick}
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr)) auto;gap:8px;align-items:end">
         ${f('activity', 'Campaign / activity', `<input type="text" class="mlr-in" data-k="activity" value="${esc(l.activity)}" placeholder="e.g. Dealer meet, Chattogram" maxlength="200">`)}
         ${f('kind', 'Type', `<select class="mlr-in" data-k="kind">${opt(KINDS, l.kind, 'Type…')}</select>`)}
@@ -179,6 +206,7 @@
         ${f('months', 'Months it keeps working', n('months', String(chMonths(l.channel)), ' max="60"'))}
         ${f('revenue', 'Revenue traced to it (BDT)', n('revenue', '0'))}
       </div>
+      ${where}
       <div class="mlr-trace" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin-top:8px">
         ${f('how', 'How the revenue is traced', `<select class="mlr-in" data-k="how">${opt(TRACE_WAYS, l.how, 'How traced…')}</select>`)}
         ${f('evidence', 'Evidence link', `<input type="url" class="mlr-in" data-k="evidence" value="${esc(l.evidence)}" placeholder="https://… (order list, coupon sheet, MoU)">`)}
@@ -186,9 +214,27 @@
       <div class="small muted mlr-camp-calc" style="margin-top:6px"></div>
     </div>`;
   }
+  /* A line that comes from the registers: it cannot be changed, only its expense for the month is entered */
+  function regRow(i, l) {
+    const hid = (k, v) => `<input type="hidden" class="mlr-in" data-k="${k}" value="${esc(v == null ? '' : v)}">`;
+    const where = splitZ(l.zones).length > 4 ? splitZ(l.zones).length + ' zones' : (splitZ(l.zones).join(', ') || 'all zones');
+    const bud = num(l.budget), sp = num(l.spentBefore);
+    return `<div class="mlr-camp mlr-reg" data-line="${i}" style="border:1px solid var(--line, #e5e7eb);border-radius:10px;padding:8px 10px;margin-top:6px">
+      <div style="display:grid;grid-template-columns:minmax(240px,2fr) minmax(160px,1fr);gap:10px;align-items:end">
+        <div><div style="font-weight:600">${esc(l.activity)}</div>
+          <div class="small muted">${esc(l.note || '')} · ${esc(where)}</div>
+          <div class="small muted">Budget ${fmtBDT(bud)} BDT · reported in earlier months ${fmtBDT(sp)} BDT · left ${fmtBDT(Math.max(bud - sp, 0))} BDT</div>
+          ${['activity', 'kind', 'channel', 'months', 'zones', 'ref', 'reg', 'effort'].map(k => hid(k, l[k])).join('')}</div>
+        <div class="field" style="margin:0"><label style="font-size:12px">Expense this month (BDT) *</label><input type="number" class="mlr-in num" data-k="spend" value="${esc(l.spend)}" min="0" step="1" placeholder="0 if none"></div>
+      </div>
+      <div class="mlr-over field" style="margin:6px 0 0;display:none"><label style="font-size:12px;color:#b45309">This is over its budget. Why? (required)</label><input type="text" class="mlr-in" data-k="over_note" maxlength="300" value="${esc(l.over_note || '')}" placeholder="e.g. extra dealers added, price rise, approved by …"></div>
+      <div class="small muted mlr-camp-calc" style="margin-top:4px" data-bud="${esc(bud)}" data-sp="${esc(sp)}"></div>
+    </div>`;
+  }
   function calcRow(sbu) { return (M.calcFor === M.formMonth ? M.calc : []).find(x => x.sbu === sbu) || null; }
   function offlineSection(it, idx) {
-    const lines = it.lines && it.lines.length ? it.lines : [emptyLine()];
+    const regMode = regOn(it.sbu), accl = regMode;
+    const lines = it.lines || [];
     const m = it.method || '';
     const run = (calcRow(it.sbu) || {}).running || [];
     const v = k => esc(it[k] == null ? '' : it[k]);
@@ -199,15 +245,18 @@
         <div class="field" style="margin:0"><label>Gross profit %</label><input type="number" class="mlr-top" data-k="gp_pct" min="0" max="100" step="0.1" value="${v('gp_pct')}"></div>
         <div class="field" style="margin:0"><label>New customers (optional)</label><input type="number" class="mlr-top" data-k="new_customers" min="0" step="1" value="${v('new_customers')}"></div>
       </div>
-      <div class="field" style="margin-top:10px"><label>How do you know offline marketing's part of the sales?</label>
-        ${Object.keys(METHODS).map(k => `<label class="check-field" style="display:flex;margin:4px 0"><input type="radio" class="mlr-method" name="mlrm_${idx}" value="${k}"${m === k ? ' checked' : ''}><span>${esc(METHODS[k].label)}</span></label>`).join('')}
-        <div class="mlr-mval" style="margin:6px 0 0 26px;max-width:340px${m && m !== 'traced' ? '' : ';display:none'}"><label class="small mlr-mval-label">${esc(m && METHODS[m] ? METHODS[m].value : '')}</label>
+      ${regMode ? '' : `<div class="callout warning" style="margin-top:10px">${icon('alert', 18)}<div><b>${esc(sbuLabel(it.sbu))} has no Demarcation Register yet.</b> Set it up first (Brand → Demarcation Register), then register your campaigns and offers. They come into this form by themselves.</div></div>`}
+      <div class="field" style="margin-top:10px;${regMode ? '' : 'display:none'}"><label>How offline marketing's part of the sales is found</label>
+        ${accl ? `<input type="radio" class="mlr-method" name="mlrm_${idx}" value="zones" checked style="display:none"><div class="small muted">Zone comparison: the zones come from your Demarcation Register. Zones with a campaign or offer are compared with zones without.</div>`
+          : Object.keys(METHODS).map(k => `<label class="check-field" style="display:flex;margin:4px 0"><input type="radio" class="mlr-method" name="mlrm_${idx}" value="${k}"${m === k ? ' checked' : ''}><span>${esc(METHODS[k].label)}</span></label>`).join('')}
+        ${accl ? `<div class="small mlr-zhead" style="margin-top:6px"></div><details class="mlr-zdet" style="margin-top:4px"><summary class="small" style="cursor:pointer">Zone sales: open to check</summary>${zoneBlock(it)}</details>` : zoneBlock(it)}
+        <div class="mlr-mval" style="margin:6px 0 0 26px;max-width:340px${m && m !== 'traced' && m !== 'zones' ? '' : ';display:none'}"><label class="small mlr-mval-label">${esc(m && METHODS[m] ? METHODS[m].value : '')}</label>
           <input type="number" class="mlr-top" data-k="method_value" min="0" step="0.01" value="${v('method_value')}"></div>
       </div>
-      <h4 style="margin:14px 0 0">Offline campaigns this month</h4>
-      <p class="small muted" style="margin:2px 0 0">Only offline work — Digital and PR report their own. Cost (spend + staff effort) is spread over the months it keeps working.</p>
-      <div class="mlr-camps">${lines.map((l, i) => campCard(i, l)).join('')}</div>
-      <button type="button" class="btn sm mlr-add" style="margin-top:8px">${icon('plus', 14)}<span>Add campaign</span></button>
+      <h4 style="margin:14px 0 0;${regMode ? '' : 'display:none'}">Campaigns, commissions and offers valid this month</h4>
+      <p class="small muted" style="margin:2px 0 0;${regMode ? '' : 'display:none'}">${regMode ? 'These come from your Campaign Register and your Commission / Trade Offer / Offer register. They cannot be changed here: enter the expense of each one for the month (0 if none). Something missing? Register it there first.' : 'Only offline work — Digital and PR report their own. Cost (spend + staff effort) is spread over the months it keeps working.'}</p>
+      <div class="mlr-camps">${lines.map((l, i) => l.reg ? regRow(i, l) : campCard(i, l, accl)).join('')}</div>
+      ${regMode && !lines.length ? '<p class="small muted">Nothing is valid this month. Marketing Led Revenue will be worked out from zone sales alone.</p>' : ''}
       ${run.length ? `<div class="small" style="margin-top:10px"><b>Still running from earlier months</b> (their monthly cost counts this month):
         <ul style="margin:4px 0 0 18px">${run.map(c => `<li>${esc(c.activity)} — ${esc(c.channel || '')}, started ${esc(monthLabel(c.started))}, ${fmtBDT(c.per_month)} BDT a month for ${c.months} months</li>`).join('')}</ul></div>` : ''}
       <div class="mlr-calc" style="margin-top:12px;background:var(--surface-2, #f1f5f9);border-radius:10px;padding:10px 12px"></div>
@@ -243,21 +292,102 @@
       const it = { sbu: sec.dataset.sbu, lines: [] };
       if (!off) it.no_revenue = sec.querySelector('.mlr-none').checked;
       $$('.mlr-top', sec).forEach(el => { it[el.dataset.k] = el.value.trim(); });
-      if (off) { const m = sec.querySelector('.mlr-method:checked'); it.method = m ? m.value : ''; if (it.method === 'traced') it.method_value = ''; }
+      if (off) { const m = sec.querySelector('.mlr-method:checked'); it.method = m ? m.value : ''; if (it.method === 'traced' || it.method === 'zones') it.method_value = ''; }
+      if (off) {
+        it.zones = $$('.mlr-zone', sec).map(tr => { const z = {}; $$('.mlr-zin', tr).forEach(el => { z[el.dataset.k] = el.type === 'checkbox' ? el.checked : el.value.trim(); }); return z; })
+          .filter(z => z.zone !== '' || z.base !== '' || z.actual !== '');
+        if (it.method !== 'zones') { it.zones = []; it.season_idx = ''; }
+      }
       $$('[data-line]', sec).forEach(tr => {
         const l = {};
         $$('.mlr-in', tr).forEach(el => { l[el.dataset.k] = el.value.trim(); });
         if (off && !l.months) l.months = String(chMonths(l.channel));
         if (['activity', 'channel', 'spend', 'effort', 'revenue', 'evidence'].some(k => (l[k] || '') !== '')) it.lines.push(l);
       });
+      if (off && it.method === 'zones') {   /* a zone named by any campaign (new, or still working from an earlier month) counts as having activity */
+        const named = namedZones(it.lines, it.sbu);
+        it.zones.forEach(z => { if (named.has(String(z.zone || '').toLowerCase())) z.active = true; });
+      }
       return it;
     }
+  }
+  /* Zone sales by CSV: columns zone, sales_last_year_same_month, sales_this_month. The template lists the brand's zones. */
+  function zoneCsvTemplate(sec, month) {
+    const rows = $$('.mlr-zone', sec).map(tr => { const g = k => tr.querySelector('[data-k=' + k + ']').value.trim(); return [g('zone'), g('base'), g('actual')]; });
+    const q = v => /[",\n]/.test(v) ? '"' + String(v).replace(/"/g, '""') + '"' : v;
+    const csv = ['zone,sales_last_year_same_month,sales_this_month'].concat(rows.map(r => r.map(q).join(','))).join('\n') + '\n';
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+    a.download = 'zone_sales_template_' + sec.dataset.sbu + '_' + month.slice(0, 7) + '.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  function zoneCsvLoad(sec, text) {
+    const rows = window.MLR_REG.parseCsv(text);
+    if (rows.length < 2) { toast('The file has no rows.', 'warning'); return; }
+    const head = rows[0].map(h => h.trim().toLowerCase());
+    const ci = head.findIndex(h => /zone|territory|name/.test(h)), bi = head.findIndex(h => /last|sply|base/.test(h)), ai = head.findIndex(h => /this|actual|current/.test(h) || (/sales/.test(h) && !/last|sply|base/.test(h)));
+    if (ci < 0 || bi < 0 || ai < 0) { toast('The first row must be: zone, sales_last_year_same_month, sales_this_month. Download the template.', 'warning'); return; }
+    const val = v => { const n = String(v == null ? '' : v).replace(/[,\s]/g, ''); return n === '' || isNaN(+n) || +n < 0 ? null : n; };
+    const map = {}; let bad = 0;
+    rows.slice(1).forEach(r => { const z = (r[ci] || '').trim().toLowerCase(), b = val(r[bi]), a = val(r[ai]); if (!z) return; if (b === null || a === null) { bad++; return; } map[z] = [b, a]; });
+    let hit = 0; const seen = {};
+    $$('.mlr-zone', sec).forEach(tr => { const z = tr.querySelector('[data-k=zone]').value.trim().toLowerCase(); if (map[z]) { tr.querySelector('[data-k=base]').value = map[z][0]; tr.querySelector('[data-k=actual]').value = map[z][1]; hit++; seen[z] = 1; } });
+    const unknown = Object.keys(map).filter(z => !seen[z]);
+    const tot = $$('.mlr-zone [data-k=actual]', sec).reduce((a, el) => a + num(el.value), 0);
+    if (tot > 0) { const t = sec.querySelector('[data-k=total_sales]'); if (!t.value) t.value = String(tot); }
+    toast('Zone sales loaded for ' + hit + ' zone(s).' + (unknown.length ? ' Not in your Demarcation Register: ' + unknown.slice(0, 4).join(', ') + (unknown.length > 4 ? '…' : '') + '.' : '') + (bad ? ' ' + bad + ' row(s) skipped (a figure was missing or not a number).' : ''), unknown.length || bad ? 'warning' : 'success');
+  }
+  /* ---------- zone comparison ----------
+     Zones the Brand Custodian defines once a year (any unit: division, district, one central zone). Zones with marketing activity
+     (new or still working from earlier months) are compared with zones without: the untouched zones' growth is the "expected" growth. */
+  function emptyZone() { return { zone: '', base: '', actual: '', active: false }; }
+  function zoneCalc(it) {
+    const zs = (it.zones || []).filter(z => (z.zone || '') !== '' || (z.base !== '' && z.base != null) || (z.actual !== '' && z.actual != null))
+      .map(z => ({ zone: String(z.zone || '').trim(), base: num(z.base), actual: num(z.actual), active: z.active === true || z.active === 'true' }));
+    const act = zs.filter(z => z.active), ctl = zs.filter(z => !z.active && z.base > 0);
+    const cb = ctl.reduce((a, z) => a + z.base, 0), ca = ctl.reduce((a, z) => a + z.actual, 0);
+    const sIdx = it.season_idx !== '' && it.season_idx != null && num(it.season_idx) > 0 ? num(it.season_idx) : 1;
+    let mode, growth, grade, measured;
+    if (act.length && ctl.length && cb > 0) { mode = 'zones'; growth = ca / cb; grade = zs.length >= 4 ? 'B' : 'B-'; measured = act; }
+    else { mode = 'baseline'; growth = sIdx; grade = 'C'; measured = zs; }
+    const rows = measured.map(z => ({ zone: z.zone, base: z.base, actual: z.actual, active: z.active, expected: z.base * growth, lift: z.actual - z.base * growth }));
+    const lift = rows.reduce((a, r) => a + r.lift, 0);
+    return { zs, mode, growth, grade, rows, lift, est: Math.max(lift, 0), controls: ctl.length, actives: act.length,
+      zoneSales: zs.reduce((a, z) => a + z.actual, 0), expected: rows.reduce((a, r) => a + r.expected, 0), measuredActual: rows.reduce((a, r) => a + r.actual, 0) };
+  }
+  function zoneRow(z, ro) {
+    return `<tr class="mlr-zone">
+      <td><input type="text" class="mlr-zin" data-k="zone" value="${esc(z.zone)}" placeholder="e.g. Chattogram" maxlength="80"${ro ? ' readonly' : ''}></td>
+      <td><input type="number" class="mlr-zin num" data-k="base" value="${esc(z.base == null ? '' : z.base)}" min="0" step="1" placeholder="0"></td>
+      <td><input type="number" class="mlr-zin num" data-k="actual" value="${esc(z.actual == null ? '' : z.actual)}" min="0" step="1" placeholder="0"></td>
+      <td style="text-align:center"><input type="checkbox" class="mlr-zin" data-k="active"${z.active ? ' checked' : ''} aria-label="Marketing activity in this zone"></td>
+      <td class="num small mlr-zlift">—</td>
+      <td>${ro ? '' : `<button type="button" class="icon-btn mlr-zdel" title="Remove this zone" aria-label="Remove zone">${icon('trash', 15)}</button>`}</td>
+    </tr>`;
+  }
+  function zoneBlock(it) {
+    const ac = hasAccl(it.sbu), ro = regOn(it.sbu);
+    const zs = it.zones && it.zones.length ? it.zones : (ro ? [] : [emptyZone()]);
+    const intro = ro ? `Zones are the lowest level of your Demarcation Register. A zone counts as having activity when a campaign or offer valid this month (or still working) is registered for it: it is ticked for you. The MMS compares zones with activity against zones without.` + (ac ? ' Sales and same-month-last-year (SPLY) sales come from the ACCL dealer sales file.' : ' Enter the sales of each zone and its baseline (the same month last year, or the average of the last 6 months).') : ac ? `ACCL zones are the sales areas, with the two trade-offer territory groups kept apart. The baseline is the <b>same month last year (SPLY)</b>. A zone counts as having activity when a campaign below is ticked for it (this month or still working from an earlier month): you do not tick it here. The MMS compares zones with activity against zones without; you do not estimate anything.
+        <button type="button" class="btn sm mlr-zload" style="margin-left:6px">Load ACCL sales for ${esc(monthLabel(M.formMonth || reportMonth()))}</button>`
+      : `List your zones (the same zones all year; together they must add up to the SBU's total sales). Tick <b>Activity here</b> for a zone with any offline campaign this month <i>or still working from an earlier month</i>. Leave it unticked for zones with none. The MMS compares the two groups; you do not estimate anything.`;
+    return `<div class="mlr-zones" style="margin:8px 0 0 26px;${it.method === 'zones' ? '' : 'display:none'}">
+      <p class="small muted" style="margin:0 0 6px">${intro}</p>
+      ${ro ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 8px"><label class="btn sm" style="cursor:pointer">${icon('plus', 14)}<span>Upload zone sales (CSV)</span><input type="file" class="mlr-zcsv" accept=".csv,text/csv" style="display:none"></label><button type="button" class="btn sm mlr-zcsvt">${icon('download', 14)}<span>Download CSV template</span></button></div>` : ''}
+
+      <div class="table-wrap flat"><table class="data-table"><thead><tr><th>Zone</th><th class="num">${ac ? 'Same month last year, SPLY (BDT)' : 'Average monthly sales, last 6 months (BDT)'}</th><th class="num">Sales this month (BDT)</th><th>${ac ? 'Activity (from campaigns)' : 'Activity here'}</th><th class="num">Lift (BDT)</th><th></th></tr></thead>
+      <tbody>${zs.map(z => zoneRow(z, ro)).join('')}</tbody></table></div>
+      <div style="display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin-top:6px">
+        ${ro ? '' : `<button type="button" class="btn sm mlr-zadd">${icon('plus', 14)}<span>Add zone</span></button>`}
+        <div class="field" style="margin:0;max-width:260px"><label class="small">${ac ? 'Growth vs last year to assume if every zone has activity (1.00 = same as last year)' : 'Seasonality index (optional, only used if no zone is free of activity)'}</label>
+          <input type="number" class="mlr-top" data-k="season_idx" min="0.5" max="2" step="0.01" value="${esc(it.season_idx == null ? '' : it.season_idx)}" placeholder="1.00"></div>
+      </div>
+      <div class="small mlr-zsum" style="margin-top:6px"></div></div>`;
   }
   /* The Offline gate calculation (the database repeats it on submit) */
   function calcOffline(it) {
     const sales = num(it.total_sales), gp = num(it.gp_pct) / 100, mv = num(it.method_value), credit = num((M.settings || {}).credit_pct || 60);
     const traced = it.lines.reduce((a, l) => a + num(l.revenue), 0);
-    const est = it.method === 'source' ? mv * credit / 100 : it.method === 'share' ? sales * mv / 100 : it.method === 'baseline' ? Math.max(sales - mv, 0) : 0;
+    const zc = it.method === 'zones' ? zoneCalc(it) : null;
+    const est = zc ? zc.est : it.method === 'source' ? mv * credit / 100 : it.method === 'share' ? sales * mv / 100 : it.method === 'baseline' ? Math.max(sales - mv, 0) : 0;
     const revenue = Math.max(est, traced);
     const costNew = it.lines.reduce((a, l) => a + (num(l.spend) + num(l.effort)) / Math.max(1, Math.round(num(l.months) || 1)), 0);
     const carried = num((calcRow(it.sbu) || {}).cost_carried);
@@ -265,12 +395,17 @@
     const romi = cost > 0 ? (profit - cost) / cost * 100 : null;
     const bar = num((M.settings || {}).profit_bar_pct == null ? 20 : M.settings.profit_bar_pct);
     const verdict = cost === 0 ? 'No marketing cost' : romi >= bar ? 'Profitable' : profit >= cost ? 'Break-even' : revenue > 0 ? 'Sales up, profit down' : 'Value lost';
-    return { sales, gp, credit, est, traced, revenue, costNew, carried, cost, profit, romi, verdict };
+    return { sales, gp, credit, est, traced, revenue, costNew, carried, cost, profit, romi, verdict, zc };
   }
   const pctS = x => x == null || !isFinite(x) ? '—' : (Math.round(x * 10) / 10) + '%';
   function calcHtml(it, c) {
     const m = it.method;
+    const zc = c.zc;
+    const zoneLine = !zc ? '' : !zc.zs.length ? 'Add your zones and their sales.'
+      : zc.mode === 'zones' ? `Zone comparison (reliability ${zc.grade}): zones with no activity grew <b>${pctS((zc.growth - 1) * 100)}</b>, so the ${zc.actives} active zone(s) were expected to sell ${fmtBDT(zc.expected)}; they sold ${fmtBDT(zc.measuredActual)}. Lift = <b>${fmtBDT(zc.lift)}</b>${zc.lift < 0 ? ' (negative: counted as 0)' : ''}`
+      : `No zone free of activity to compare with, so ${hasAccl(it.sbu) ? 'the same month last year' : 'the earlier 6-month run-rate'} × ${zc.growth.toFixed(2)} is used (reliability C): expected ${fmtBDT(zc.expected)}, sold ${fmtBDT(zc.measuredActual)}. Lift = <b>${fmtBDT(zc.lift)}</b>${zc.lift < 0 ? ' (negative: counted as 0)' : ''}`;
     const estLine = !m ? 'Choose how you know offline marketing\'s part of the sales.'
+      : m === 'zones' ? zoneLine
       : m === 'source' ? `Estimate: ${fmtBDT(num(it.method_value))} × ${c.credit}% credit = <b>${fmtBDT(c.est)}</b>`
       : m === 'share' ? `Estimate: ${fmtBDT(c.sales)} × ${num(it.method_value)}% = <b>${fmtBDT(c.est)}</b>`
       : m === 'baseline' ? `Estimate: ${fmtBDT(c.sales)} − ${fmtBDT(num(it.method_value))} = <b>${fmtBDT(c.est)}</b>`
@@ -285,26 +420,70 @@
       <div style="font-size:14px">ROMI = (gross profit − cost) ÷ cost = <b>${pctS(c.romi)}</b> ${badge(c.verdict, tone)}</div>
     </div>`;
   }
+  /* true when this month's expense takes a registered item over its budget */
+  function isOver(l) {
+    if (!l.reg || !window.MLR_REG) return false;
+    const i = window.MLR_REG.budgetInfo(l.reg, M.formMonth);
+    return !!(i && i.budget > 0 && i.spent + num(l.spend) + num(l.effort) > i.budget);
+  }
   function campCalcText(l, gp) {
     const cost = num(l.spend) + num(l.effort), mo = Math.max(1, Math.round(num(l.months) || chMonths(l.channel))), rev = num(l.revenue);
     if (!cost && !rev) return '';
+    const info = l.reg && window.MLR_REG ? window.MLR_REG.budgetInfo(l.reg, M.formMonth) : null;
+    const bud = info && info.budget ? ' · with this month ' + fmtBDT(info.spent + cost) + ' of the ' + fmtBDT(info.budget) + ' budget (' + Math.round((info.spent + cost) / info.budget * 100) + '%)' + (info.spent + cost > info.budget ? ' — OVER BUDGET' : '') : '';
     return 'Cost ' + fmtBDT(cost) + (mo > 1 ? ' → ' + fmtBDT(cost / mo) + ' a month for ' + mo + ' months' : ' this month') +
-      (rev > 0 && cost > 0 ? ' · campaign ROMI ' + pctS((rev * gp - cost) / cost * 100) + ' (traced revenue × GP% vs cost)' : '');
+      (rev > 0 && cost > 0 ? ' · campaign ROMI ' + pctS((rev * gp - cost) / cost * 100) + ' (traced revenue × GP% vs cost)' : '') + bud;
   }
   function updateSums(box) {
     let tr = 0, ts = 0;
     $$('.mlr-sbu', box).forEach(sec => {
       if (sec.dataset.gate === 'offline') {
-        const it = readSection(sec);
+        let it = readSection(sec);
+        if (it.method === 'zones' && regOn(it.sbu)) {
+          const named = namedZones(it.lines, it.sbu);
+          let changed = false;
+          $$('.mlr-zone', sec).forEach(trz => {
+            const cb = trz.querySelector('[data-k=active]'), nm = trz.querySelector('[data-k=zone]').value.trim().toLowerCase();
+            /* the register decides which zones have activity: nobody can tick or untick a zone by hand */
+            const want = !!(nm && named.has(nm));
+            if (cb.checked !== want || !cb.disabled) { cb.checked = want; cb.disabled = true; trz.dataset.auto = '1'; changed = true; }
+          });
+          if (changed) it = readSection(sec);
+          const names = $$('.mlr-zone', sec).map(trz => trz.querySelector('[data-k=zone]').value.trim()).filter(Boolean);
+          $$('.mlr-camp', sec).forEach(card => {
+            const host = card.querySelector('.mlr-zchips'), hid = card.querySelector('[data-k=zones]');
+            if (!host) return;
+            const sel = splitZ(hid.value), sig = names.join('|') + '#' + sel.join('|');
+            if (host.dataset.sig === sig) return;
+            host.dataset.sig = sig;
+            host.innerHTML = names.map(n => `<label class="check-field" style="display:inline-flex;margin:2px 12px 2px 0"><input type="checkbox" class="mlr-zchip" value="${esc(n)}"${sel.indexOf(n) !== -1 ? ' checked' : ''}><span class="small">${esc(n)}</span></label>`).join('') || '<span class="small muted">Add the zones above first.</span>';
+          });
+        }
         const c = calcOffline(it);
         sec.querySelector('.mlr-calc').innerHTML = calcHtml(it, c);
         const mv = sec.querySelector('.mlr-mval'), m = it.method;
-        mv.style.display = m && m !== 'traced' ? '' : 'none';
+        mv.style.display = m && m !== 'traced' && m !== 'zones' ? '' : 'none';
+        const zb = sec.querySelector('.mlr-zones'); zb.style.display = m === 'zones' ? '' : 'none';
+        if (m === 'zones' && c.zc) {
+          const lifts = {}; c.zc.rows.forEach(r => { lifts[r.zone + '|' + r.base + '|' + r.actual] = r.lift; });
+          $$('.mlr-zone', sec).forEach(tr => {
+            const g = k => tr.querySelector('[data-k=' + k + ']').value.trim();
+            const key = g('zone') + '|' + num(g('base')) + '|' + num(g('actual'));
+            tr.querySelector('.mlr-zlift').textContent = key in lifts ? fmtBDT(lifts[key]) : '—';
+          });
+          const zsum = sec.querySelector('.mlr-zsum');
+          const diff = c.zc.zoneSales - c.sales, tol = Math.max(c.sales * 0.01, 1);
+          const zh = sec.querySelector('.mlr-zhead');
+          zsum.innerHTML = `Zones add up to <b>${fmtBDT(c.zc.zoneSales)}</b> BDT vs SBU total sales ${fmtBDT(c.sales)} · ` + (Math.abs(diff) <= tol ? '<span style="color:#15803d">matches</span>' : '<span style="color:#b45309">does not match (difference ' + fmtBDT(diff) + ')</span>') +
+            ` · reliability <b>${c.zc.grade}</b> (${c.zc.mode === 'zones' ? c.zc.actives + ' active vs ' + c.zc.controls + ' untouched zone(s)' : 'no untouched zone, run-rate method'})`;
+          if (zh) zh.innerHTML = zsum.innerHTML;
+        }
         mv.querySelector('.mlr-mval-label').textContent = m && METHODS[m] ? METHODS[m].value : '';
         $$('.mlr-camp', sec).forEach(card => {
           const l = {}; $$('.mlr-in', card).forEach(el => { l[el.dataset.k] = el.value.trim(); });
           card.querySelector('.mlr-camp-calc').textContent = campCalcText(l, c.gp);
-          const mo = card.querySelector('[data-k=months]'); mo.placeholder = String(chMonths(l.channel));
+          const ov = card.querySelector('.mlr-over'); if (ov) ov.style.display = isOver(l) ? '' : 'none';
+          const mo = card.querySelector('[data-k=months]'); if (mo && !card.classList.contains('mlr-reg')) mo.placeholder = String(chMonths(l.channel));
         });
         tr += c.revenue; ts += c.cost;
         return;
@@ -321,11 +500,17 @@
     if (!items.length) return 'Choose at least one SBU.';
     for (const it of items) {
       const nm = sbuLabel(it.sbu);
+      if (gate === 'offline' && !regOn(it.sbu)) return nm + ': set up the Demarcation Register first (Brand → Demarcation Register).';
       let rev = 0;
       for (const l of it.lines) {
         if (!l.activity) return nm + ': every ' + (gate === 'offline' ? 'campaign' : 'activity') + ' needs a name.';
         const r = num(l.revenue); rev += r;
         if (gate === 'offline') {
+          if (l.reg) {
+            if (l.spend === '' || num(l.spend) < 0) return nm + ': enter the expense of “' + l.activity + '” for the month (0 if none).';
+            if (isOver(l) && !(l.over_note || '').trim()) return nm + ': “' + l.activity + '” is over its budget. Write why in the note under it.';
+            continue;
+          }
           if (!l.channel) return nm + ': choose the channel for “' + l.activity + '”.';
           if (num(l.spend) + num(l.effort) <= 0) return nm + ': enter the amount spent, or the staff effort value, for “' + l.activity + '”.';
           const mo = num(l.months); if (mo < 1 || mo > 60) return nm + ': months “' + l.activity + '” keeps working must be 1 to 60.';
@@ -340,8 +525,23 @@
       }
       if (it.total_sales === '' || num(it.total_sales) < 0) return nm + ': enter the SBU’s total sales for the month.';
       if (it.gp_pct === '' || num(it.gp_pct) < 0 || num(it.gp_pct) > 100) return nm + ': enter gross profit % (0–100).';
+      if (it.new_customers !== '' && it.new_customers != null && (num(it.new_customers) < 0 || num(it.new_customers) !== Math.round(num(it.new_customers)))) return nm + ': new customers must be a whole number, 0 or more.';
       if (!it.method) return nm + ': choose how you know offline marketing’s part of the sales.';
-      if (it.method !== 'traced' && it.method_value === '') return nm + ': enter ' + METHODS[it.method].value.toLowerCase() + '.';
+      if (it.method === 'zones') {
+        const zc = zoneCalc(it), names = zc.zs.map(z => z.zone.toLowerCase());
+        if (!zc.zs.length) return nm + ': add your zones and their sales.';
+        if (zc.zs.some(z => !z.zone)) return nm + ': every zone needs a name.';
+        if (new Set(names).size !== names.length) return nm + ': a zone name is used twice.';
+        const ac = hasAccl(it.sbu), baseTxt = ac ? 'sales of the same month last year (SPLY)' : 'average monthly sales of the last 6 months';
+        if (zc.zs.every(z => z.base <= 0)) return nm + ': enter the ' + baseTxt + ' for your zones.';
+        if (zc.zs.some(z => z.active && z.base <= 0)) return nm + ': a zone with activity needs its ' + (ac ? 'same-month-last-year sales' : '6-month average sales') + '.';
+        if (ac || regOn(it.sbu)) {
+          if (zc.zs.some(z => z.zone.indexOf(';') !== -1)) return nm + ': a zone name cannot contain a semicolon.';
+          for (const l of it.lines) { const bad = splitZ(l.zones).find(x => names.indexOf(x.toLowerCase()) === -1); if (bad) return nm + ': “' + l.activity + '” is set to run in zone “' + bad + '”, which is not in your zone list.'; }
+        }
+        if (Math.abs(zc.zoneSales - num(it.total_sales)) > Math.max(num(it.total_sales) * 0.01, 1)) return nm + ': the zones add up to ' + fmtBDT(zc.zoneSales) + ' but the SBU total sales is ' + fmtBDT(num(it.total_sales)) + ' (must match within 1%).';
+        if (it.season_idx !== '' && it.season_idx != null && (num(it.season_idx) < 0.5 || num(it.season_idx) > 2)) return nm + ': the seasonality index must be between 0.5 and 2.';
+      } else if (it.method !== 'traced' && it.method_value === '') return nm + ': enter ' + METHODS[it.method].value.toLowerCase() + '.';
       if (it.method === 'source' && num(it.method_value) > num(it.total_sales)) return nm + ': sales from marketing customers cannot be more than total sales.';
       if (it.method === 'share' && num(it.method_value) > 100) return nm + ': the marketing share must be 0–100%.';
       if (rev > num(it.total_sales)) return nm + ': revenue traced to the campaigns cannot be more than total sales.';
@@ -363,7 +563,7 @@
       if (r.error || !(r.data || []).length) { toast('Could not open the report that was sent back.', 'danger'); return; }
       month = r.data[0].month;
       items = r.data.map(x => ({ sbu: x.sbu, no_revenue: x.no_revenue, total_sales: x.total_sales, gp_pct: x.gp_pct, notes: x.notes || '',
-        method: x.method || '', method_value: x.method_value, new_customers: x.new_customers, romi_link: x.romi_link || '',
+        method: x.method || '', method_value: x.method_value, new_customers: x.new_customers, romi_link: x.romi_link || '', zones: x.zones || [], season_idx: x.season_idx,
         lines: (x.lines || []).map(l => Object.assign(emptyLine(), l)) }));
     } else {
       try { await loadMonth(month); } catch (e) { toast('Could not load Marketing Led Revenue: ' + errMsg(e), 'danger'); return; }
@@ -380,7 +580,31 @@
       items = open.filter(s => pick.indexOf(s) !== -1).map(s => (draft.items || []).find(x => x.sbu === s) || { sbu: s, lines: [] });
     }
     M.formMonth = month;
-    if (gate === 'offline') await loadCalc(month);
+    if (gate === 'offline') { await loadCalc(month); try { await window.MLR_REG.load(true); } catch (e) { toast('Could not load the registers: ' + errMsg(e), 'danger'); return; } }
+    if (gate === 'offline' && prev) {   /* a report sent back: show each line's register details (budget, earlier spend) again */
+      items.forEach(it => { const fresh = regLines(it.sbu, month); (it.lines || []).forEach(l => { const f = l.reg ? fresh.find(x => x.reg === l.reg) : null; if (f) { l.note = f.note; l.budget = f.budget; l.spentBefore = f.spentBefore; } }); });
+    }
+    if (gate === 'offline' && !prev) {
+      items.forEach(it => {   /* everything comes from the registers; the draft only keeps expenses already typed */
+        if (!regOn(it.sbu)) return;
+        const fresh = regLines(it.sbu, month), old = it.lines || [];
+        it.lines = fresh.map(l => { const o = old.find(x => x.reg === l.reg); if (o && o.spend !== '' && o.spend != null) l.spend = o.spend; return l; });
+        if (!(it.zones || []).length) it.zones = window.MLR_REG.zoneRows(it.sbu, month);
+        it.method = 'zones';
+        const tot = (it.zones || []).reduce((a, z) => a + num(z.actual), 0);
+        if ((it.total_sales === '' || it.total_sales == null) && tot > 0) it.total_sales = tot;
+      });
+    }
+    if (gate === 'offline' && !prev) {
+      try {   /* the same zones every month: start from the last report's zone names */
+        const old = await cloud.sb.from('mlr_reports').select('*').eq('gate', 'offline');
+        items.forEach(it => {
+          if ((it.zones || []).length) return;
+          const last = ((old && old.data) || []).filter(r => r.sbu === it.sbu && r.month < month && (r.zones || []).length).sort((a, b) => b.month.localeCompare(a.month))[0];
+          if (last) it.zones = last.zones.map(z => ({ zone: z.zone, base: '', actual: '', active: false }));
+        });
+      } catch (e) { /* no earlier report */ }
+    }
     const ap = prev ? (cloud.roster.find(e => e.enroll === prev.signoff_enroll) || null) : approverOf(cloud.me.enroll);
     const done = prev ? [] : M.status.filter(x => x.gate === gate && x.covered_by_me && ['pending', 'approved', 'revision'].indexOf(x.status) !== -1);
     const openAll = prev ? items.map(i => i.sbu) : openSbus();
@@ -393,7 +617,7 @@
       <div class="modal-body" style="overflow:auto;max-height:calc(92vh - 150px)">
         ${prev && prev.decision_note ? `<div class="callout warning mb-12">${icon('alert', 18)}<div><b>${esc(nameOfEnroll(prev.signoff_enroll))} asked:</b> ${esc(prev.decision_note)}</div></div>` : ''}
         ${late ? `<div class="callout warning mb-12">${icon('clock', 18)}<div>The window was the 1st–5th. You can still send it; it will be marked late.</div></div>` : ''}
-        ${gate === 'offline' ? `<p class="muted small">For each SBU enter the month's sales and gross profit %, choose how you know offline marketing's part of the sales, and list your <b>offline</b> campaigns with what they cost. The MMS works out the Offline gate Marketing Led Revenue and the ROMI as you type — the same way as the <a href="${ROMI_SHEET}" target="_blank" rel="noopener">Google ROMI system</a>. Digital and PR report their own revenue. Your supervisor approves it; only approved figures count in the KPI.</p>` :
+        ${gate === 'offline' ? `<p class="muted small">For each SBU enter the month's <b>total sales</b>, <b>gross profit %</b> and, if you have it, <b>new customers</b>. Your registered campaigns, commissions, trade offers and offers that are valid this month are listed for you: you cannot change them here, only enter what each one cost this month. The MMS works out the Offline gate Marketing Led Revenue and the ROMI as you type. Your supervisor approves it; only approved figures count in the KPI.</p>` :
         `<p class="muted small">List each marketing activity of ${esc(monthLabel(month))} with what it cost and the sales it brought, how you traced those sales and a link to the evidence. Only sales your gate brought: ${gate === 'offline' ? 'leave out PR and digital sales (they report their own).' : gate === 'digital' ? 'sales traced to digital work only.' : 'sales traced to PR work only.'} Your supervisor approves it; only approved figures count in the KPI.</p>`}
         ${done.length ? `<p class="small">${icon('check', 14)} Already sent: ${done.map(x => esc(sbuLabel(x.sbu)) + ' (' + esc(x.submitter || '') + ', ' + esc((DECISIONS[x.status] || {}).label || x.status) + ')').join(' · ')}</p>` : ''}
         ${gate === 'pr' && !prev ? `<div class="field"><label>SBUs in this submission</label><div class="check-grid" id="mlrPick">${openAll.map(s => `<label class="check-field"><input type="checkbox" value="${esc(s)}"${items.some(i => i.sbu === s) ? ' checked' : ''}><span>${esc(sbuLabel(s))}</span></label>`).join('')}</div>
@@ -413,6 +637,26 @@
     const wire = () => updateSums(box);
     box.addEventListener('input', () => { wire(); saveDraft(); });
     box.addEventListener('change', e => {
+      if (e.target.classList && e.target.classList.contains('mlr-zcsv') && e.target.files && e.target.files[0]) {
+        const sec = e.target.closest('.mlr-sbu'), rd = new FileReader();
+        rd.onload = () => { zoneCsvLoad(sec, rd.result); wire(); saveDraft(); };
+        rd.readAsText(e.target.files[0]); e.target.value = ''; return;
+      }
+      if (e.target.classList && e.target.classList.contains('mlr-zchip')) {
+        const card = e.target.closest('.mlr-camp');
+        card.querySelector('[data-k=zones]').value = $$('.mlr-zchip', card).filter(x => x.checked).map(x => x.value).join(';');
+      }
+      if (e.target.classList && e.target.classList.contains('mlr-cat')) {
+        const card = e.target.closest('.mlr-camp'), c = e.target.value === '' ? null : window.ACCL_DATA.catalog[+e.target.value];
+        const setv = (k, v) => { const el = card.querySelector('[data-k=' + k + ']'); if (el) el.value = v; };
+        if (c) {
+          if (!card.querySelector('[data-k=activity]').value.trim()) setv('activity', c.name);
+          setv('kind', c.kind); setv('channel', c.channel); setv('months', String(c.months)); setv('ref', c.name);
+          setv('zones', c.zones.join(';'));
+          const host = card.querySelector('.mlr-zchips'); if (host) host.dataset.sig = '';
+          if (c.note) toast(c.note, 'info');
+        } else setv('ref', '');
+      }
       if (e.target.closest('#mlrPick')) {
         const cur = readForm(box), picked = $$('#mlrPick input:checked', box).map(x => x.value);
         let draft = {}; try { draft = JSON.parse(localStorage.getItem(draftKey(month)) || '{}'); } catch (er) { /* ignore */ }
@@ -423,10 +667,25 @@
       wire(); saveDraft();
     });
     box.addEventListener('click', e => {
+      const zt = e.target.closest('.mlr-zcsvt');
+      if (zt) { zoneCsvTemplate(zt.closest('.mlr-sbu'), month); return; }
+      const zload = e.target.closest('.mlr-zload');
+      if (zload) {
+        const sec = zload.closest('.mlr-sbu'), had = {};
+        $$('.mlr-zone', sec).forEach(trz => { had[trz.querySelector('[data-k=zone]').value.trim().toLowerCase()] = trz.querySelector('[data-k=active]').checked; });
+        const rows = acclZoneRows(month);
+        sec.querySelector('.mlr-zones tbody').innerHTML = rows.map(z => zoneRow(Object.assign(z, { active: !!had[z.zone.toLowerCase()] }))).join('');
+        const tot = rows.reduce((a, z) => a + num(z.actual), 0);
+        if (tot > 0) sec.querySelector('[data-k=total_sales]').value = String(tot); else toast('No ACCL sales file is loaded for ' + monthLabel(month) + '. Type the zone sales from the ERP report.', 'warning');
+        wire(); saveDraft(); return;
+      }
+      const zadd = e.target.closest('.mlr-zadd'), zdel = e.target.closest('.mlr-zdel');
+      if (zadd) { const tb = zadd.closest('.mlr-zones').querySelector('tbody'); tb.insertAdjacentHTML('beforeend', zoneRow(emptyZone())); tb.lastElementChild.querySelector('input').focus(); wire(); saveDraft(); return; }
+      if (zdel) { const tb = zdel.closest('tbody'); if (tb.children.length > 1) zdel.closest('tr').remove(); else $$('input', zdel.closest('tr')).forEach(x => { if (x.type === 'checkbox') x.checked = false; else x.value = ''; }); wire(); saveDraft(); return; }
       const add = e.target.closest('.mlr-add'), del = e.target.closest('.mlr-del');
       if (add && add.closest('.mlr-sbu').dataset.gate === 'offline') {
         const wrap = add.closest('.mlr-sbu').querySelector('.mlr-camps');
-        wrap.insertAdjacentHTML('beforeend', campCard(wrap.children.length, emptyLine()));
+        wrap.insertAdjacentHTML('beforeend', campCard(wrap.children.length, emptyLine(), hasAccl(add.closest('.mlr-sbu').dataset.sbu)));
         wrap.lastElementChild.querySelector('input').focus();
         wire(); saveDraft();
       } else if (add) {
@@ -436,7 +695,7 @@
       }
       if (del && del.closest('.mlr-camps')) {
         const wrap = del.closest('.mlr-camps');
-        if (wrap.children.length > 1) del.closest('.mlr-camp').remove();
+        if (wrap.children.length > 1 || del.closest('.mlr-camp').classList.contains('mlr-reg')) del.closest('.mlr-camp').remove();
         else $$('input,select', del.closest('.mlr-camp')).forEach(x => { x.value = ''; });
         wire(); saveDraft();
       } else if (del) {
@@ -468,7 +727,7 @@
 
   /* The Offline gate calculation as saved, for the report view */
   function offlineView(x) {
-    const it = { sbu: x.sbu, total_sales: x.total_sales, gp_pct: x.gp_pct, method: x.method, method_value: x.method_value, lines: x.lines || [] };
+    const it = { sbu: x.sbu, total_sales: x.total_sales, gp_pct: x.gp_pct, method: x.method, method_value: x.method_value, lines: x.lines || [], zones: x.zones || [], season_idx: x.season_idx };
     const c = calcOffline(it);
     if (x.credit_pct != null) c.credit = +x.credit_pct;
     c.est = num(x.est_revenue); c.traced = num(x.traced_revenue); c.revenue = num(x.revenue); c.profit = c.revenue * c.gp;
@@ -503,7 +762,7 @@
         <button type="button" class="icon-btn" data-action="close-modal" aria-label="Close">${icon('close', 18)}</button></div>
       <div class="modal-body" style="overflow:auto;max-height:calc(92vh - 150px)">
         <div class="stat-grid">${f.gate === 'offline' ? (() => {
-          const cs = rows.map(x => { const c = calcOffline({ sbu: x.sbu, total_sales: x.total_sales, gp_pct: x.gp_pct, method: x.method, method_value: x.method_value, lines: x.lines || [] }); return { cost: c.cost, profit: num(x.revenue) * c.gp }; });
+          const cs = rows.map(x => { const c = calcOffline({ sbu: x.sbu, total_sales: x.total_sales, gp_pct: x.gp_pct, method: x.method, method_value: x.method_value, lines: x.lines || [], zones: x.zones || [], season_idx: x.season_idx }); return { cost: c.cost, profit: num(x.revenue) * c.gp }; });
           const cost = cs.reduce((a, c) => a + c.cost, 0), profit = cs.reduce((a, c) => a + c.profit, 0);
           return statCard('Offline gate revenue', fmtBDT(tot) + ' BDT', rows.length + ' SBU(s), calculated') + statCard('Cost this month', fmtBDT(cost) + ' BDT', 'campaign cost spread over the months it works')
             + statCard('ROMI', cost > 0 ? pctS((profit - cost) / cost * 100) : '—', 'gross profit vs this month\'s cost');
@@ -582,12 +841,12 @@
     /* Offline gate ROMI (cost spread over the months each campaign keeps working) */
     const calc = M.calcFor === month ? M.calc : [];
     const tone = v => v === 'Profitable' ? 'success' : v === 'Break-even' || v === 'No marketing cost' || v === 'No report yet' ? 'neutral' : 'warning';
-    const methodShort = { source: 'Customer source', share: 'Share from SP', baseline: 'Without marketing', traced: 'Traced only' };
+    const methodShort = { zones: 'Zone comparison', source: 'Customer source', share: 'Share from SP', baseline: 'Without marketing', traced: 'Traced only' };
     const romiCard = calc.length ? `<div class="card mt-16"><div class="card-head"><div><h3>Offline gate ROMI — ${esc(monthLabel(month))}</h3>
         <p class="card-sub">Worked out from the Brand Custodians' inputs: revenue = the larger of the method's estimate and the revenue traced to campaigns; cost = this month's share of every offline campaign still running (spend + staff effort ÷ months it keeps working); ROMI = (revenue × gross profit % − cost) ÷ cost. “Profitable” needs ${fmtBDT((M.settings || {}).profit_bar_pct == null ? 20 : M.settings.profit_bar_pct)}% or more.</p></div></div>
       <div class="table-wrap flat"><table class="data-table"><thead><tr><th>SBU</th><th>Method</th><th class="num">Total sales</th><th class="num">Estimate</th><th class="num">Traced</th><th class="num">Offline revenue</th><th class="num">Cost this month</th><th class="num">Gross profit</th><th class="num">ROMI</th><th>Verdict</th><th>ROMI sheet</th></tr></thead><tbody>
       ${calc.map(c => `<tr${c.report_id ? '' : ' class="muted"'}><td><b>${esc(c.label)}</b><div class="cell-sub">${c.status ? esc((DECISIONS[c.status] || {}).label || c.status) + (c.submitter ? ' · ' + esc(c.submitter) : '') : 'not reported'}</div></td>
-        <td class="small">${esc(methodShort[c.method] || '—')}</td><td class="num">${fmtBDT(c.total_sales)}</td><td class="num">${fmtBDT(c.est_revenue)}</td><td class="num">${fmtBDT(c.traced_revenue)}</td>
+        <td class="small">${esc(methodShort[c.method] || '—')}${c.zone_grade ? ' (' + esc(c.zone_grade) + ')' : ''}</td><td class="num">${fmtBDT(c.total_sales)}</td><td class="num">${fmtBDT(c.est_revenue)}</td><td class="num">${fmtBDT(c.traced_revenue)}</td>
         <td class="num"><b>${fmtBDT(c.revenue)}</b></td><td class="num">${fmtBDT(c.cost_month)}${+c.cost_carried ? `<div class="cell-sub">${fmtBDT(c.cost_carried)} from earlier campaigns</div>` : ''}</td>
         <td class="num">${fmtBDT(c.profit)}</td><td class="num">${c.romi == null ? '—' : esc(c.romi) + '%'}</td><td>${badge(c.verdict, tone(c.verdict))}</td>
         <td>${c.romi_link ? `<a href="${esc(c.romi_link)}" target="_blank" rel="noopener">Open</a>` : '<span class="muted small">—</span>'}</td></tr>`).join('')}
@@ -674,6 +933,7 @@
   }
 
   /* ---------- wiring into the app ---------- */
+  M.loadBase = loadBase; M.errMsg = errMsg; M.approverOf = approverOf;
   VIEWS.mlr = { title: 'Marketing Led Revenue', render: renderPage };
   const home = NAV.find(g => g.section === 'Home');
   if (home && !home.items.some(i => i.view === 'mlr')) home.items.splice(Math.max(1, home.items.findIndex(i => i.view === 'people') + 1), 0, { view: 'mlr', label: 'Marketing Led Revenue', icon: 'trophy' });
