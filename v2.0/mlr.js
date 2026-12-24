@@ -246,19 +246,20 @@
       <label class="check-field" style="margin-top:8px"><input type="checkbox" class="mlr-recruit-on"${m === 'recruit' ? ' checked' : ''}><span><b>Recruitment</b> — report from a customer sales table: the MMS finds the new and won-back customers of the month</span></label>
       <div class="mlr-recruit" style="margin-top:10px;${m === 'recruit' ? '' : 'display:none'}">
         ${(() => { const mm = rcMonths(M.formMonth || reportMonth()), bx = 'border:1px solid var(--border,#e2e8f0);border-radius:10px;padding:10px 12px;margin:0 0 10px;background:var(--surface,#fff)', hd = 'margin:0 0 4px;font-size:14px';
-          return `<div style="${bx}"><h4 style="${hd}">Step 1. Get the template</h4>
-            <p class="small muted" style="margin:0 0 6px">One Excel sheet, one row per customer. The template has the right column headings for ${esc(monthLabel(M.formMonth || reportMonth()))}.</p>
-            <button type="button" class="btn sm mlr-rctemplate">Download the template (CSV)</button></div>
-          <div style="${bx}"><h4 style="${hd}">Step 2. Fill it in Excel</h4>
+          return `<div style="${bx}"><h4 style="${hd}">Step 1. Get your sales data</h4>
+            <p class="small muted" style="margin:0 0 6px"><b>A. If you have the workbook from the database</b> (one sheet for each month, named like "November 26", with the columns <i>Customer Code</i> and <i>Amount</i>): use it as it is. You need the 4 months up to ${esc(monthLabel(M.formMonth || reportMonth()))} and the same 4 months of last year, 8 sheets in all. Go to step 3.</p>
+            <p class="small muted" style="margin:0 0 6px"><b>B. If you do not have it</b>, download a blank table and fill it in step 2.</p>
+            <button type="button" class="btn sm mlr-rctemplate">Download the blank table (CSV)</button></div>
+          <div style="${bx}"><h4 style="${hd}">Step 2. Only for option B: fill the blank table in Excel</h4>
             <table class="small" style="border-collapse:collapse;margin:4px 0"><tr style="background:var(--surface-2,#f1f5f9)"><th style="padding:3px 8px;text-align:left">customer_code</th>${mm.map((x, i) => `<th style="padding:3px 8px;text-align:right">${esc(x)}${i === 0 ? '<br>(this month)' : i === 4 ? '<br>(last year)' : ''}</th>`).join('')}</tr>
               <tr><td style="padding:3px 8px">C1001</td><td style="padding:3px 8px;text-align:right">1200</td><td style="padding:3px 8px;text-align:right">0</td><td style="padding:3px 8px;text-align:right">0</td><td style="padding:3px 8px;text-align:right">0</td><td style="padding:3px 8px;text-align:right">800</td><td style="padding:3px 8px;text-align:right">500</td><td style="padding:3px 8px;text-align:right">0</td><td style="padding:3px 8px;text-align:right">0</td></tr></table>
             <ul class="small muted" style="margin:4px 0 0 18px;padding:0"><li>One row for each customer who bought in any of these 8 months.</li><li>Type the <b>quantity</b> (bags, CFT or tons). Type <b>0</b> for a month with no purchase.</li><li>Use the <b>customer code</b>, never the name.</li><li>The example row is a customer who bought 1200 this month and nothing in the 3 months before: the MMS counts that customer as <b>recruited</b>.</li></ul></div>
-          <div style="${bx}"><h4 style="${hd}">Step 3. Give the file to the MMS (choose one)</h4>
-            <div class="field" style="margin:0 0 8px"><label>Choose the file (CSV)</label><input type="file" class="mlr-rcfile" accept=".csv,.txt"></div>
+          <div style="${bx}"><h4 style="${hd}">Step 3. Give the file to the MMS</h4>
+            <div class="field" style="margin:0 0 8px"><label>Choose the database workbook (.xlsx) or your filled table (.csv)</label><input type="file" class="mlr-rcfile" accept=".xlsx,.csv,.txt"><div class="mlr-rcmsg small" style="margin-top:4px"></div></div>
             <div class="field" style="margin:0"><label>Or paste the rows from Excel here (rows from the file also appear here)</label><textarea class="mlr-rtop" data-k="rc_data" rows="4" placeholder="C1001,1200,0,0,0,800,500,0,0">${m === 'recruit' ? esc(it.rc_data || '') : ''}</textarea></div>
             <div class="mlr-rcprev small" style="margin:8px 0 0;padding:8px 10px;background:var(--surface-2,#f1f5f9);border-radius:8px"></div></div>
           <div style="${bx}"><h4 style="${hd}">Step 4. Price of one unit (Tk)</h4>
-            <p class="small muted" style="margin:0 0 6px">Your table has quantities. The MMS multiplies them by this price to get taka. Example: ACCL Tk 572 for one bag, ARMCL Tk 370 for one CFT. If your table already shows taka, type 1.</p>
+            <p class="small muted" style="margin:0 0 6px">If your data shows <b>Amount in taka</b> (the database workbook does), the MMS sets 1 for you. If it shows quantities, the MMS multiplies them by this price to get taka. Example: ACCL Tk 572 for one bag, ARMCL Tk 370 for one CFT. If your table already shows taka, type 1.</p>
             <div class="field" style="margin:0;max-width:260px"><input type="number" class="mlr-rtop" data-k="rc_price" min="0" step="any" value="${m === 'recruit' ? v('rc_price') : ''}" placeholder="572"></div></div>
           <div style="${bx}"><h4 style="${hd}">Step 5. Sales from marketing leads (optional)</h4>
             <p class="small muted" style="margin:0 0 6px">Fill this only if you can <b>prove</b> that some sales came from a marketing lead: an app order, a referral, an event enquiry, a coupon. Type the total taka of those sales. <b>Do not include customers who are already in your recruited customers</b>, or they would be counted twice. Example: orders through the IHB app, Tk 12,58,400. If you have no lead record, leave it blank.</p>
@@ -434,6 +435,80 @@
       <div class="small mlr-zsum" style="margin-top:6px"></div></div>`;
   }
   /* the eight month names of the customer sales table, for the report month */
+  /* Read an .xlsx file in the browser (no library): zip -> sheets -> rows of cells */
+  async function xlsxRead(buf) {
+    const u8 = new Uint8Array(buf), dv = new DataView(buf), td = new TextDecoder();
+    let e = u8.length - 22; while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
+    if (e < 0) throw new Error('This is not an Excel (.xlsx) file.');
+    const n = dv.getUint16(e + 10, true); let p = dv.getUint32(e + 16, true); const files = {};
+    for (let i = 0; i < n; i++) {
+      if (dv.getUint32(p, true) !== 0x02014b50) break;
+      const method = dv.getUint16(p + 10, true), csz = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), el = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
+      files[td.decode(u8.subarray(p + 46, p + 46 + nl))] = { method, csz, off }; p += 46 + nl + el + cl;
+    }
+    const get = async name => {
+      const f = files[name]; if (!f) return null;
+      const ds = f.off + 30 + dv.getUint16(f.off + 26, true) + dv.getUint16(f.off + 28, true), raw = u8.subarray(ds, ds + f.csz);
+      if (f.method === 0) return td.decode(raw);
+      if (f.method !== 8 || typeof DecompressionStream === 'undefined') throw new Error('This browser cannot open the Excel file. Save it as CSV instead.');
+      const st = new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+      return td.decode(await new Response(st).arrayBuffer());
+    };
+    const xml = t => new DOMParser().parseFromString(t, 'application/xml');
+    const wb = xml(await get('xl/workbook.xml')), rels = xml(await get('xl/_rels/workbook.xml.rels')), target = {};
+    [...rels.getElementsByTagName('Relationship')].forEach(r => { target[r.getAttribute('Id')] = r.getAttribute('Target'); });
+    const sst = [], sx = await get('xl/sharedStrings.xml');
+    if (sx) [...xml(sx).getElementsByTagName('si')].forEach(si => sst.push([...si.getElementsByTagName('t')].map(t => t.textContent).join('')));
+    const col = ref => { let c = 0; for (const ch of ref.replace(/[0-9]/g, '')) c = c * 26 + ch.charCodeAt(0) - 64; return c - 1; };
+    const out = [];
+    for (const sh of [...wb.getElementsByTagName('sheet')]) {
+      let t = target[sh.getAttribute('r:id')] || target[sh.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id')];
+      if (!t) continue; t = t.replace(/^\//, ''); if (!/^xl\//.test(t)) t = 'xl/' + t;
+      const tx = await get(t); if (!tx) continue; const rows = [];
+      [...xml(tx).getElementsByTagName('row')].forEach(r => {
+        const row = [];
+        [...r.getElementsByTagName('c')].forEach(c => {
+          const v = c.getElementsByTagName('v')[0], ty = c.getAttribute('t'); let val = '';
+          if (ty === 'inlineStr') val = [...c.getElementsByTagName('t')].map(x => x.textContent).join('');
+          else if (v) val = ty === 's' ? (sst[+v.textContent] || '') : v.textContent;
+          row[col(c.getAttribute('r') || 'A1')] = val;
+        });
+        rows.push(row);
+      });
+      out.push({ name: sh.getAttribute('name'), rows });
+    }
+    return out;
+  }
+  /* The database workbook (one sheet per month: Customer Code + Amount) -> the 9-column customer table */
+  function workbookToTable(sheets, month) {
+    const MON = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'], by = {};
+    sheets.forEach(sh => {
+      const m = String(sh.name).toLowerCase().match(/([a-z]{3})[a-z]*\.?[\s\-_']*(\d{2,4})/); if (!m || MON.indexOf(m[1]) < 0) return;
+      let y = +m[2]; if (y < 100) y += 2000; by[y + '-' + MON.indexOf(m[1])] = sh;
+    });
+    const [y, mo] = String(month).split('-').map(Number), need = [];
+    [y, y - 1].forEach(yr => [0, 1, 2, 3].forEach(k => { const d = new Date(yr, mo - 1 - k, 1); need.push({ key: d.getFullYear() + '-' + d.getMonth(), label: d.toLocaleString('en-GB', { month: 'long', year: 'numeric' }) }); }));
+    const miss = need.filter(x => !by[x.key]).map(x => x.label);
+    if (miss.length) return { error: 'The workbook has no sheet for: ' + miss.join(', ') + '. It needs one sheet for each of the 8 months, named like "November 26".' };
+    const data = [], used = [];
+    for (const x of need) {
+      const rows = by[x.key].rows; let h = -1, cc = -1, ac = -1;
+      for (let i = 0; i < Math.min(rows.length, 10) && h < 0; i++) {
+        const hd = (rows[i] || []).map(z => String(z == null ? '' : z).toLowerCase());
+        const c = hd.findIndex(z => /customer\s*code|party\s*code|ship.?to/.test(z)); if (c < 0) continue;
+        let a = hd.findIndex(z => /^amount|taka|value/.test(z)), isAmt = a >= 0; if (a < 0) a = hd.findIndex(z => /quantity/.test(z));
+        if (a >= 0) { h = i; cc = c; ac = a; used.push(isAmt ? 'amount' : 'quantity'); }
+      }
+      if (h < 0) return { error: 'Sheet "' + by[x.key].name + '" has no "Customer Code" column and no "Amount" (or "Quantity") column.' };
+      const mp = new Map();
+      rows.slice(h + 1).forEach(r => { const k = String(r[cc] == null ? '' : r[cc]).trim(); if (!k) return; const val = parseFloat(String(r[ac] == null ? '' : r[ac]).replace(/,/g, '')); mp.set(k, (mp.get(k) || 0) + (isFinite(val) ? val : 0)); });
+      data.push(mp);
+    }
+    const codes = new Set(); data.forEach(mp => mp.forEach((_, k) => codes.add(k)));
+    const lines = []; codes.forEach(k => lines.push([k].concat(data.map(mp => Math.round((mp.get(k) || 0) * 100) / 100)).join(',')));
+    const amt = used.every(z => z === 'amount');
+    return { csv: lines.join('\n'), customers: codes.size, amount: amt, sheets: need.map(x => by[x.key].name) };
+  }
   function rcMonths(month) {
     const [y, m] = String(month).split('-').map(Number), out = [];
     [y, y - 1].forEach(yr => [0, 1, 2, 3].forEach(k => { out.push(new Date(yr, m - 1 - k, 1).toLocaleString('en-GB', { month: 'short', year: 'numeric' })); }));
@@ -772,9 +847,22 @@
         const o = e.target.closest('.mlr-sbu').querySelector(e.target.classList.contains('mlr-direct-on') ? '.mlr-recruit-on' : '.mlr-direct-on'); if (o) o.checked = false; wire();
       }
       if (e.target.classList && e.target.classList.contains('mlr-rcfile') && e.target.files && e.target.files[0]) {
-        const sec = e.target.closest('.mlr-sbu'), rd = new FileReader();
-        rd.onload = () => { sec.querySelector('[data-k=rc_data]').value = rd.result; wire(); saveDraft(); };
-        rd.readAsText(e.target.files[0]); e.target.value = ''; return;
+        const sec = e.target.closest('.mlr-sbu'), f = e.target.files[0], rd = new FileReader(), msg = sec.querySelector('.mlr-rcmsg'), say = (t, bad) => { if (msg) { msg.textContent = t; msg.style.color = bad ? '#b91c1c' : '#15803d'; } };
+        if (/\.xlsx$/i.test(f.name)) {
+          rd.onload = async () => {
+            try {
+              const r = workbookToTable(await xlsxRead(rd.result), M.formMonth || reportMonth());
+              if (r.error) { say(r.error, true); return; }
+              sec.querySelector('[data-k=rc_data]').value = r.csv;
+              if (r.amount) { const pr = sec.querySelector('[data-k=rc_price]'); pr.value = '1'; }
+              say('Workbook read: ' + r.customers + ' customers from the sheets ' + r.sheets.join(', ') + '. ' + (r.amount ? 'The Amount column (taka) was used, so the price of one unit is set to 1.' : 'The Quantity column was used: type the price of one unit in step 4.'));
+              wire(); saveDraft();
+            } catch (err) { say(String(err.message || err), true); }
+          };
+          rd.readAsArrayBuffer(f); e.target.value = ''; return;
+        }
+        rd.onload = () => { sec.querySelector('[data-k=rc_data]').value = rd.result; if (msg) msg.textContent = ''; wire(); saveDraft(); };
+        rd.readAsText(f); e.target.value = ''; return;
       }
       if (e.target.classList && e.target.classList.contains('mlr-zcsv') && e.target.files && e.target.files[0]) {
         const sec = e.target.closest('.mlr-sbu'), rd = new FileReader();
