@@ -259,8 +259,8 @@
             <div class="field" style="margin:0"><label>Or paste the rows from Excel here (rows from the file also appear here)</label><textarea class="mlr-rtop" data-k="rc_data" rows="4" placeholder="C1001,1200,0,0,0,800,500,0,0">${m === 'recruit' ? esc(it.rc_data || '') : ''}</textarea></div>
             <div class="mlr-rcprev small" style="margin:8px 0 0;padding:8px 10px;background:var(--surface-2,#f1f5f9);border-radius:8px"></div></div>
           <div style="${bx}"><h4 style="${hd}">Step 4. Price of one unit (Tk)</h4>
-            <p class="small muted" style="margin:0 0 6px">If your data shows <b>Amount in taka</b> (the database workbook does), the MMS sets 1 for you. If it shows quantities, the MMS multiplies them by this price to get taka. Example: ACCL Tk 572 for one bag, ARMCL Tk 370 for one CFT. If your table already shows taka, type 1.</p>
-            <div class="field" style="margin:0;max-width:260px"><input type="number" class="mlr-rtop" data-k="rc_price" min="0" step="any" value="${m === 'recruit' ? v('rc_price') : ''}" placeholder="572"></div></div>
+            <p class="small muted" style="margin:0 0 6px"><b>Amount in taka (the database workbook): the MMS fills 1 and locks the box. Do not change it.</b> Only a table of <b>quantities</b> needs a price (for example, ARMCL Tk 370 for one CFT): the MMS multiplies each quantity by it to get taka.</p>
+            <div class="field" style="margin:0;max-width:260px"><input type="number" class="mlr-rtop" data-k="rc_price" min="0" step="any" value="${m === 'recruit' ? v('rc_price') : ''}" placeholder="1"></div></div>
           <div style="${bx}"><h4 style="${hd}">Step 5. Sales from marketing leads (optional)</h4>
             <p class="small muted" style="margin:0 0 6px">Fill this only if you can <b>prove</b> that some sales came from a marketing lead: an app order, a referral, an event enquiry, a coupon. Type the total taka of those sales. <b>Do not include customers who are already in your recruited customers</b>, or they would be counted twice. Example: orders through the IHB app, Tk 12,58,400. If you have no lead record, leave it blank.</p>
             <div class="field" style="margin:0;max-width:260px"><input type="number" class="mlr-rtop" data-k="rc_traced" min="0" step="1" value="${m === 'recruit' ? v('rc_traced') : ''}" placeholder="0"></div></div>
@@ -509,6 +509,16 @@
     const amt = used.every(z => z === 'amount');
     return { csv: lines.join('\n'), customers: codes.size, amount: amt, sheets: need.map(x => by[x.key].name) };
   }
+  /* The sales the MMS already holds for this SBU and month (ACCL sales file). 0 when there is none. */
+  function refSales(sbu, month) {
+    try { return (window.MLR_REG.zoneRows(sbu, month) || []).reduce((a, z) => a + num(z.actual), 0); } catch (e) { return 0; }
+  }
+  /* '' when the table's total is in line with the MMS figure; otherwise a message */
+  function rcSizeCheck(sbu, month, s) {
+    const ref = refSales(sbu, month); if (!(ref > 0) || !(s > 0)) return '';
+    const r = s / ref; if (r >= 0.75 && r <= 1.33) return '';
+    return 'The customer table adds up to ' + fmtBDT(s) + ' BDT, but the MMS holds ' + fmtBDT(ref) + ' BDT of sales for this month (' + (Math.round(r * 100) / 100) + ' times). Check the price of one unit: type 1 when the table shows Amount in taka. Do not multiply taka again.';
+  }
   function rcMonths(month) {
     const [y, m] = String(month).split('-').map(Number), out = [];
     [y, y - 1].forEach(yr => [0, 1, 2, 3].forEach(k => { out.push(new Date(yr, m - 1 - k, 1).toLocaleString('en-GB', { month: 'short', year: 'numeric' })); }));
@@ -623,7 +633,7 @@
         sec.querySelector('.mlr-full').style.display = dOn.checked || rOn.checked ? 'none' : '';
         if (dOn.checked) { tr += num(sec.querySelector('[data-k=direct_revenue]').value); return; }
         if (rOn.checked) {
-          const ri = readSection(sec); sec.querySelector('.mlr-rcprev').innerHTML = ri.recruit.rows ? '<b>' + fmtBDT(ri.recruit.rows) + ' customer rows read.</b>' + (ri.recruit.short ? ' <span style="color:#b45309">' + ri.recruit.short + ' rows have fewer than 9 columns, so last year\'s figures are incomplete for them.</span>' : '') + '<br>' + recruitHtml(ri.recruit, ri.rc_traced) : '<span class="muted">Nothing read yet. Choose the file or paste the rows.</span>';
+          const ri = readSection(sec); sec.querySelector('.mlr-rcprev').innerHTML = ri.recruit.rows ? '<b>' + fmtBDT(ri.recruit.rows) + ' customer rows read.</b>' + (ri.recruit.short ? ' <span style="color:#b45309">' + ri.recruit.short + ' rows have fewer than 9 columns, so last year\'s figures are incomplete for them.</span>' : '') + '<br>' + (rcSizeCheck(sec.dataset.sbu, M.formMonth || reportMonth(), ri.recruit.s) ? '<div style="color:#b91c1c;font-weight:600;margin:4px 0">' + rcSizeCheck(sec.dataset.sbu, M.formMonth || reportMonth(), ri.recruit.s) + '</div>' : '') + recruitHtml(ri.recruit, ri.rc_traced) : '<span class="muted">Nothing read yet. Choose the file or paste the rows.</span>';
           tr += num(ri.recruit.r) + num(ri.rc_traced); return;
         }
       }
@@ -718,6 +728,7 @@
         const rc = it.recruit || {};
         if (!rc.rows) return nm + ': paste or load the customer sales rows.';
         if (!(rc.s > 0)) return nm + ': no customer bought this month in the rows given.';
+        { const sz = rcSizeCheck(it.sbu, M.formMonth || reportMonth(), rc.s); if (sz) return nm + ': ' + sz; }
         if (it.rc_traced !== '' && (isNaN(+it.rc_traced) || num(it.rc_traced) < 0)) return nm + ': traced leads must be a number, 0 or more.';
         if (!/^https?:\/\//i.test(it.romi_link || '')) return nm + ': add the evidence file link (it must start with http).';
         if (!(it.notes || '').trim()) return nm + ': write a note to say which file and months were used.';
@@ -854,14 +865,14 @@
               const r = workbookToTable(await xlsxRead(rd.result), M.formMonth || reportMonth());
               if (r.error) { say(r.error, true); return; }
               sec.querySelector('[data-k=rc_data]').value = r.csv;
-              if (r.amount) { const pr = sec.querySelector('[data-k=rc_price]'); pr.value = '1'; }
+              { const pr = sec.querySelector('[data-k=rc_price]'); if (r.amount) { pr.value = '1'; pr.readOnly = true; pr.style.background = '#f1f5f9'; } else { pr.readOnly = false; pr.style.background = ''; } }
               say('Workbook read: ' + r.customers + ' customers from the sheets ' + r.sheets.join(', ') + '. ' + (r.amount ? 'The Amount column (taka) was used, so the price of one unit is set to 1.' : 'The Quantity column was used: type the price of one unit in step 4.'));
               wire(); saveDraft();
             } catch (err) { say(String(err.message || err), true); }
           };
           rd.readAsArrayBuffer(f); e.target.value = ''; return;
         }
-        rd.onload = () => { sec.querySelector('[data-k=rc_data]').value = rd.result; if (msg) msg.textContent = ''; wire(); saveDraft(); };
+        rd.onload = () => { sec.querySelector('[data-k=rc_data]').value = rd.result; { const pr = sec.querySelector('[data-k=rc_price]'); pr.readOnly = false; pr.style.background = ''; } if (msg) msg.textContent = ''; wire(); saveDraft(); };
         rd.readAsText(f); e.target.value = ''; return;
       }
       if (e.target.classList && e.target.classList.contains('mlr-zcsv') && e.target.files && e.target.files[0]) {
