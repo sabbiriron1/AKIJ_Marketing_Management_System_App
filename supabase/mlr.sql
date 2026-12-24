@@ -100,7 +100,7 @@ alter table public.mlr_reports add column if not exists new_customers  integer c
 alter table public.mlr_reports add column if not exists romi_link      text;            -- detailed ROMI sheet (optional, may come later)
 -- Zone comparison (method 'zones')
 alter table public.mlr_reports drop constraint if exists mlr_reports_method_check;
-alter table public.mlr_reports add constraint mlr_reports_method_check check (method in ('zones','source','share','baseline','traced','direct'));
+alter table public.mlr_reports add constraint mlr_reports_method_check check (method in ('zones','source','share','baseline','traced','direct','recruit'));
 alter table public.mlr_reports add column if not exists zones          jsonb not null default '[]'::jsonb;   -- [{zone, base, actual, active}]
 alter table public.mlr_reports add column if not exists season_idx     numeric(6,3);
 alter table public.mlr_reports add column if not exists zone_grade     text check (zone_grade in ('B','B-','C'));
@@ -474,6 +474,36 @@ begin
       if coalesce(trim(it->>'notes'), '') = '' then raise exception '%: write a note to explain how the revenue was found', v_sbu; end if;
       v_sales := null; v_gp := null; v_est := v_mval; v_traced := 0; v_rev := v_mval; v_spend := 0;
       v_ev := coalesce(v_ev, v_link);
+    elsif v_gate = 'offline' and lower(coalesce(trim(it->>'method'), '')) = 'recruit' then
+      -- Recruitment: A = sales of customers silent for 3 months (attributed), of which proven = above last year's pattern; B = traced leads
+      -- not in A. The totals are kept in zones[0] as {recruit:true, ...}; revenue = A + B; no ROMI.
+      v_none := false;
+      if jsonb_array_length(v_lines) > 0 then raise exception '%: a recruitment entry has no campaign lines', v_sbu; end if;
+      v_method := 'recruit';
+      declare
+        rc jsonb := coalesce(it->'recruit', '{}'::jsonb);
+        v_rs numeric; v_rr numeric; v_ls numeric; v_lr numeric; v_exp numeric; v_prov numeric; v_tr numeric;
+        v_nc integer; v_nr integer;
+      begin
+        begin
+          v_rs := (rc->>'s')::numeric; v_rr := (rc->>'r')::numeric; v_ls := coalesce(nullif(rc->>'s_ly', '')::numeric, 0); v_lr := coalesce(nullif(rc->>'r_ly', '')::numeric, 0);
+          v_nc := coalesce(nullif(rc->>'n_cust', '')::numeric, 0)::integer; v_nr := coalesce(nullif(rc->>'n_rec', '')::numeric, 0)::integer;
+          v_tr := coalesce(nullif(trim(it->>'rc_traced'), '')::numeric, 0);
+        exception when others then raise exception '%: the recruitment figures must be numbers', v_sbu; end;
+        if v_rs is null or v_rs <= 0 then raise exception '%: no customer bought this month in the rows given', v_sbu; end if;
+        if v_rr is null or v_rr < 0 or v_rr > v_rs then raise exception '%: recruited sales must be between 0 and the month''s sales', v_sbu; end if;
+        if v_ls < 0 or v_lr < 0 or v_lr > v_ls then raise exception '%: last year''s recruited sales must be between 0 and last year''s sales', v_sbu; end if;
+        if v_nr < 0 or v_nc < 0 or v_nr > v_nc then raise exception '%: the customer counts are not valid', v_sbu; end if;
+        if v_tr < 0 then raise exception '%: traced leads must be 0 or more', v_sbu; end if;
+        v_exp := case when v_ls > 0 then round(v_lr * v_rs / v_ls, 2) else 0 end;
+        v_prov := case when v_ls > 0 then greatest(round(v_rr - v_exp, 2), 0) else 0 end;
+        v_link := nullif(trim(coalesce(it->>'romi_link', '')), '');
+        if v_link is null or v_link !~* '^https?://' then raise exception '%: add the evidence file link (it must start with http)', v_sbu; end if;
+        if coalesce(trim(it->>'notes'), '') = '' then raise exception '%: write a note to say which file and months were used', v_sbu; end if;
+        v_zs := jsonb_build_array(jsonb_build_object('recruit', true, 's', v_rs, 'r', v_rr, 's_ly', v_ls, 'r_ly', v_lr, 'n_cust', v_nc, 'n_rec', v_nr,
+                  'expected', v_exp, 'proven', v_prov, 'traced', v_tr));
+        v_sales := v_rs; v_gp := null; v_est := v_rr; v_traced := v_tr; v_rev := v_rr + v_tr; v_spend := 0; v_ev := coalesce(v_ev, v_link);
+      end;
     elsif v_gate = 'offline' then
       v_none := false;
       begin

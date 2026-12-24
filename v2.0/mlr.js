@@ -243,6 +243,22 @@
     return `<div class="card mlr-sbu" data-sbu="${esc(it.sbu)}" data-gate="offline" style="padding:14px;margin-bottom:12px">
       <h3 style="margin:0">${esc(sbuLabel(it.sbu))}</h3>
       <label class="check-field" style="margin-top:8px"><input type="checkbox" class="mlr-direct-on"${m === 'direct' ? ' checked' : ''}><span><b>Direct entry</b> — only give the Marketing Led Revenue in BDT, an evidence file link and a note (no campaign details)</span></label>
+      <label class="check-field" style="margin-top:8px"><input type="checkbox" class="mlr-recruit-on"${m === 'recruit' ? ' checked' : ''}><span><b>Recruitment</b> — paste or load the customer sales file (this month, the 3 months before, and the same months last year); the MMS finds the customers recruited this month</span></label>
+      <div class="mlr-recruit" style="margin-top:10px;${m === 'recruit' ? '' : 'display:none'}">
+        <p class="small muted" style="margin:0 0 8px">One row per customer: <b>customer code, this month, 1 month before, 2 months before, 3 months before, same month last year, then its 1, 2 and 3 months before</b> (quantities). A header row is fine. Use customer codes, never names.</p>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px">
+          <div class="field" style="margin:0"><label>Price per unit (BDT; 1 if the file is already in BDT)</label><input type="number" class="mlr-rtop" data-k="rc_price" min="0" step="any" value="${m === 'recruit' ? v('rc_price') : ''}"></div>
+          <div class="field" style="margin:0"><label>Load a CSV file</label><input type="file" class="mlr-rcfile" accept=".csv,.txt"></div>
+        </div>
+        <div class="field" style="margin:10px 0 0"><label>Customer sales rows</label><textarea class="mlr-rtop" data-k="rc_data" rows="5" placeholder="C1001,120,0,0,0,80,60,0,0">${m === 'recruit' ? esc(it.rc_data || '') : ''}</textarea></div>
+        <div class="mlr-rcprev small" style="margin:8px 0;padding:8px 10px;background:var(--surface-2,#f1f5f9);border-radius:8px"></div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px">
+          <div class="field" style="margin:0"><label>B. Traced leads not in the recruits (BDT, optional)</label><input type="number" class="mlr-rtop" data-k="rc_traced" min="0" step="1" value="${m === 'recruit' ? v('rc_traced') : ''}"></div>
+          <div class="field" style="margin:0"><label>Evidence file link</label><input type="url" class="mlr-rtop" data-k="rc_evidence" value="${m === 'recruit' ? v('romi_link') : ''}" placeholder="https://drive.google.com/…"></div>
+        </div>
+        <div class="field" style="margin:10px 0 0"><label>Note: which file, which months, anything unusual</label><textarea class="mlr-rtop" data-k="rc_note" rows="2" maxlength="1000">${m === 'recruit' ? esc(it.notes || '') : ''}</textarea></div>
+        <p class="small muted" style="margin:6px 0 0">Recruited sales are reported as <b>attributed</b> (a count, not proof). The part above last year's pattern is shown as <b>proven</b>. No ROMI is worked out.</p>
+      </div>
       <div class="mlr-direct" style="margin-top:10px;${m === 'direct' ? '' : 'display:none'}">
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px">
           <div class="field" style="margin:0"><label>Marketing Led Revenue (BDT)</label><input type="number" class="mlr-dtop" data-k="direct_revenue" min="0" step="1" value="${m === 'direct' ? v('method_value') : ''}"></div>
@@ -251,7 +267,7 @@
         <div class="field" style="margin:10px 0 0"><label>Note: how this revenue was found</label><textarea class="mlr-dtop" data-k="direct_note" rows="3" maxlength="1000">${m === 'direct' ? esc(it.notes || '') : ''}</textarea></div>
         <p class="small muted" style="margin:6px 0 0">The approver sees these three things. No ROMI is worked out for a direct entry.</p>
       </div>
-      <div class="mlr-full"${m === 'direct' ? ' style="display:none"' : ''}>
+      <div class="mlr-full"${m === 'direct' || m === 'recruit' ? ' style="display:none"' : ''}>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:10px">
         <div class="field" style="margin:0"><label>SBU total sales for the month (BDT)</label><input type="number" class="mlr-top" data-k="total_sales" min="0" step="1" value="${v('total_sales')}"></div>
         <div class="field" style="margin:0"><label>Gross profit %</label><input type="number" class="mlr-top" data-k="gp_pct" min="0" max="100" step="0.1" value="${v('gp_pct')}"></div>
@@ -310,6 +326,13 @@
         const dv = k => (sec.querySelector('[data-k=' + k + ']') || { value: '' }).value.trim();
         it.method = 'direct'; it.method_value = dv('direct_revenue'); it.romi_link = dv('direct_evidence'); it.notes = dv('direct_note');
         it.total_sales = ''; it.gp_pct = ''; it.new_customers = ''; it.zones = []; it.season_idx = ''; it.lines = [];
+        return it;
+      }
+      if (off && sec.querySelector('.mlr-recruit-on') && sec.querySelector('.mlr-recruit-on').checked) {   /* recruitment: customer sales file */
+        const rv = k => (sec.querySelector('[data-k=' + k + ']') || { value: '' }).value.trim();
+        it.method = 'recruit'; it.rc_price = rv('rc_price'); it.rc_data = (sec.querySelector('[data-k=rc_data]') || { value: '' }).value; it.rc_traced = rv('rc_traced');
+        it.romi_link = rv('rc_evidence'); it.notes = rv('rc_note'); it.recruit = recruitCalc(it.rc_data, it.rc_price);
+        it.method_value = ''; it.total_sales = it.recruit.s; it.gp_pct = ''; it.new_customers = ''; it.zones = []; it.season_idx = ''; it.lines = [];
         return it;
       }
       if (off) {
@@ -401,15 +424,41 @@
       </div>
       <div class="small mlr-zsum" style="margin-top:6px"></div></div>`;
   }
+  /* Recruitment: customers who bought this month and nothing in the 3 months before. Text rows: code, m0, m1, m2, m3, ly0, ly1, ly2, ly3 (quantities) */
+  function recruitCalc(text, price) {
+    const P = num(price) > 0 ? num(price) : 1, cur = new Map(), ly = new Map();
+    let rows = 0;
+    String(text || '').split(/\r?\n/).forEach(line => {
+      const c = line.split(/[,\t;]/).map(x => x.trim().replace(/^"|"$/g, ''));
+      if (c.length < 5) return;
+      const n = k => { const x = parseFloat(String(c[k] == null ? '' : c[k]).replace(/,/g, '')); return isFinite(x) ? x : 0; };
+      if (!c[0] || isNaN(parseFloat(String(c[1]).replace(/,/g, '')))) return;   /* header or blank row */
+      rows++;
+      const a = cur.get(c[0]) || [0, 0, 0, 0]; for (let i = 0; i < 4; i++) a[i] += n(1 + i); cur.set(c[0], a);
+      if (c.length >= 9) { const b = ly.get(c[0]) || [0, 0, 0, 0]; for (let i = 0; i < 4; i++) b[i] += n(5 + i); ly.set(c[0], b); }
+    });
+    const agg = m => { let s0 = 0, r0 = 0, nr = 0, nc = 0; m.forEach(a => { if (a[0] > 0) { s0 += a[0]; nc++; if (a[1] <= 0 && a[2] <= 0 && a[3] <= 0) { r0 += a[0]; nr++; } } }); return { s: s0 * P, r: r0 * P, nr, nc }; };
+    const c = agg(cur), l = agg(ly);
+    const expected = l.s > 0 ? l.r * c.s / l.s : 0;
+    return { rows, s: Math.round(c.s), r: Math.round(c.r), n_cust: c.nc, n_rec: c.nr, s_ly: Math.round(l.s), r_ly: Math.round(l.r), n_cust_ly: l.nc, n_rec_ly: l.nr, expected: Math.round(expected), proven: l.s > 0 ? Math.max(Math.round(c.r - expected), 0) : 0 };
+  }
+  function recruitHtml(rc, traced) {
+    const t = num(traced), pc = x => rc.s > 0 ? ' (' + (Math.round(x / rc.s * 1000) / 10) + '% of sales)' : '';
+    return `<div class="small"><b>A. Recruited sales (attributed):</b> ${fmtBDT(rc.r)} BDT${pc(rc.r)} — ${fmtBDT(rc.n_rec)} of ${fmtBDT(rc.n_cust)} customers had no purchase in the 3 months before.<br>
+      <b>Same month last year:</b> ${fmtBDT(rc.r_ly)} BDT of ${fmtBDT(rc.s_ly)} sales → expected this year ${fmtBDT(rc.expected)} BDT.<br>
+      <b>Of which proven</b> (above the usual pattern): ${fmtBDT(rc.proven)} BDT — shown inside A, never added again.<br>
+      <b>B. Traced leads not in A:</b> ${fmtBDT(t)} BDT<br>
+      <b>Marketing Led Revenue = A + B = ${fmtBDT(num(rc.r) + t)} BDT</b></div>`;
+  }
   /* The Offline gate calculation (the database repeats it on submit) */
   function calcOffline(it) {
     const sales = num(it.total_sales), gp = num(it.gp_pct) / 100, mv = num(it.method_value), credit = num((M.settings || {}).credit_pct || 60);
     const traced = it.lines.reduce((a, l) => a + num(l.revenue), 0);
     const zc = it.method === 'zones' ? zoneCalc(it) : null;
-    const est = it.method === 'direct' ? mv : zc ? zc.est : it.method === 'source' ? mv * credit / 100 : it.method === 'share' ? sales * mv / 100 : it.method === 'baseline' ? Math.max(sales - mv, 0) : 0;
-    const revenue = Math.max(est, traced);
+    const est = it.method === 'direct' ? mv : it.method === 'recruit' ? num((it.recruit || {}).r) : zc ? zc.est : it.method === 'source' ? mv * credit / 100 : it.method === 'share' ? sales * mv / 100 : it.method === 'baseline' ? Math.max(sales - mv, 0) : 0;
+    const revenue = it.method === 'recruit' ? est + num(it.rc_traced) : Math.max(est, traced);
     const costNew = it.lines.reduce((a, l) => a + (num(l.spend) + num(l.effort)) / Math.max(1, Math.round(num(l.months) || 1)), 0);
-    const carried = it.method === 'direct' ? 0 : num((calcRow(it.sbu) || {}).cost_carried);
+    const carried = it.method === 'direct' || it.method === 'recruit' ? 0 : num((calcRow(it.sbu) || {}).cost_carried);
     const cost = costNew + carried, profit = revenue * gp;
     const romi = cost > 0 ? (profit - cost) / cost * 100 : null;
     const bar = num((M.settings || {}).profit_bar_pct == null ? 20 : M.settings.profit_bar_pct);
@@ -471,11 +520,16 @@
   function updateSums(box) {
     let tr = 0, ts = 0;
     $$('.mlr-sbu', box).forEach(sec => {
-      const dOn = sec.querySelector('.mlr-direct-on');
-      if (dOn) {
+      const dOn = sec.querySelector('.mlr-direct-on'), rOn = sec.querySelector('.mlr-recruit-on');
+      if (dOn && rOn) {
         sec.querySelector('.mlr-direct').style.display = dOn.checked ? '' : 'none';
-        sec.querySelector('.mlr-full').style.display = dOn.checked ? 'none' : '';
+        sec.querySelector('.mlr-recruit').style.display = rOn.checked ? '' : 'none';
+        sec.querySelector('.mlr-full').style.display = dOn.checked || rOn.checked ? 'none' : '';
         if (dOn.checked) { tr += num(sec.querySelector('[data-k=direct_revenue]').value); return; }
+        if (rOn.checked) {
+          const ri = readSection(sec); sec.querySelector('.mlr-rcprev').innerHTML = ri.recruit.rows ? recruitHtml(ri.recruit, ri.rc_traced) : '<span class="muted">Waiting for the customer sales rows…</span>';
+          tr += num(ri.recruit.r) + num(ri.rc_traced); return;
+        }
       }
       if (sec.dataset.gate === 'offline') {
         let it = readSection(sec);
@@ -541,7 +595,7 @@
     if (!items.length) return 'Choose at least one SBU.';
     for (const it of items) {
       const nm = sbuLabel(it.sbu);
-      if (gate === 'offline' && it.method !== 'direct' && !regOn(it.sbu)) return nm + ': set up the Demarcation Register first (Brand → Demarcation Register).';
+      if (gate === 'offline' && it.method !== 'direct' && it.method !== 'recruit' && !regOn(it.sbu)) return nm + ': set up the Demarcation Register first (Brand → Demarcation Register).';
       let rev = 0;
       for (const l of it.lines) {
         if (!l.activity) return nm + ': every ' + (gate === 'offline' ? 'campaign' : 'activity') + ' needs a name.';
@@ -562,6 +616,15 @@
       }
       if (gate !== 'offline') {
         if (!it.no_revenue && rev <= 0) return nm + ': add the activities that brought revenue, or tick “No marketing-led revenue this month”.';
+        continue;
+      }
+      if (it.method === 'recruit') {
+        const rc = it.recruit || {};
+        if (!rc.rows) return nm + ': paste or load the customer sales rows.';
+        if (!(rc.s > 0)) return nm + ': no customer bought this month in the rows given.';
+        if (it.rc_traced !== '' && (isNaN(+it.rc_traced) || num(it.rc_traced) < 0)) return nm + ': traced leads must be a number, 0 or more.';
+        if (!/^https?:\/\//i.test(it.romi_link || '')) return nm + ': add the evidence file link (it must start with http).';
+        if (!(it.notes || '').trim()) return nm + ': write a note to say which file and months were used.';
         continue;
       }
       if (it.method === 'direct') {
@@ -637,7 +700,7 @@
         const fresh = regLines(it.sbu, month), old = it.lines || [];
         it.lines = fresh.map(l => { const o = old.find(x => x.reg === l.reg); if (o && o.spend !== '' && o.spend != null) l.spend = o.spend; return l; });
         if (!(it.zones || []).length) it.zones = window.MLR_REG.zoneRows(it.sbu, month);
-        if (it.method !== 'direct') it.method = 'zones';
+        if (it.method !== 'direct' && it.method !== 'recruit') it.method = 'zones';
         const tot = (it.zones || []).reduce((a, z) => a + num(z.actual), 0);
         if ((it.total_sales === '' || it.total_sales == null) && tot > 0) it.total_sales = tot;
       });
@@ -684,6 +747,14 @@
     const wire = () => updateSums(box);
     box.addEventListener('input', () => { wire(); saveDraft(); });
     box.addEventListener('change', e => {
+      if (e.target.classList && (e.target.classList.contains('mlr-direct-on') || e.target.classList.contains('mlr-recruit-on')) && e.target.checked) {
+        const o = e.target.closest('.mlr-sbu').querySelector(e.target.classList.contains('mlr-direct-on') ? '.mlr-recruit-on' : '.mlr-direct-on'); if (o) o.checked = false; wire();
+      }
+      if (e.target.classList && e.target.classList.contains('mlr-rcfile') && e.target.files && e.target.files[0]) {
+        const sec = e.target.closest('.mlr-sbu'), rd = new FileReader();
+        rd.onload = () => { sec.querySelector('[data-k=rc_data]').value = rd.result; wire(); saveDraft(); };
+        rd.readAsText(e.target.files[0]); e.target.value = ''; return;
+      }
       if (e.target.classList && e.target.classList.contains('mlr-zcsv') && e.target.files && e.target.files[0]) {
         const sec = e.target.closest('.mlr-sbu'), rd = new FileReader();
         rd.onload = () => { zoneCsvLoad(sec, rd.result); wire(); saveDraft(); };
@@ -759,7 +830,7 @@
       if (bad) { const it0 = items2.find(i => bad.indexOf(sbuLabel(i.sbu)) === 0) || items2[0]; toast(window.MLR_REG && it0 ? swUnit(bad, MLR_REG.unit(it0.sbu)) : bad, 'warning'); return; }
       const btn = $('#mlrSend', box);
       btn.disabled = true;
-      const r = await cloud.sb.rpc('mlr_submit', { p_month: month, p_items: items2, p_prev: prev ? prev.id : null });
+      const r = await cloud.sb.rpc('mlr_submit', { p_month: month, p_items: items2.map(i => { const o = Object.assign({}, i); delete o.rc_data; return o; }), p_prev: prev ? prev.id : null });
       btn.disabled = false;
       if (r.error) { toast(errMsg(r.error), 'danger'); return; }
       try { localStorage.removeItem(draftKey(month)); } catch (e) { /* ignore */ }
@@ -774,6 +845,13 @@
 
   /* The Offline gate calculation as saved, for the report view */
   function offlineView(x) {
+    if (x.method === 'recruit') {
+      const z = (x.zones || [])[0] || {};
+      const rc = { r: num(x.est_revenue), s: num(x.total_sales), n_rec: z.n_rec, n_cust: z.n_cust, r_ly: z.r_ly, s_ly: z.s_ly, expected: z.expected, proven: z.proven };
+      return `<p class="small muted">Recruitment: customers who bought this month and nothing in the 3 months before. Attributed (a count, not proof). No ROMI is worked out.</p>
+        <div style="background:var(--surface-2, #f1f5f9);border-radius:10px;padding:10px 12px;margin:6px 0">${recruitHtml(rc, x.traced_revenue)}</div>
+        <p class="small mt-8">Evidence file: ${x.romi_link ? linkify(x.romi_link) : '<span class="muted">none</span>'}</p>`;
+    }
     if (x.method === 'direct') return `<p class="small muted">Direct entry: only the revenue, an evidence link and a note were given. No ROMI is worked out.</p>
       <p class="mt-8"><b>Marketing Led Revenue:</b> ${fmtBDT(x.revenue)} BDT</p>
       <p class="small mt-8">Evidence file: ${x.romi_link ? linkify(x.romi_link) : '<span class="muted">none</span>'}</p>`;
@@ -891,7 +969,7 @@
     /* Offline gate ROMI (cost spread over the months each campaign keeps working) */
     const calc = M.calcFor === month ? M.calc : [];
     const tone = v => v === 'Profitable' ? 'success' : v === 'Break-even' || v === 'No marketing cost' || v === 'No report yet' ? 'neutral' : 'warning';
-    const methodShort = { zones: 'Zone comparison', source: 'Customer source', share: 'Share from SP', baseline: 'Without marketing', traced: 'Traced only', direct: 'Direct entry' };
+    const methodShort = { zones: 'Zone comparison', source: 'Customer source', share: 'Share from SP', baseline: 'Without marketing', traced: 'Traced only', direct: 'Direct entry', recruit: 'Recruitment' };
     const romiCard = calc.length ? `<div class="card mt-16"><div class="card-head"><div><h3>Offline gate ROMI — ${esc(monthLabel(month))}</h3>
         <p class="card-sub">Worked out from the Brand Custodians' inputs: revenue = the larger of the method's estimate and the revenue traced to campaigns; cost = this month's share of every offline campaign still running (spend + staff effort ÷ months it keeps working); ROMI = (revenue × gross profit % − cost) ÷ cost. “Profitable” needs ${fmtBDT((M.settings || {}).profit_bar_pct == null ? 20 : M.settings.profit_bar_pct)}% or more.</p></div></div>
       <div class="table-wrap flat"><table class="data-table"><thead><tr><th>SBU</th><th>Method</th><th class="num">Total sales</th><th class="num">Estimate</th><th class="num">Traced</th><th class="num">Offline revenue</th><th class="num">Cost this month</th><th class="num">Gross profit</th><th class="num">ROMI</th><th>Verdict</th><th>ROMI sheet</th></tr></thead><tbody>
