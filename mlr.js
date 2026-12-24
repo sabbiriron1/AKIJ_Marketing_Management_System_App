@@ -243,21 +243,30 @@
     return `<div class="card mlr-sbu" data-sbu="${esc(it.sbu)}" data-gate="offline" style="padding:14px;margin-bottom:12px">
       <h3 style="margin:0">${esc(sbuLabel(it.sbu))}</h3>
       <label class="check-field" style="margin-top:8px"><input type="checkbox" class="mlr-direct-on"${m === 'direct' ? ' checked' : ''}><span><b>Direct entry</b> — only give the Marketing Led Revenue in BDT, an evidence file link and a note (no campaign details)</span></label>
-      <label class="check-field" style="margin-top:8px"><input type="checkbox" class="mlr-recruit-on"${m === 'recruit' ? ' checked' : ''}><span><b>Recruitment</b> — paste or load the customer sales file (this month, the 3 months before, and the same months last year); the MMS finds the customers recruited this month</span></label>
+      <label class="check-field" style="margin-top:8px"><input type="checkbox" class="mlr-recruit-on"${m === 'recruit' ? ' checked' : ''}><span><b>Recruitment</b> — report from a customer sales table: the MMS finds the new and won-back customers of the month</span></label>
       <div class="mlr-recruit" style="margin-top:10px;${m === 'recruit' ? '' : 'display:none'}">
-        <p class="small muted" style="margin:0 0 8px">The <b>customer sales table</b> has one row per customer, with the quantity bought in 8 months. Columns: <b>customer code, this month, 1 month before, 2 months before, 3 months before, same month last year, then its 1, 2 and 3 months before</b> (quantities). A header row is fine. Use customer codes, never names. <b>Price of one unit:</b> ACCL Tk 572 a bag, ARMCL Tk 370 a CFT; type 1 if your file already shows taka. <b>B:</b> total Tk of sales from customers you can prove came from a marketing lead (app order, referral, event enquiry) who are not among the recruits; leave blank if none.</p>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px">
-          <div class="field" style="margin:0"><label>Price of one unit (Tk): the file shows quantities (bags or CFT) and the MMS turns them into taka</label><input type="number" class="mlr-rtop" data-k="rc_price" min="0" step="any" value="${m === 'recruit' ? v('rc_price') : ''}"></div>
-          <div class="field" style="margin:0"><label>Option 1: choose your customer sales file (Excel saved as CSV)</label><input type="file" class="mlr-rcfile" accept=".csv,.txt"></div>
-        </div>
-        <div class="field" style="margin:10px 0 0"><label>Option 2: paste the table from Excel here (the rows from option 1 also appear here)</label><textarea class="mlr-rtop" data-k="rc_data" rows="5" placeholder="C1001,120,0,0,0,80,60,0,0">${m === 'recruit' ? esc(it.rc_data || '') : ''}</textarea></div>
-        <div class="mlr-rcprev small" style="margin:8px 0;padding:8px 10px;background:var(--surface-2,#f1f5f9);border-radius:8px"></div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px">
-          <div class="field" style="margin:0"><label>B. Sales from marketing leads you can trace, not already in the recruits (Tk, optional)</label><input type="number" class="mlr-rtop" data-k="rc_traced" min="0" step="1" value="${m === 'recruit' ? v('rc_traced') : ''}"></div>
-          <div class="field" style="margin:0"><label>Evidence file link</label><input type="url" class="mlr-rtop" data-k="rc_evidence" value="${m === 'recruit' ? v('romi_link') : ''}" placeholder="https://drive.google.com/…"></div>
-        </div>
-        <div class="field" style="margin:10px 0 0"><label>Note: which file, which months, anything unusual</label><textarea class="mlr-rtop" data-k="rc_note" rows="2" maxlength="1000">${m === 'recruit' ? esc(it.notes || '') : ''}</textarea></div>
-        <p class="small muted" style="margin:6px 0 0">Recruited sales are reported as <b>attributed</b> (a count, not proof). The part above last year's pattern is shown as <b>proven</b>. No ROMI is worked out.</p>
+        ${(() => { const mm = rcMonths(M.formMonth || reportMonth()), bx = 'border:1px solid var(--border,#e2e8f0);border-radius:10px;padding:10px 12px;margin:0 0 10px;background:var(--surface,#fff)', hd = 'margin:0 0 4px;font-size:14px';
+          return `<div style="${bx}"><h4 style="${hd}">Step 1. Get the template</h4>
+            <p class="small muted" style="margin:0 0 6px">One Excel sheet, one row per customer. The template has the right column headings for ${esc(monthLabel(M.formMonth || reportMonth()))}.</p>
+            <button type="button" class="btn sm mlr-rctemplate">Download the template (CSV)</button></div>
+          <div style="${bx}"><h4 style="${hd}">Step 2. Fill it in Excel</h4>
+            <table class="small" style="border-collapse:collapse;margin:4px 0"><tr style="background:var(--surface-2,#f1f5f9)"><th style="padding:3px 8px;text-align:left">customer_code</th>${mm.map((x, i) => `<th style="padding:3px 8px;text-align:right">${esc(x)}${i === 0 ? '<br>(this month)' : i === 4 ? '<br>(last year)' : ''}</th>`).join('')}</tr>
+              <tr><td style="padding:3px 8px">C1001</td><td style="padding:3px 8px;text-align:right">1200</td><td style="padding:3px 8px;text-align:right">0</td><td style="padding:3px 8px;text-align:right">0</td><td style="padding:3px 8px;text-align:right">0</td><td style="padding:3px 8px;text-align:right">800</td><td style="padding:3px 8px;text-align:right">500</td><td style="padding:3px 8px;text-align:right">0</td><td style="padding:3px 8px;text-align:right">0</td></tr></table>
+            <ul class="small muted" style="margin:4px 0 0 18px;padding:0"><li>One row for each customer who bought in any of these 8 months.</li><li>Type the <b>quantity</b> (bags, CFT or tons). Type <b>0</b> for a month with no purchase.</li><li>Use the <b>customer code</b>, never the name.</li><li>The example row is a customer who bought 1200 this month and nothing in the 3 months before: the MMS counts that customer as <b>recruited</b>.</li></ul></div>
+          <div style="${bx}"><h4 style="${hd}">Step 3. Give the file to the MMS (choose one)</h4>
+            <div class="field" style="margin:0 0 8px"><label>Choose the file (CSV)</label><input type="file" class="mlr-rcfile" accept=".csv,.txt"></div>
+            <div class="field" style="margin:0"><label>Or paste the rows from Excel here (rows from the file also appear here)</label><textarea class="mlr-rtop" data-k="rc_data" rows="4" placeholder="C1001,1200,0,0,0,800,500,0,0">${m === 'recruit' ? esc(it.rc_data || '') : ''}</textarea></div>
+            <div class="mlr-rcprev small" style="margin:8px 0 0;padding:8px 10px;background:var(--surface-2,#f1f5f9);border-radius:8px"></div></div>
+          <div style="${bx}"><h4 style="${hd}">Step 4. Price of one unit (Tk)</h4>
+            <p class="small muted" style="margin:0 0 6px">Your table has quantities. The MMS multiplies them by this price to get taka. Example: ACCL Tk 572 for one bag, ARMCL Tk 370 for one CFT. If your table already shows taka, type 1.</p>
+            <div class="field" style="margin:0;max-width:260px"><input type="number" class="mlr-rtop" data-k="rc_price" min="0" step="any" value="${m === 'recruit' ? v('rc_price') : ''}" placeholder="572"></div></div>
+          <div style="${bx}"><h4 style="${hd}">Step 5. Sales from marketing leads (optional)</h4>
+            <p class="small muted" style="margin:0 0 6px">Fill this only if you can <b>prove</b> that some sales came from a marketing lead: an app order, a referral, an event enquiry, a coupon. Type the total taka of those sales. <b>Do not include customers who are already in your recruited customers</b>, or they would be counted twice. Example: orders through the IHB app, Tk 12,58,400. If you have no lead record, leave it blank.</p>
+            <div class="field" style="margin:0;max-width:260px"><input type="number" class="mlr-rtop" data-k="rc_traced" min="0" step="1" value="${m === 'recruit' ? v('rc_traced') : ''}" placeholder="0"></div></div>
+          <div style="${bx}"><h4 style="${hd}">Step 6. Evidence and note</h4>
+            <div class="field" style="margin:0 0 8px"><label>Link to your files (the customer table and any lead record)</label><input type="url" class="mlr-rtop" data-k="rc_evidence" value="${m === 'recruit' ? v('romi_link') : ''}" placeholder="https://drive.google.com/…"></div>
+            <div class="field" style="margin:0"><label>Note: where the table comes from and anything unusual</label><textarea class="mlr-rtop" data-k="rc_note" rows="2" maxlength="1000">${m === 'recruit' ? esc(it.notes || '') : ''}</textarea></div></div>`; })()}
+        <p class="small muted" style="margin:0">Recruited sales are reported as <b>attributed</b> (a count, not proof). The part above last year's pattern is shown as <b>proven</b>. No ROMI is worked out.</p>
       </div>
       <div class="mlr-direct" style="margin-top:10px;${m === 'direct' ? '' : 'display:none'}">
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px">
@@ -424,23 +433,35 @@
       </div>
       <div class="small mlr-zsum" style="margin-top:6px"></div></div>`;
   }
+  /* the eight month names of the customer sales table, for the report month */
+  function rcMonths(month) {
+    const [y, m] = String(month).split('-').map(Number), out = [];
+    [y, y - 1].forEach(yr => [0, 1, 2, 3].forEach(k => { out.push(new Date(yr, m - 1 - k, 1).toLocaleString('en-GB', { month: 'short', year: 'numeric' })); }));
+    return out;
+  }
+  function rcTemplate(sbu, month) {
+    const mm = rcMonths(month), head = ['customer_code'].concat(mm.map((x, i) => x + (i === 0 ? ' this month' : i === 4 ? ' same month last year' : '')));
+    const csv = head.join(',') + '\n';
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+    a.download = 'customer_sales_template_' + sbu + '_' + String(month).slice(0, 7) + '.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
   /* Recruitment: customers who bought this month and nothing in the 3 months before. Text rows: code, m0, m1, m2, m3, ly0, ly1, ly2, ly3 (quantities) */
   function recruitCalc(text, price) {
     const P = num(price) > 0 ? num(price) : 1, cur = new Map(), ly = new Map();
-    let rows = 0;
+    let rows = 0, short = 0;
     String(text || '').split(/\r?\n/).forEach(line => {
       const c = line.split(/[,\t;]/).map(x => x.trim().replace(/^"|"$/g, ''));
       if (c.length < 5) return;
       const n = k => { const x = parseFloat(String(c[k] == null ? '' : c[k]).replace(/,/g, '')); return isFinite(x) ? x : 0; };
       if (!c[0] || isNaN(parseFloat(String(c[1]).replace(/,/g, '')))) return;   /* header or blank row */
-      rows++;
+      rows++; if (c.length < 9) short++;
       const a = cur.get(c[0]) || [0, 0, 0, 0]; for (let i = 0; i < 4; i++) a[i] += n(1 + i); cur.set(c[0], a);
       if (c.length >= 9) { const b = ly.get(c[0]) || [0, 0, 0, 0]; for (let i = 0; i < 4; i++) b[i] += n(5 + i); ly.set(c[0], b); }
     });
     const agg = m => { let s0 = 0, r0 = 0, nr = 0, nc = 0; m.forEach(a => { if (a[0] > 0) { s0 += a[0]; nc++; if (a[1] <= 0 && a[2] <= 0 && a[3] <= 0) { r0 += a[0]; nr++; } } }); return { s: s0 * P, r: r0 * P, nr, nc }; };
     const c = agg(cur), l = agg(ly);
     const expected = l.s > 0 ? l.r * c.s / l.s : 0;
-    return { rows, s: Math.round(c.s), r: Math.round(c.r), n_cust: c.nc, n_rec: c.nr, s_ly: Math.round(l.s), r_ly: Math.round(l.r), n_cust_ly: l.nc, n_rec_ly: l.nr, expected: Math.round(expected), proven: l.s > 0 ? Math.max(Math.round(c.r - expected), 0) : 0 };
+    return { rows, short, s: Math.round(c.s), r: Math.round(c.r), n_cust: c.nc, n_rec: c.nr, s_ly: Math.round(l.s), r_ly: Math.round(l.r), n_cust_ly: l.nc, n_rec_ly: l.nr, expected: Math.round(expected), proven: l.s > 0 ? Math.max(Math.round(c.r - expected), 0) : 0 };
   }
   function recruitHtml(rc, traced) {
     const t = num(traced), pc = x => rc.s > 0 ? ' (' + (Math.round(x / rc.s * 1000) / 10) + '% of sales)' : '';
@@ -527,7 +548,7 @@
         sec.querySelector('.mlr-full').style.display = dOn.checked || rOn.checked ? 'none' : '';
         if (dOn.checked) { tr += num(sec.querySelector('[data-k=direct_revenue]').value); return; }
         if (rOn.checked) {
-          const ri = readSection(sec); sec.querySelector('.mlr-rcprev').innerHTML = ri.recruit.rows ? recruitHtml(ri.recruit, ri.rc_traced) : '<span class="muted">Waiting for the customer sales rows…</span>';
+          const ri = readSection(sec); sec.querySelector('.mlr-rcprev').innerHTML = ri.recruit.rows ? '<b>' + fmtBDT(ri.recruit.rows) + ' customer rows read.</b>' + (ri.recruit.short ? ' <span style="color:#b45309">' + ri.recruit.short + ' rows have fewer than 9 columns, so last year\'s figures are incomplete for them.</span>' : '') + '<br>' + recruitHtml(ri.recruit, ri.rc_traced) : '<span class="muted">Nothing read yet. Choose the file or paste the rows.</span>';
           tr += num(ri.recruit.r) + num(ri.rc_traced); return;
         }
       }
@@ -785,6 +806,7 @@
       wire(); saveDraft();
     });
     box.addEventListener('click', e => {
+      if (e.target.closest('.mlr-rctemplate')) { rcTemplate(e.target.closest('.mlr-sbu').dataset.sbu, M.formMonth || reportMonth()); return; }
       const zt = e.target.closest('.mlr-zcsvt');
       if (zt) { zoneCsvTemplate(zt.closest('.mlr-sbu'), month); return; }
       const zload = e.target.closest('.mlr-zload');
