@@ -1574,6 +1574,7 @@ html, body { overscroll-behavior-y: contain; }
 .arch-out rect { stroke-width: 2; transition: all .25s; }
 .arch-out.success rect { fill: var(--success-soft); stroke: var(--success); } .arch-out.info rect { fill: var(--info-soft); stroke: var(--info); } .arch-out.purple rect { fill: var(--purple-soft); stroke: var(--purple); }
 .arch-out .t1 { font-size: 14px; font-weight: 700; fill: var(--text); } .arch-out .t3 { font-size: 14px; font-weight: 700; letter-spacing: .02em; }
+.arch-out .t4 { font-size: 11px; font-weight: 700; fill: var(--text-2); text-decoration: underline; }
 .arch-out.success .t3 { fill: var(--success); } .arch-out.info .t3 { fill: var(--info); } .arch-out.purple .t3 { fill: var(--purple); } .arch-out .t2 { font-size: 12px; fill: var(--text-2); }
 .arch-out.on rect, .arch-out:hover rect { stroke-width: 3.4; filter: drop-shadow(0 6px 14px rgba(15,23,42,.18)); }
 .arch-out:focus { outline: none; } .arch-out:focus-visible rect { stroke-width: 4; }
@@ -12859,17 +12860,17 @@ function archEngineSvg() {
     nodes += `<g class="arch-fn" style="--c:${c}"><rect x="18" y="${y - 15}" width="196" height="30" rx="15"/><circle cx="9" cy="${y}" r="5"/><text x="116" y="${y + 4.5}" text-anchor="middle">${esc(short(f))}</text></g>`;
   });
   outs.forEach(([k, y], i) => {
-    const o = ARCH_OBJ[k];
+    const o = ARCH_OBJ[k], sys = k === 'revenue';   /* this card opens its own system architecture */
     const d1 = `M${core.x + 92} ${core.y} C 690 ${core.y}, 700 ${y}, 770 ${y}`;
     const d2 = `M990 ${y} C 1030 ${y}, 1040 ${core.y}, 1070 ${core.y}`;
     paths += `<path class="arch-link ${o.tone}" d="${d1}"/><path class="arch-link ${o.tone}" d="${d2}"/>`;
     dots += `<circle class="arch-dot ${o.tone}" r="4.4"><animateMotion dur="2.4s" begin="-${(i * 0.8).toFixed(2)}s" repeatCount="indefinite" path="${d1}"/></circle>` +
       `<circle class="arch-dot ${o.tone}" r="4"><animateMotion dur="1.8s" begin="-${(i * 0.6).toFixed(2)}s" repeatCount="indefinite" path="${d2}"/></circle>`;
-    nodes += `<g class="arch-out ${o.tone}${ARCH.pick === k ? ' on' : ''}" data-action="arch-pick" data-key="${k}" role="button" tabindex="0" aria-label="${esc(o.label)}">
+    nodes += `<g class="arch-out ${o.tone}${ARCH.pick === k ? ' on' : ''}" ${sys ? 'data-action="arch-system" data-sys="mlr"' : 'data-action="arch-pick"'} data-key="${k}" role="button" tabindex="0" aria-label="${esc(o.label)}${sys ? ': open its system architecture' : ''}">
       <rect x="770" y="${y - 34}" width="220" height="68" rx="16"/>
-      <title>${esc(archBoxFigure(k).tip)} · tap to explain</title>
-      <text x="880" y="${y - 7}" text-anchor="middle" class="t1">${esc(o.label)}</text>
-      <text x="880" y="${y + 17}" text-anchor="middle" class="t3">${esc(archBoxFigure(k).text)}</text></g>`;
+      <title>${esc(archBoxFigure(k).tip)} · ${sys ? 'tap to see its system architecture' : 'tap to explain'}</title>
+      <text x="880" y="${y - (sys ? 13 : 7)}" text-anchor="middle" class="t1">${esc(o.label)}</text>
+      <text x="880" y="${y + (sys ? 6 : 17)}" text-anchor="middle" class="t3">${esc(archBoxFigure(k).text)}</text>${sys ? `<text x="880" y="${y + 25}" text-anchor="middle" class="t4">System architecture ›</text>` : ''}</g>`;
   });
   return `<svg class="arch-engine" viewBox="0 0 1180 ${H}" role="img" aria-label="Nine marketing functions feed the Marketing Management System, which drives Marketing Led Revenue, Market Share and Brand Equity, reported to the MD">
     ${paths}${dots}${nodes}
@@ -13283,7 +13284,9 @@ function archSystemPop(view, sys) {
             <div class="arch-sys-wrap">${archFlowSvg(key)}</div>
           </section>
         </div>
-        <div class="modal-foot"><button type="button" class="btn" data-action="close-modal">Close</button></div>
+        <div class="modal-foot"><button type="button" class="btn" data-action="close-modal">Close</button>${key === 'mlr' ? `
+          <button type="button" class="btn" data-action="arch-pick" data-key="revenue">${icon('target', 15)}<span>What it means</span></button>
+          <button type="button" class="btn primary" data-action="arch-figures" data-key="revenue">${icon('chart', 15)}<span>See the figures</span></button>` : ''}</div>
       </div>
     </div>`;
   document.body.classList.add('modal-open');
@@ -13579,7 +13582,7 @@ document.addEventListener('keydown', e => {
   if (document.body.classList.contains('modal-open')) return;
   if (t && (t.isContentEditable || /^(input|textarea|select)$/i.test(t.tagName) && t.type !== 'range')) return;
   if ((e.key === 'Enter' || e.key === ' ') && t && t.dataset && t.dataset.action === 'arch-pick' && t.tagName.toLowerCase() === 'g') { e.preventDefault(); archPick(t.dataset.key); return; }
-  if ((e.key === 'Enter' || e.key === ' ') && t && t.dataset && t.dataset.action === 'arch-system' && t.tagName.toLowerCase() === 'g') { e.preventDefault(); archSystemPop(); return; }
+  if ((e.key === 'Enter' || e.key === ' ') && t && t.dataset && t.dataset.action === 'arch-system' && t.tagName.toLowerCase() === 'g') { e.preventDefault(); archSystemPop('', t.dataset.sys); return; }
   if (e.key === 'Escape' && document.body.classList.contains('arch-present')) { archPresent(false); return; }
   if (!document.body.classList.contains('arch-present') || (t && t.type === 'range')) return;
   if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
