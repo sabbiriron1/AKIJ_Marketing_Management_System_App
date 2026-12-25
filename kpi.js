@@ -935,7 +935,8 @@
     if (!s.loaded && !s.busy && !s.err) setTimeout(() => loadMs(s.month || msMonths()[0]), 0);
     if (K.init.kpis && !K.hist.data && !K.hist.busy && !K.hist.err) setTimeout(loadHist, 0);
     if (s.err) return errBox(s.err, 'kpim-ms-reload');
-    if (s.busy || !s.loaded) return loadingBox('Working out your monthly score…');
+    /* wait for the KPI reports too, so the score is not shown without its largest part */
+    if (s.busy || !s.loaded || (K.init.kpis && !K.hist.data && !K.hist.err)) return loadingBox('Working out your monthly score…');
     const c = msCalc();
     const pick = `<select class="input filter-select" data-kpim-change="ms-month" aria-label="Month">${msMonths().map(x => `<option value="${x}"${x === s.month ? ' selected' : ''}>${esc(mLabel(x))}</option>`).join('')}</select>`;
     const tone = c.total == null ? '' : c.total >= 80 ? 'success' : c.total >= 50 ? '' : 'danger';
