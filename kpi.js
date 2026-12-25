@@ -145,6 +145,21 @@
       if (r.error) throw new Error(r.error.message);
       return { n: r.data, short: [] };
     },
+    /* Employee KPIs screen: every person's KPIs can be changed here, so all of them are "local" */
+    async setup() {
+      const soft = (t, o) => M.all(t, q => q.order(o)).catch(() => []);
+      const [defs, tg, map, sb] = await Promise.all([M.defs(''), M.targets(''), soft('kpi_revenue_map', 'enroll'), soft('kpi_revenue_sbus', 'sort_order')]);
+      const cur = todayDhaka().slice(0, 7), ms = {}; [0, 1, 2, 3].forEach(n => { ms[M.add(cur, n)] = 1; });
+      Object.keys(tg).forEach(k => Object.keys(tg[k]).forEach(m => { if (m >= M.add(cur, -1)) ms[m] = 1; }));
+      const months = Object.keys(ms).sort(), sbuText = {}; map.forEach(x => { sbuText[x.enroll] = x.source_text || (x.sbus || []).join(', '); });
+      const local = {}, wings = {};
+      defs.forEach(d => { const t = {}, src = tg[d.enroll + '|' + d.code] || {}; months.forEach(m => { if (src[m] != null) t[m] = String(M.show(src[m], d.uom)); });
+        if (d.wing) wings[d.wing] = 1;
+        (local[d.enroll] = local[d.enroll] || []).push({ code: d.code, name: d.name, freq: d.frequency || 'Monthly', wt: d.weight == null ? '' : Math.round(+d.weight * 1e6) / 1e4, uom: d.uom || '#', dir: d.direction,
+          targets: t, tdef: d.target_def || '', desc: d.description || '', measure: d.how_measured || '', evreq: d.evidence_required || '', status: '', wing: d.wing, sbu: sbuText[d.enroll] || '' }); });
+      Object.keys(FN_WING).forEach(k => { wings[FN_WING[k]] = 1; });
+      return { list: M.kpiList(defs, tg), local, wings: Object.keys(wings).sort(), months, sbus: sb.filter(x => x.active !== false).map(x => x.sbu) };
+    },
     async call(action, p) {
       if (!cloud.me || !cloud.me.enroll || String(cloud.me.enroll).indexOf('guest:') === 0) throw new Error('Your account is not on the MMS team list, so it has no KPIs.');
       const me = cloud.me, open = M.months().map(x => x.key), cur = open[0];
@@ -164,7 +179,49 @@
         const [defs, tg, reps] = await Promise.all([M.defs(''), M.targets(''), M.reports('')]);
         return { rows: reps.map(M.row), kpis: M.kpiList(defs, tg), open, checks: ['Verified', 'Rejected', 'Need more evidence'] };
       }
-      throw new Error('This is not available yet while KPI reports are kept in the MMS. It comes with the admin screens (step 4).');
+      /* ---- System Admin screens ---- */
+      if (action === 'edit' || action === 'delete') {
+        const row = (K.adm.rows || []).find(x => x.key === p.key);
+        if (!row) throw new Error('That report is no longer in the list. Refresh and try again.');
+        if (action === 'delete') { const r = await cloud.sb.rpc('kpi_report_admin_delete', { p_id: row.row }); if (r.error) throw new Error(r.error.message); return {}; }
+        const f = p.fields || {}, errs = [];
+        const lines = t => String(t || '').split('\n').map(x => x.replace(/^\s*\d+[.)]\s*/, '').trim());
+        const trimEnd = a => { a = a.slice(); while (a.length && a[a.length - 1] === '') a.pop(); return a; };
+        const act = trimEnd(lines(f.act)), dt = trimEnd(lines(f.adate)), ev = trimEnd(lines(f.evid));
+        if (dt.length > act.length || ev.length !== act.length) errs.push('Activities, dates and evidence need the same number of lines (' + act.length + ' activities, ' + dt.length + ' dates, ' + ev.length + ' evidence links)');
+        const day = t => { const m = /^(\d{1,2})-([A-Za-z]{3})-(\d{4})$/.exec(String(t).trim()); if (!m) return null;
+          const i = MON3.map(x => x.toLowerCase()).indexOf(m[2].toLowerCase()); return i < 0 ? null : m[3] + '-' + String(i + 1).padStart(2, '0') + '-' + String(+m[1]).padStart(2, '0'); };
+        const acts = act.map((a, i) => {
+          const d = (dt[i] || '').trim(); let adate = '', edate = '';
+          if (d && !/^full month$/i.test(d)) { const q = d.split(/\s+to\s+/i); adate = day(q[0]); edate = q[1] ? day(q[1]) : '';
+            if (adate === null || edate === null) { errs.push('Activity ' + (i + 1) + ': write the date like 10-Dec-2026, 10-Dec-2026 to 15-Dec-2026, or Full month'); adate = ''; edate = ''; } }
+          return { adate, edate, act: a, evid: ev[i] || '' };
+        });
+        const ach = M.read(f.ach, row.uom, 'Achievement', errs), plans = [f.p1, f.p2, f.p3].map((x, j) => M.read(x, row.uom, 'Planned month ' + (j + 1), errs));
+        if (errs.length) throw new Error(errs.join(' • '));
+        const r = await cloud.sb.rpc('kpi_report_admin_edit', { p_id: row.row, p_fields: { ach, plans, acts, check: f.check || '', remark: f.remark || '' } });
+        if (r.error) throw new Error(r.error.message);
+        return {};
+      }
+      if (action === 'kpiSetup') return M.setup();
+      if (action === 'kpiSave') {
+        const S = (K.set && K.set.data) || await M.setup(), errs = [];
+        const kpis = (p.kpis || []).map((k, i) => {
+          const label = k.code || 'KPI ' + (i + 1), w = String(k.wt == null ? '' : k.wt).replace('%', '').trim();
+          if (w === '' || isNaN(w)) errs.push(label + ': enter the weight as a number such as 20');
+          const targets = {}; S.months.forEach(m => { targets[m] = M.read((k.targets || {})[m], k.uom, label + ' target for ' + M.label(m), errs); });
+          return { code: k.code, name: k.name, freq: k.freq, wt: Math.round(+w * 1e4) / 1e6, uom: k.uom, dir: k.dir, tdef: k.tdef, desc: k.desc, measure: k.measure, evreq: k.evreq, targets };
+        });
+        if (errs.length) throw new Error(errs.join(' • '));
+        const txt = String(p.sbu || '').trim(), names = S.sbus || [], find = t => names.filter(s => t.toLowerCase().indexOf(s.toLowerCase()) >= 0);
+        const all = /^all(?:\s+except\s+(.+))?$/i.exec(txt), sbus = all ? names.filter(s => find(all[1] || '').indexOf(s) < 0) : find(txt);
+        const r = await cloud.sb.rpc('kpi_defs_admin_save', { p_enroll: p.enroll, p_name: p.name, p_wing: p.wing, p_kpis: kpis, p_months: S.months,
+          /* the SBU list is sent only when the text was changed here: older texts came from the sheet, which read them by its own name rules */
+          p_sbus: txt === String((((S.local || {})[p.enroll] || [])[0] || {}).sbu || '') ? null : sbus, p_sbu_text: txt });
+        if (r.error) throw new Error(r.error.message);
+        return { saved: r.data, setup: await M.setup() };
+      }
+      throw new Error('That is not available while KPI reports are kept in the MMS.');
     }
   };
   async function call(action, body) {
@@ -229,6 +286,62 @@
         <button type="button" class="btn primary sm" data-action="kpim-cfg-save"${c.saving ? ' disabled' : ''}>${c.saving ? 'Saving…' : 'Save settings'}</button>
       </div>
       <p class="kpim-note">Quarters and the year score follow the start month. When the lock is on, people cannot send or change a KPI report for a month that has ended; only the System Admin can.${c.hasDay ? ' Reporting rule: a month is reported from day ' + c.openDay + ' of that month to the day before day ' + c.openDay + ' of the next month' + (c.openDay === 1 ? ' (the calendar month)' : '') + '; after that the month has ended.' : ''}${c.hasSource ? ' Switching where reports are kept does not copy reports across: each place shows only the reports saved in it.' : ''}</p></div>`;
+  }
+  /* ---------- admin: who types, pairs, reviews and copies each SBU's Marketing-Led Revenue (MMS tables) ---------- */
+  K.rv = { rows: null, busy: false, err: '', saving: false, names: {}, open: false };
+  const RV_ROLES = [['enter', 'Types the figure'], ['pair', 'Pair: first to send types it'], ['review', 'Reviews'], ['copy', 'Gets the same figure']];
+  function rvLoad() {
+    const R = K.rv; if (R.busy) return;
+    R.busy = true; R.err = '';
+    Promise.all([cloud.sb.from('kpi_revenue_sbus').select('*').order('sort_order'), cloud.sb.from('kpi_revenue_roles').select('*').order('position'),
+      cloud.sb.from('kpi_defs').select('enroll,emp_name').eq('is_revenue', true).eq('active', true).limit(1000)]).then(([s, r, d]) => {
+      if (s.error || r.error) throw (s.error || r.error);
+      R.names = {}; (d.data || []).forEach(x => { R.names[x.enroll] = x.emp_name; });
+      R.rows = (s.data || []).map(x => { const o = { sbu: x.sbu, active: x.active !== false, enter: [], pair: [], review: [], copy: [] };
+        (r.data || []).filter(y => y.sbu === x.sbu).forEach(y => { if (o[y.role]) o[y.role].push(String(y.enroll)); }); return o; });
+    }).catch(e => { R.err = e.message || 'Could not load the revenue roles.'; }).finally(() => { R.busy = false; refresh('admin'); });
+  }
+  function rvCollect() {
+    return $$('#kpimRv tr[data-rv-row]').map(tr => {
+      const o = { sbu: tr.querySelector('[data-rv="sbu"]').value.trim(), active: tr.querySelector('[data-rv="active"]').checked };
+      RV_ROLES.forEach(([k]) => { o[k] = tr.querySelector('[data-rv="' + k + '"]').value.split(/[\s,;]+/).map(x => x.trim()).filter(Boolean); });
+      return o;
+    });
+  }
+  function rvCard() {
+    const R = K.rv;
+    if (!isSysAdmin() || !K.cfg.loaded || K.cfg.setup || !K.cfg.hasSource) return '';
+    const box = $('#kpimRvBox');
+    if (box) { R.open = box.open; if (R.rows && $('#kpimRv')) R.rows = rvCollect(); }   /* keep what was typed when the page is drawn again */
+    if (!R.rows && !R.err) { rvLoad(); return ''; }
+    if (!R.rows) return '';   /* the revenue tables are not there yet */
+    const who = list => list.map(e => R.names[e] ? esc(R.names[e]) : `<span class="kpim-req">${esc(e)}: no revenue KPI</span>`).join(', ');
+    return `<details class="card mt-16" id="kpimRvBox"${R.open ? ' open' : ''}><summary><b>Marketing-Led Revenue roles</b> <small class="kpim-muted">· ${R.rows.filter(x => x.active).length} SBUs · used when KPI reports are kept in the MMS</small></summary>
+      <p class="kpim-note">Type Enroll IDs, separated by commas. <b>Types the figure</b>: enters the SBU's revenue (several people: the SBU is their sum). <b>Pair</b>: two people; whoever sends first types it, the other gets the same figure and reviews it. <b>Reviews</b>: may correct or lock the figure. <b>Gets the same figure</b>: their revenue KPI copies this SBU. Everybody else's revenue KPI adds up the SBUs set for them in Employee KPIs.</p>
+      <div class="table-wrap flat"><table class="data-table" id="kpimRv"><thead><tr><th>SBU</th><th>On</th>${RV_ROLES.map(x => `<th>${esc(x[1])}</th>`).join('')}</tr></thead><tbody>
+      ${R.rows.map(o => `<tr data-rv-row><td><input class="input" data-rv="sbu" value="${esc(o.sbu)}" aria-label="SBU"></td>
+        <td><input type="checkbox" data-rv="active"${o.active ? ' checked' : ''} aria-label="In use"></td>
+        ${RV_ROLES.map(([k, label]) => `<td><input class="input" data-rv="${k}" value="${esc(o[k].join(', '))}" aria-label="${esc(label)}">${o[k].length ? `<br><small class="kpim-muted">${who(o[k])}</small>` : ''}</td>`).join('')}</tr>`).join('')}
+      </tbody></table></div>
+      <div class="toolbar mt-8"><button type="button" class="btn sm" data-action="kpim-rv-add">${icon('plus', 14)}<span>Add SBU</span></button><div class="toolbar-spacer"></div>
+        <button type="button" class="btn primary sm" data-action="kpim-rv-save"${R.saving ? ' disabled' : ''}>${R.saving ? 'Saving…' : 'Save revenue roles'}</button></div></details>`;
+  }
+  function rvAdd() {
+    const R = K.rv;
+    if ($('#kpimRv')) R.rows = rvCollect();
+    R.rows.push({ sbu: '', active: true, enter: [], pair: [], review: [], copy: [] });
+    R.open = true; const b = $('#kpimRvBox'); if (b) b.open = true;
+    refresh('admin');
+  }
+  function rvSave() {
+    const R = K.rv, rows = rvCollect().filter(o => o.sbu || RV_ROLES.some(([k]) => o[k].length));
+    R.rows = rows; R.saving = true; refresh('admin');
+    cloud.sb.rpc('kpi_revenue_roles_save', { p_rows: rows }).then(r => {
+      if (r.error) throw r.error;
+      R.rows = null; K.data = null; K.adm.rows = null; K.hist.data = null;   /* figures that depend on the roles are read again */
+      toast('Revenue roles saved.', 'success');
+    }).catch(e => toast(e.message || 'Could not save the revenue roles.', 'danger'))
+      .finally(() => { R.saving = false; refresh('admin'); });
   }
   function cfgSave() {
     const c = K.cfg, st = +($('#kpimCfgStart') || {}).value || 1, lk = !!($('#kpimCfgLock') || {}).checked;
@@ -819,7 +932,7 @@
         <td><small>${esc(r.at)}</small></td>
         <td class="kpim-actions">${iconBtn('kpim-view', r.key, 'view', 'View')}${r.type === 'Auto' ? '' : iconBtn('kpim-edit', r.key, 'edit', 'Edit')}${iconBtn('kpim-delete', r.key, 'trash', 'Delete', 'danger-hover')}</td></tr>`;
     }).join('');
-    return `${cfgCard()}
+    return `${cfgCard()}${rvCard()}
       <div class="toolbar mt-16">
         ${sel('month', [{ v: 'all', t: 'All months' }].concat(months.map(m => ({ v: m, t: mLabel(m) }))), a.month)}
         ${sel('fn', fns.map(f => ({ v: f, t: f })), a.fn, 'All functions')}
@@ -895,7 +1008,7 @@
   function delRow(key) {
     const r = rowOf(key); if (!r) return;
     const auto = r.type === 'Auto' ? '\n\nThis is an automatic revenue row: it comes back while the SBU inputter\'s report exists.' : '';
-    if (!window.confirm('Delete ' + r.emp + '’s ' + r.code + ' report for ' + mLabel(r.month) + '? Its activities are removed from the calendar too. This cannot be undone.' + auto)) return;
+    if (!window.confirm('Delete ' + r.emp + '’s ' + r.code + ' report for ' + mLabel(r.month) + '? ' + (K.cfg.source === 'mms' ? '' : 'Its activities are removed from the calendar too. ') + 'This cannot be undone.' + auto)) return;
     call('delete', { key, ver: r.ver }).then(() => { toast('KPI report deleted.', 'success'); loadAdmin(); }).catch(e => toast(e.message, 'danger'));
   }
   function csv() {
@@ -990,7 +1103,7 @@
       <div class="card mt-16"><div class="kpim-h"><h3>${esc(me.name)}</h3><span class="kpim-muted">Enroll ${esc(me.enroll)} · ${esc(FN_KEYS[me.fn] || me.fn || '')}</span></div>
         <div class="form-grid mt-8">
           <div class="field"><label for="kpimSetWing">Wing / function in the KPI List <span class="kpim-req">*</span></label><select id="kpimSetWing" class="input">${S.data.wings.concat(S.data.wings.indexOf(wing) === -1 && wing ? [wing] : []).map(w => `<option${w === wing ? ' selected' : ''}>${esc(w)}</option>`).join('')}</select></div>
-          <div class="field"><label for="kpimSetSbu">SBU for Marketing-Led Revenue <small class="kpim-muted">(optional: e.g. ACCL, AIL or All)</small></label><input id="kpimSetSbu" class="input" value="${esc(sbu)}"></div>
+          <div class="field"><label for="kpimSetSbu">SBU for Marketing-Led Revenue <small class="kpim-muted">(optional: ${K.cfg.source === 'mms' && S.data.sbus && S.data.sbus.length ? 'All, All except …, or names from this list: ' + esc(S.data.sbus.join(', ')) : 'e.g. ACCL, AIL or All'})</small></label><input id="kpimSetSbu" class="input" value="${esc(sbu)}"></div>
         </div></div>
       ${sheet.length ? `<div class="card"><div class="kpim-sec" style="margin-top:0">From the KPI sheet (${sheet.length}) – change these in the KPI sheet</div>
         <div class="table-wrap flat"><table class="data-table kpim-adm"><thead><tr><th>Code</th><th class="kpim-kcol">KPI</th><th>UoM</th><th class="num">Weight</th>${S.data.months.map(m => `<th class="num">${esc(mLabel(m).replace(/ (\d{2})(\d{2})$/, ' $2'))}</th>`).join('')}</tr></thead><tbody>
@@ -999,7 +1112,7 @@
       <div id="kpimSet">${rows.map((k, i) => setCard(k, i, S.data.months)).join('')}</div>
       <button type="button" class="btn" data-action="kpim-set-add">${icon('plus', 14)}<span>Add KPI</span></button>
       <div class="kpim-bar"><span class="${Math.round(total) === 100 ? 'kpim-muted' : 'kpim-req'}">Total weight: <b>${Math.round(total * 10) / 10}%</b>${Math.round(total) === 100 ? ' ✓' : ' – should add up to 100%'}</span>
-        <button type="button" class="btn primary" data-action="kpim-set-save"${S.saving ? ' disabled' : ''}>${icon('check', 15)}<span>${S.saving ? 'Saving – about 30 seconds…' : 'Save and add to the app'}</span></button></div>`;
+        <button type="button" class="btn primary" data-action="kpim-set-save"${S.saving ? ' disabled' : ''}>${icon('check', 15)}<span>${S.saving ? (K.cfg.source === 'mms' ? 'Saving…' : 'Saving – about 30 seconds…') : (K.cfg.source === 'mms' ? 'Save KPIs' : 'Save and add to the app')}</span></button></div>`;
   }
   function saveSet() {
     const S = K.set, me = setPeople().find(p => p.enroll === S.enroll);
@@ -1489,6 +1602,8 @@
     else if (a === 'kpim-ts-reload') { K.adm.rows = null; loadTs(K.ts.key); }
     else if (a === 'kpim-ts-csv') tsCsv();
     else if (a === 'kpim-cfg-save') cfgSave();
+    else if (a === 'kpim-rv-save') rvSave();
+    else if (a === 'kpim-rv-add') rvAdd();
     else if (a === 'kpim-draft-mail') draftMail(el.dataset.id);
     else if (a === 'kpim-deleg-save') delegSave();
     else if (a === 'kpim-deleg-clear') delegClear();

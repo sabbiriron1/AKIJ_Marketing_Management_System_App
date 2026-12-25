@@ -226,3 +226,9 @@ The first release is complete when:
 - **Limit.** While reports are kept in the Google Sheet, the window is applied by the app and by the approvals table, not by the sheet's own service.
 - **Marketing-Led Revenue roll-up.** With reports kept in the MMS, each SBU's revenue is typed by its own people and everybody else's revenue KPI is filled in by the database, following the sheet's rules (enter, pair, review, copy, and sums from the SBU mapping). Reviewers can correct or lock an SBU figure. Files: `supabase/kpi_revenue.sql`, plus a private seed for the roles and mapping.
 - **Not built.** A screen to edit the revenue roles and SBU mapping (they are changed in Supabase for now).
+
+### KPI admin screens on the MMS (added 25 December 2026)
+
+With KPI reports kept in the MMS, the System Admin can, without the Google Sheet: correct or delete a saved report (Admin → KPI Responses), set any person's KPIs, weights, monthly targets and revenue SBUs (Admin → Employee KPIs), and change who types, pairs, reviews and copies each SBU's revenue (Marketing-Led Revenue roles, on the KPI Responses page). A KPI removed from a person is switched off, not deleted, so old reports stay. File: `supabase/kpi_admin.sql`.
+
+Not moved from the sheet: the manager check picked from a list of people's own checks is kept as a plain field; the sheet's Summary, Calendar and Form tabs; and old (demo) reports.
