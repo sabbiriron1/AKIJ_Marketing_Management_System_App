@@ -8434,6 +8434,18 @@ const PERF_PARTS = {
     { key: 'assignedOnTime', label: 'Assigned tasks on time', max: 5, how: 'Assigned tasks marked done on or before their date ÷ assigned tasks done' }]
 };
 const perf = { key: '', loading: false, error: '', rows: [], from: '', to: '' };
+/* Evidence gate (docs/EVALUATION_SPEC.md 9.3): done work needs an evidence link that opens, unless it is
+   marked "no evidence needed". From EVID_GATE_FROM on, a month with done work lacking one scores at most EVID_GATE_CAP. */
+const EVID_GATE_FROM = '2027-01', EVID_GATE_CAP = 80;
+function evidLink(v) { return /https?:\/\/\S+/i.test(String(v || '')); }
+function evidOk(c) { return !!(c && (c.noEvidence || evidLink(c.evidence))); }
+function perfGateNote(x) {
+  const g = x.live && x.live.gate;
+  if (!g || !g.missing) return '';
+  const n = g.missing + ' done item' + (g.missing > 1 ? 's have' : ' has') + ' no evidence link';
+  if (!g.on) return `<div class="callout mt-12">${icon('alert', 18)}<div><strong>Evidence gate starts ${esc(fmtDate(EVID_GATE_FROM + '-01'))}.</strong> This month ${n}. From then on, that caps the composite at ${EVID_GATE_CAP}.</div></div>`;
+  return `<div class="callout mt-12">${icon('alert', 18)}<div><strong>Evidence gate.</strong> ${n[0].toUpperCase() + n.slice(1)}. ${g.capped ? 'The composite is capped at ' + EVID_GATE_CAP + ' (it would be ' + g.uncapped.toFixed(1) + ').' : 'The composite cannot go above ' + EVID_GATE_CAP + ' until each one has a link, or is marked as needing no evidence.'}</div></div>`;
+}
 
 function perfBand(score) { return PERF_BANDS.find(b => score >= b.min) || PERF_BANDS[PERF_BANDS.length - 1]; }
 function perfComposite(eff, effi) { return Math.round((eff * 2 * 0.7 + effi * 2 * 0.3) * 10) / 10; }
@@ -8547,7 +8559,13 @@ function perfLive(cal, st, period, person, start, leaveDays) {
   };
   const eff = dim(PERF_PARTS.eff), effi = dim(PERF_PARTS.effi);
   const overdue = units.filter(u => !u.done && u.ds < todayISO());
-  return { start: start || '', scored: has, eff, effi, composite: has ? perfComposite(eff, effi) : 0, pts, ratio: r, use, units, done, overdue, doneH, innovH,
+  /* evidence gate: done work without an evidence link caps the month's composite */
+  const gateMiss = done.filter(u => !evidOk(u.c)).length;
+  const gateOn = String(period.from || '').slice(0, 7) >= EVID_GATE_FROM;
+  const uncapped = has ? perfComposite(eff, effi) : 0;
+  const capped = gateOn && gateMiss > 0 && uncapped > EVID_GATE_CAP;
+  const gate = { on: gateOn, missing: gateMiss, capped, uncapped };
+  return { start: start || '', scored: has, eff, effi, composite: capped ? EVID_GATE_CAP : uncapped, gate, pts, ratio: r, use, units, done, overdue, doneH, innovH,
     timed: timed.length, onTime, asg, asgDone, asgOpen, asgOnTime: asgTimed.filter(isOnTime).length, asgTimed: asgTimed.length };
 }
 function perfShown(live) {
@@ -8751,6 +8769,7 @@ function perfPersonModal(enroll) {
         ${statCard('Composite', x.shown.none ? '—' : x.shown.composite.toFixed(1) + ' / 100', x.shown.none ? 'Not scored yet' : b.label, x.shown.none ? '' : b.tone === 'danger' ? 'danger' : b.tone === 'warning' ? 'warning' : 'success')}
         ${statCard('Assigned tasks', x.live.asg.length + x.live.asgOpen, perfAsgText(x) || 'none this month')}
       </div>
+      ${perfGateNote(x)}
       <p class="muted small mt-12">${x.live.start ? 'Counting starts ' + esc(fmtDate(x.live.start)) + ', the day they signed up. ' : 'Not signed up yet — nothing is due or overdue until the day they first sign in. '}${x.shown.none ? 'No done work logged this month, so there is no live score. ' : ''}${x.base ? 'Audit score (reference): ' + (+x.base.composite).toFixed(1) + ' (' + esc(perfBand(+x.base.composite).label) + ')' + (raters ? ' — ' + esc(raters) : '') + '.' : 'No audit score on file.'} Parts marked “left out” have nothing to measure yet; the rest is scaled to 50.</p>
       <div class="table-wrap flat mt-12"><table class="data-table">
         <thead><tr><th scope="col">Dimension</th><th scope="col">Part — how it is measured</th><th scope="col" class="num">Ratio</th><th scope="col" class="num">Points</th></tr></thead>
@@ -11033,7 +11052,7 @@ function taskLibrary() {
     const name = String((c && c.activity) || '').trim();
     if (!name || seen[name.toLowerCase()]) return;
     seen[name.toLowerCase()] = true;
-    out.push({ name, category: c.category || 'Repetitive', hours: c.hours });
+    out.push({ name, category: c.category || 'Repetitive', hours: c.hours, kpi: c.kpi || '' });
   };
   (state.calendar || []).forEach(add);
   const emp = EMPLOYEE_DATA[currentProfileName()];
@@ -11048,6 +11067,13 @@ function taskOptions(current) {
 }
 const TASK_OBJECTIVES = ['Revenue', 'Market Share', 'Brand Equity'];
 const OBJECTIVE_TONE = { 'Revenue': 'success', 'Market Share': 'info', 'Brand Equity': 'purple' };
+/* The KPI a task supports: the person's own KPI list, once My KPIs has loaded it */
+function kpiLinkOptions(current) {
+  const ks = (window.KPIM && window.KPIM.data && window.KPIM.data.kpis) || [];
+  const opts = [{ value: '', label: ks.length ? 'Not linked to a KPI' : 'Not linked — open My KPIs once to load your KPI list' }];
+  ks.forEach(k => { if (k && k.code) opts.push({ value: k.code, label: k.code + (k.name ? ' — ' + k.name : '') }); });
+  return ensureOpt(opts, current, 'Other');
+}
 function categoryBadge(c) { return c && c.category === 'Innovative' ? badge('✦ Innovative', 'purple') : badge('Repetitive', 'neutral'); }
 function objectiveBadge(o) { return o ? badge(o, OBJECTIVE_TONE[o] || 'neutral') : ''; }
 /* Task objective, what will be done, and proof — asked when an activity is scheduled (not in My Tasks) */
@@ -11056,7 +11082,8 @@ function activityDetailFields(mode) {
   return [
     { name: 'objective', label: 'Task objective', type: 'select', required: true, options: [{ value: '', label: 'Choose the objective…' }].concat(TASK_OBJECTIVES.map(o => ({ value: o, label: o }))), hint: 'What this activity drives: Revenue, Market Share or Brand Equity.' },
     { name: 'details', label: 'Activity related to the task', type: 'textarea', full: true, rows: 2, placeholder: 'What exactly will be done for this task?' },
-    { name: 'evidence', label: 'Evidence (if any)', type: 'text', full: true, placeholder: 'Link to a file, photo, report or post — or a short note' }
+    { name: 'evidence', label: 'Evidence link', type: 'text', full: true, placeholder: 'https://… link to a file, photo, report or post', hint: 'Done work needs a link that opens (http or https). Without one, the month\'s score is capped at ' + EVID_GATE_CAP + ' from ' + fmtDate(EVID_GATE_FROM + '-01') + '.' },
+    { name: 'noEvidence', label: 'No evidence needed for this activity', type: 'checkbox', full: true }
   ];
 }
 function calendarFields(prefill, mode) {
@@ -11068,6 +11095,7 @@ function calendarFields(prefill, mode) {
     { name: 'frequency', label: 'Frequency', type: 'select', required: true, options: Object.keys(FREQUENCY).map(k => ({ value: k, label: FREQUENCY[k].label })), hint: 'Recurs from the start date; inside a range it repeats only within start → end.' },
     { name: 'status', label: 'Status', type: 'select', required: true, options: Object.keys(CAL_STATUS).map(k => ({ value: k, label: CAL_STATUS[k].label })) },
     { name: 'category', label: 'Task category', type: 'select', required: true, options: [{ value: 'Repetitive', label: 'Repetitive (routine work)' }, { value: 'Innovative', label: '✦ Innovative (new ideas)' }], hint: 'Innovative = new ideas and improvements; Repetitive = routine work.' },
+    { name: 'kpi', label: 'KPI this task supports', type: 'combo', options: kpiLinkOptions(prefill && prefill.kpi), hint: 'Links the task to one of your KPIs, so the work behind each KPI can be traced.' },
     { name: 'hours', label: 'Hours', type: 'number', min: 0.5, step: 0.5, placeholder: '1' },
     { name: 'weekdays', label: 'Repeat on days (Weekly)', type: 'checks', full: true, options: [{ name: '0', label: 'Sun' }, { name: '1', label: 'Mon' }, { name: '2', label: 'Tue' }, { name: '3', label: 'Wed' }, { name: '4', label: 'Thu' }, { name: '5', label: 'Fri' }, { name: '6', label: 'Sat' }], hint: "Select one or more days. If none are selected, it repeats on the start date's weekday." },
     { name: 'monthlyMode', label: 'Monthly pattern', type: 'select', required: true, options: [{ value: 'day', label: 'Same day of month as start date' }, { value: 'last_days', label: 'Last N days of every month' }, { value: 'first_days', label: 'First N days of every month' }], hint: 'Use "Last N days" for month-end work such as the newsletter editorial window, "First N days" for reports due early in the month.' },
@@ -11180,7 +11208,7 @@ function openCalendarDay(ds) {
     const curStatus = calStatusOn(c, ds);
     const col = calColor(c);
     return `<tr>
-      <td><div class="day-act-wrap"><span class="day-act-color" style="background:${col.border}"></span><div><div class="cell-title">${c.category === 'Innovative' ? '✦ ' : ''}${esc(c.activity)} ${objectiveBadge(c.objective)}</div>${c.period ? `<div class="cell-sub">${esc(c.period)}</div>` : ''}${c.details ? `<div class="cell-sub">${esc(c.details)}</div>` : ''}${c.evidence ? `<div class="cell-sub">Evidence: ${linkify(c.evidence)}</div>` : ''}${c.assignedBy && !c.meetLink ? `<div class="cell-sub">Assigned by ${esc(c.assignedBy)}</div>` : ''}${window.meetLine ? window.meetLine(c) : ''}</div></div></td>
+      <td><div class="day-act-wrap"><span class="day-act-color" style="background:${col.border}"></span><div><div class="cell-title">${c.category === 'Innovative' ? '✦ ' : ''}${esc(c.activity)} ${objectiveBadge(c.objective)}</div>${c.period ? `<div class="cell-sub">${esc(c.period)}</div>` : ''}${c.details ? `<div class="cell-sub">${esc(c.details)}</div>` : ''}${c.kpi ? `<div class="cell-sub">KPI: ${esc(c.kpi)}</div>` : ''}${c.evidence ? `<div class="cell-sub">Evidence: ${linkify(c.evidence)}</div>` : c.noEvidence ? '<div class="cell-sub">No evidence needed</div>' : ''}${c.assignedBy && !c.meetLink ? `<div class="cell-sub">Assigned by ${esc(c.assignedBy)}</div>` : ''}${window.meetLine ? window.meetLine(c) : ''}</div></div></td>
       <td class="nowrap">${categoryBadge(c)}</td>
       <td>${esc(frequencyTitle(c))}</td>
       <td class="nowrap">${c.hours != null ? esc(c.hours) + 'h' : '—'}</td>
@@ -14447,6 +14475,9 @@ function wireCalendarForm(form, isEdit, findTask) {
       const cat = form.querySelector('#f_category'), hrs = form.querySelector('#f_hours');
       if (cat) cat.value = t.category === 'Innovative' ? 'Innovative' : 'Repetitive';
       if (hrs && t.hours != null && t.hours !== '') hrs.value = t.hours;
+      /* and the KPI the task supports, unless one is already chosen */
+      const kp = form.querySelector('input#f_kpi'), kq = form.querySelector('#f_kpi_q');
+      if (kp && t.kpi && !kp.value) { kp.value = t.kpi; if (kq && comboReg.f_kpi) kq.value = comboLabelFor(comboReg.f_kpi.opts, t.kpi); }
     });
     /* the Task list shows only tasks of the chosen category (Repetitive or Innovative) */
     const cat = form.querySelector('#f_category'), reg = comboReg.f_activity;
@@ -30630,13 +30661,17 @@ function signoffOnStatus(c, prev, next, ds, after) {
     title: 'Submit as done for sign-off',
     subtitle: so.name + ' will review “' + c.activity + '”' + (ds ? ' (' + fmtDate(ds) + ')' : '') + ' and approve it, ask for a revision, or reject it.',
     fields: [
-      { name: 'evidence', label: 'Evidence (if any)', type: 'text', full: true, placeholder: 'Link to a file, photo, report or post — or a short note' },
+      { name: 'evidence', label: 'Evidence link', type: 'text', full: true, placeholder: 'https://… link to a file, photo, report or post' },
+      { name: 'noEvidence', label: 'This work has no evidence to link (' + so.name + ' will see this)', type: 'checkbox', full: true },
       { name: 'note', label: 'Note for ' + so.name, type: 'textarea', full: true, rows: 2, placeholder: 'What was done, results, anything to check…' }
     ],
-    values: { evidence: c.evidence || '', note: '' },
+    values: { evidence: c.evidence || '', noEvidence: !!c.noEvidence, note: '' },
     submitLabel: 'Submit to ' + so.name,
     onSubmit(v) {
-      if ((v.evidence || '') !== (c.evidence || '')) { c.evidence = v.evidence; save(); }
+      /* done work needs a link that opens, or the tick that says there is none */
+      if (!evidLink(v.evidence) && !v.noEvidence) { toast('Add an evidence link (http or https), or tick that this work has no evidence to link.', 'warning'); return false; }
+      if ((v.evidence || '') !== (c.evidence || '') || !!v.noEvidence !== !!c.noEvidence) { c.evidence = v.evidence; c.noEvidence = !!v.noEvidence; save(); }
+      if (v.noEvidence) v.note = ('No evidence to link. ' + (v.note || '')).trim();
       signoffSend(c, 'done', { status: 'done', date: ds, note: v.note, evidence: v.evidence })
         .then(okSent => { if (okSent) toast('Submitted to ' + so.name + ' for sign-off.', 'success'); });
       if (after) setTimeout(after, 0);
