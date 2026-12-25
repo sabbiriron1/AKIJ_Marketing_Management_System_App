@@ -18,7 +18,7 @@
     lock: { month: '', rows: null, busy: false, err: '' },  /* Strategic Planning: every report in a month, to lock or reopen */
     deleg: { rows: null, emps: null, busy: false, err: '' }, /* this approver's delegate, and the people to choose from */
     rev: { rows: null },                                    /* this person's reports sent back for correction (all months) */
-    cfg: { yearStart: 1, lockPrev: false, source: 'sheet', hasSource: false, loaded: false, setup: false, saving: false },   /* KPI settings: set by the System Admin */
+    cfg: { yearStart: 1, lockPrev: false, source: 'sheet', hasSource: false, openDay: 27, hasDay: false, loaded: false, setup: false, saving: false },   /* KPI settings: set by the System Admin */
     ts: { mode: 'month', key: '', fn: '', busy: false, err: '', rows: null, months: [] },   /* team scores: everyone this person may see */
     ms: { month: '', busy: false, err: '', loaded: false, appr: [], assess: null, team: [], cal: null, setup: false }, /* the full monthly score */
     adm: { rows: null, kpis: [], open: [], checks: [], busy: false, err: '', month: '', fn: '', emp: '', status: '', type: '', q: '' }
@@ -52,7 +52,8 @@
     day: iso => { const p = String(iso).split('-'); return p[2] + '-' + MON3[+p[1] - 1] + '-' + p[0]; },
     dateLabel: a => !a.adate ? 'Full month' : M.day(a.adate) + (a.edate ? ' to ' + M.day(a.edate) : ''),
     stamp: v => { if (!v) return ''; const p = {}; new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Dhaka', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date(v)).forEach(x => { p[x.type] = x.value; }); return p.day + '-' + p.month + '-' + p.year + ' ' + p.hour + ':' + p.minute; },
-    months: () => { const cur = todayDhaka().slice(0, 7); return [cur, M.add(cur, -1)].map(k => ({ key: k, label: M.label(k) })); },
+    months: () => { const cur = todayDhaka().slice(0, 7), o = openMonth(), s = {}; [cur, M.add(cur, -1), o, M.add(o, -1)].forEach(k => { s[k] = 1; });
+      return Object.keys(s).sort().reverse().map(k => ({ key: k, label: M.label(k) })); },
     /* every row of a table the signed-in person may read, 1,000 at a time */
     async all(table, build) {
       let out = [];
@@ -75,36 +76,53 @@
     row(r) {
       const m = M.ym(r.month), acts = Array.isArray(r.acts) ? r.acts : [], num = f => acts.map((a, i) => (i + 1) + '. ' + f(a)).join('\n');
       const n = v => v == null ? null : +v;
-      return { key: r.enroll + '|' + r.code + '|' + m, ver: String(r.submitted_at || ''), row: r.id, type: 'Live',
+      return { key: r.enroll + '|' + r.code + '|' + m, ver: String(r.submitted_at || ''), row: r.id, type: r.auto ? 'Auto' : 'Live',
         at: M.stamp(r.submitted_at), month: m, func: r.wing, emp: r.emp_name, enroll: r.enroll, code: r.code, name: r.kpi_name, uom: r.uom || '', dir: r.direction || '',
         target: M.show(r.target, r.uom), ach: M.show(r.achievement, r.uom), pct: n(r.pct), wt: n(r.weight), cpct: n(r.counted_pct), wsc: n(r.weighted),
         act: num(a => a.act), adate: num(a => M.dateLabel(a)), evid: num(a => a.evid),
         p1m: M.label(M.add(m, 1)), p1: M.show(r.plan1, r.uom), p2m: M.label(M.add(m, 2)), p2: M.show(r.plan2, r.uom), p3m: M.label(M.add(m, 3)), p3: M.show(r.plan3, r.uom),
-        check: r.manager_check || '', remark: r.remarks || '', review: '', nact: acts.length };
+        check: r.manager_check || '', remark: r.remarks || '', review: r.review_note || '', nact: acts.length };
+    },
+    /* the signed-in person's Marketing-Led Revenue picture for a month, in the shape the form draws (null: no roll-up) */
+    async rev(month, uom) {
+      const r = await cloud.sb.rpc('kpi_revenue_view', { p_month: month + '-01' });
+      if (r.error || !r.data) return null;
+      const v = r.data, f = x => x == null ? '' : M.fmt(x);
+      v.uom = uom; v.target = f(v.target); v.ach = f(v.ach); v.note = v.note || '';
+      v.parts = (v.parts || []).map(p => Object.assign(p, { target: f(p.target), ach: f(p.ach) }));
+      v.review = (v.review || []).map(p => Object.assign(p, { target: f(p.target), ach: f(p.ach) }));
+      return v.type === 'own' && !v.review.length ? null : v;
     },
     checkMonth(m) { if (!M.months().some(x => x.key === m)) throw new Error('That month is closed for reporting.'); return m; },
     async load(month) {
       const me = cloud.me.enroll, defs = await M.defs(me);
       if (!defs.length) throw new Error('No KPIs are set for your Enroll ID (' + me + ') in the KPI list.');
-      const [tg, saved] = await Promise.all([M.targets(me), M.reports(me, month)]);
+      const revDef = defs.find(d => d.is_revenue);
+      const [tg, saved, rev] = await Promise.all([M.targets(me), M.reports(me, month), revDef ? M.rev(month, revDef.uom) : null]);
       const next = [1, 2, 3].map(n => { const k = M.add(month, n); return { key: k, label: M.label(k) }; });
       const by = {}; saved.forEach(r => { by[r.code] = r; });
       return { emp: defs[0].emp_name, enroll: me, func: defs[0].wing, month: { key: month, label: M.label(month) }, next,
         kpis: defs.map(d => {
-          const t = tg[me + '|' + d.code] || {}, r = by[d.code];
+          const t = tg[me + '|' + d.code] || {}, r = by[d.code], rv = rev && revDef && d.code === revDef.code ? rev : null, auto = rv && (rv.type === 'copy' || rv.type === 'sum');
+          if (rv) rv.acts = auto && r ? (Array.isArray(r.acts) ? r.acts : []).map(a => ({ act: a.act || '', date: M.dateLabel(a), evid: a.evid || '' })) : [];
           const s = r ? { ach: M.show(r.achievement, d.uom), p: [M.show(r.plan1, d.uom), M.show(r.plan2, d.uom), M.show(r.plan3, d.uom)],
             acts: (Array.isArray(r.acts) ? r.acts : []).map((a, i) => ({ n: i + 1, adate: a.adate || '', edate: a.edate || '', act: a.act || '', evid: a.evid || '' })) } : {};
           return { code: d.code, name: d.name, uom: d.uom, dir: d.direction, freq: d.frequency, wt: d.weight == null ? '' : +d.weight, evreq: d.evidence_required,
-            tdef: d.target_def, desc: d.description, measure: d.how_measured, target: M.show(t[month], d.uom), tval: t[month] == null ? '' : +t[month], need: 0,
-            nextTargets: next.map(n => M.show(t[n.key], d.uom)), saved: s, rev: null };
+            tdef: d.target_def, desc: d.description, measure: d.how_measured, target: auto ? rv.target : M.show(t[month], d.uom), tval: auto ? +rv.target || '' : (t[month] == null ? '' : +t[month]), need: 0,
+            nextTargets: next.map(n => M.show(t[n.key], d.uom)), saved: s, rev: rv };
         }) };
     },
     async submit(p) {
       const month = M.checkMonth(String(p.month || '')), info = await M.load(month);
       const byCode = {}; info.kpis.forEach(k => { byCode[k.code] = k; });
-      const errs = [], todo = [], sent = {};
+      const errs = [], todo = [], sent = {}, checks = [];
       (p.entries || []).forEach(e => {
         const k = byCode[e.code]; if (!k) return; sent[k.code] = 1;
+        const ok = {}; ((k.rev && k.rev.review) || []).forEach(r => { ok[r.key] = r; });
+        (e.review || []).forEach(x => { const r = ok[x.key]; if (!r || !r.submitted || r.locked) return;
+          const val = M.read(x.ach, k.uom, r.sbu + ' (' + r.who + ') achievement', errs), changed = val !== null && String(val) !== String(r.ach);
+          if (changed || x.lock) checks.push({ key: x.key, ach: changed ? val : null, lock: !!x.lock }); });
+        if (k.rev && (k.rev.type === 'copy' || k.rev.type === 'sum' || k.rev.locked)) return;   /* filled automatically or locked: nothing to type */
         const acts = (e.acts || []).map(a => ({ adate: String(a.adate || '').trim(), edate: String(a.edate || '').trim(), act: String(a.act || '').trim(), evid: String(a.evid || '').trim() }))
           .filter(a => a.adate || a.edate || a.act || a.evid)
           .map(a => { if (!a.adate && a.edate) { a.adate = a.edate; a.edate = ''; } if (a.edate === a.adate) a.edate = ''; return a; });
@@ -118,9 +136,11 @@
         k.nextTargets.forEach((t, j) => { if (t === '' && plans[j] === null) errs.push(k.code + ': ' + info.next[j].label + ' has no target, enter your planned target'); });
         if (ach !== null || acts.length || plans.some(x => x !== null)) todo.push({ code: k.code, ach, plans, acts });
       });
-      info.kpis.forEach(k => { if (!sent[k.code] && k.nextTargets.some(t => t === '')) errs.push(k.code + ': planned target required'); });
+      info.kpis.forEach(k => { if (!sent[k.code] && !k.rev && k.nextTargets.some(t => t === '')) errs.push(k.code + ': planned target required'); });
       if (errs.length) throw new Error(errs.join(' • '));
-      if (!todo.length) throw new Error('Nothing to save: fill in at least one KPI.');
+      if (!todo.length && !checks.length) throw new Error('Nothing to save: fill in at least one KPI.');
+      if (checks.length) { const c = await cloud.sb.rpc('kpi_revenue_review', { p_month: month + '-01', p_items: checks }); if (c.error) throw new Error(c.error.message); }
+      if (!todo.length) return { n: 0, short: [] };
       const r = await cloud.sb.rpc('kpi_report_save', { p_month: month + '-01', p_entries: todo });
       if (r.error) throw new Error(r.error.message);
       return { n: r.data, short: [] };
@@ -171,7 +191,7 @@
     if (!cfgWait) cfgWait = cloud.sb.from('kpi_settings').select('*').eq('id', 1).limit(1).then(r => {
       const row = !r.error && r.data && r.data[0];
       K.cfg.setup = !row;   /* kpi_settings.sql has not been run yet: January start, nothing locked */
-      if (row) { K.cfg.yearStart = +row.year_start || 1; K.cfg.lockPrev = !!row.lock_previous_month; K.cfg.hasSource = 'source' in row; K.cfg.source = row.source === 'mms' ? 'mms' : 'sheet'; }
+      if (row) { K.cfg.yearStart = +row.year_start || 1; K.cfg.lockPrev = !!row.lock_previous_month; K.cfg.hasSource = 'source' in row; K.cfg.source = row.source === 'mms' ? 'mms' : 'sheet'; K.cfg.hasDay = 'report_open_day' in row; K.cfg.openDay = +row.report_open_day || 27; }
       K.cfg.loaded = true;
       refresh('kpi'); refresh('admin');
     });
@@ -179,7 +199,18 @@
   }
   const isSysAdmin = () => !!cloud.me && cloud.me.role === 'admin' && String(cloud.me.enroll || '').indexOf('guest:') !== 0;
   /* a month that has ended is closed to everyone but the System Admin */
-  const monthClosed = m => !!m && K.cfg.lockPrev && !isSysAdmin() && m < todayDhaka().slice(0, 7);
+  /* Reporting window: a month opens for reporting on the set day of that month and stays open until the day before the same
+     day of the next month (27 Dec to 26 Jan for December). Without the setting, the month is the calendar month, as before. */
+  const openMonth = () => { const t = todayDhaka(), cur = t.slice(0, 7); return !K.cfg.hasDay || +t.slice(8, 10) >= K.cfg.openDay ? cur : M.add(cur, -1); };
+  const monthClosed = m => !!m && K.cfg.lockPrev && !isSysAdmin() && m < openMonth();
+  const monthNotOpen = m => !!m && K.cfg.hasDay && !isSysAdmin() && m > openMonth();
+  /* the months this person may report now, out of the ones the source offers */
+  const reportMonths = list => { list = list || [];
+    if (!K.cfg.hasDay || isSysAdmin()) return list;
+    const o = openMonth(), ok = list.filter(x => x.key === o || (!K.cfg.lockPrev && x.key === M.add(o, -1)));
+    return ok.length ? ok : list.filter(x => x.key <= o).slice(0, 1); };
+  const openNote = () => { const cur = todayDhaka().slice(0, 7), o = openMonth();
+    return K.cfg.hasDay && o < cur ? 'Reporting for ' + mLabel(cur) + ' opens on ' + K.cfg.openDay + ' ' + mLabel(cur) + '. Until then, ' + mLabel(o) + ' is the month open for reporting.' : ''; };
   const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   function cfgCard() {
     if (!isSysAdmin()) return '';
@@ -193,17 +224,24 @@
         <label><input type="checkbox" id="kpimCfgLock"${c.lockPrev ? ' checked' : ''}> Lock KPIs of months that have ended</label>
         ${c.hasSource ? `<label class="kpim-muted" for="kpimCfgSource">KPI reports are kept in</label>
         <select class="input filter-select" id="kpimCfgSource"><option value="sheet"${c.source === 'sheet' ? ' selected' : ''}>The Google Sheet</option><option value="mms"${c.source === 'mms' ? ' selected' : ''}>The MMS</option></select>` : ''}
+        ${c.hasDay ? `<label class="kpim-muted" for="kpimCfgDay">Reporting for a month opens on day</label>
+        <select class="input filter-select" id="kpimCfgDay">${Array.from({ length: 28 }, (_, i) => `<option value="${i + 1}"${i + 1 === c.openDay ? ' selected' : ''}>${i + 1}</option>`).join('')}</select>` : ''}
         <button type="button" class="btn primary sm" data-action="kpim-cfg-save"${c.saving ? ' disabled' : ''}>${c.saving ? 'Saving…' : 'Save settings'}</button>
       </div>
-      <p class="kpim-note">Quarters and the year score follow the start month. When the lock is on, people cannot send or change a KPI report for a month that has ended; only the System Admin can.${c.hasSource ? ' Switching where reports are kept does not copy reports across: each place shows only the reports saved in it.' : ''}</p></div>`;
+      <p class="kpim-note">Quarters and the year score follow the start month. When the lock is on, people cannot send or change a KPI report for a month that has ended; only the System Admin can.${c.hasDay ? ' Reporting rule: a month is reported from day ' + c.openDay + ' of that month to the day before day ' + c.openDay + ' of the next month' + (c.openDay === 1 ? ' (the calendar month)' : '') + '; after that the month has ended.' : ''}${c.hasSource ? ' Switching where reports are kept does not copy reports across: each place shows only the reports saved in it.' : ''}</p></div>`;
   }
   function cfgSave() {
     const c = K.cfg, st = +($('#kpimCfgStart') || {}).value || 1, lk = !!($('#kpimCfgLock') || {}).checked;
     c.saving = true; refresh('admin');
     const src = c.hasSource ? (($('#kpimCfgSource') || {}).value === 'mms' ? 'mms' : 'sheet') : c.source, moved = src !== c.source;
+    const day = c.hasDay ? Math.min(28, Math.max(1, +($('#kpimCfgDay') || {}).value || c.openDay)) : c.openDay, dayMoved = day !== c.openDay;
     cloud.sb.rpc('kpi_settings_save', { p_year_start: st, p_lock_previous_month: lk }).then(r => {
       if (r.error) throw r.error;
       c.yearStart = st; c.lockPrev = lk;
+      return dayMoved ? cloud.sb.rpc('kpi_report_day_set', { p_day: day }) : null;
+    }).then(r => {
+      if (r && r.error) throw r.error;
+      if (dayMoved) { c.openDay = day; K.init = null; K.initErr = ''; K.data = null; K.draft = null; }
       return moved ? cloud.sb.rpc('kpi_source_set', { p_source: src }) : null;
     }).then(r => {
       if (r && r.error) throw r.error;
@@ -223,7 +261,8 @@
     K.busy = true;
     call('init').then(d => {
       K.init = d;
-      if (!K.month || !d.months.some(m => m.key === K.month)) K.month = d.months.length ? d.months[0].key : '';
+      d.report = reportMonths(d.months);   /* the form offers only the months open for this person; other screens keep the full list */
+      if (!K.month || !d.report.some(m => m.key === K.month)) K.month = d.report.length ? d.report[0].key : '';
     }).catch(e => { K.initErr = e.message; })
       .finally(() => { K.busy = false; if (K.init && K.init.kpis) loadMonth(K.month); else refresh('kpi'); });
   }
@@ -603,7 +642,7 @@
     const months = K.init && K.init.months ? K.init.months : [];
     const tab = activeTab('kpi', 'report');
     if (!K.cfg.loaded) cfgReady();
-    const tools = on() && K.init && K.init.kpis && tab === 'report' ? `<select class="input" data-kpim-change="month" aria-label="Reporting month">${months.map(m => `<option value="${esc(m.key)}"${m.key === K.month ? ' selected' : ''}>${esc(m.label)}</option>`).join('')}</select>
+    const tools = on() && K.init && K.init.kpis && tab === 'report' ? `<select class="input" data-kpim-change="month" aria-label="Reporting month">${((K.init && K.init.report) || months).map(m => `<option value="${esc(m.key)}"${m.key === K.month ? ' selected' : ''}>${esc(m.label)}</option>`).join('')}</select>
       <button type="button" class="btn" data-action="kpim-reload">${icon('activity', 15)}<span>Refresh</span></button>` : '';
     const head = pageHead('My work', 'My KPIs', 'Report each KPI for the month: achievement, the activities behind it with evidence, and your plan for the next three months. You can come back and update the month any time.', tools);
     if (!on()) return head + emptyState('target', 'Sign in to report your KPIs', 'My KPIs works with your MMS sign-in, so your report is saved under your own Enroll ID.');
@@ -626,7 +665,8 @@
     if (K.err) return head + tabs + errBox(K.err, 'kpim-reload');
     if (K.loading || !K.data) return head + tabs + loadingBox('Loading ' + ((months.find(m => m.key === K.month) || {}).label || 'the month') + '…');
     const d = K.data, msg = K.msg ? `<div class="callout kpim-${K.msg.tone}">${icon(K.msg.tone === 'ok' ? 'check' : 'alert', 18)}<div>${K.msg.html}</div></div>` : '';
-    return head + tabs + msg + revBanner() + `
+    const on27 = openNote();
+    return head + tabs + msg + (on27 ? `<div class="callout">${icon('calendar', 18)}<div>${esc(on27)}</div></div>` : '') + revBanner() + `
       <div class="card kpim-who"><b>${esc(d.emp)}</b> · ${esc(d.func)} · Enroll ${esc(d.enroll)}<br>
         <span class="kpim-muted">Reporting month: <b>${esc(d.month.label)}</b> · ${d.kpis.length} KPIs · fill what applies this month; leave the rest blank.</span></div>
       ${monthClosed(K.month) ? `<div class="callout kpim-err">${icon('alert', 18)}<div><b>${esc(d.month.label)} has ended, so its KPIs are locked.</b> You can read this report but not change it. Ask the System Admin if a figure needs to change.</div></div>` : ''}
@@ -639,6 +679,7 @@
   function save() {
     if (!K.cfg.loaded) { cfgReady().then(save); return; }
     if (monthClosed(K.month)) { toast('This month has ended, so its KPIs are locked. Ask the System Admin.', 'warning'); renderView(); return; }
+    if (monthNotOpen(K.month)) { toast('Reporting for ' + mLabel(K.month) + ' opens on ' + K.cfg.openDay + ' ' + mLabel(K.month) + '.', 'warning'); return; }
     $$('#kpimForm .kpim-bad').forEach(x => x.classList.remove('kpim-bad'));
     const c = collect(true);
     if (c.errs.length) {
@@ -697,7 +738,7 @@
       <td>${r.pending ? '' : r.check ? badge(r.check, r.check === 'Verified' ? 'success' : r.check === 'Rejected' ? 'danger' : 'warning') : '<span class="kpim-muted">—</span>'}</td>
       <td><small>${r.pending ? '' : esc(r.at)}</small></td>
       <td class="kpim-actions">${r.pending
-        ? (open && !monthClosed(m) ? `<button type="button" class="btn sm" data-action="kpim-report-month" data-month="${esc(m)}">Report now</button>` : '<small class="kpim-muted">Month closed</small>')
+        ? (open && !monthClosed(m) && !monthNotOpen(m) ? `<button type="button" class="btn sm" data-action="kpim-report-month" data-month="${esc(m)}">Report now</button>` : `<small class="kpim-muted">${monthNotOpen(m) ? 'Opens on ' + K.cfg.openDay + ' ' + esc(mLabel(m)) : 'Month closed'}</small>`)
         : iconBtn('kpim-view', r.key, 'view', 'View')}</td></tr>`;
     return `
       <div class="toolbar mt-16">
@@ -1058,7 +1099,7 @@
       const rows = h.rows.filter(r => r.month === m), ok = {};
       s.appr.forEach(a => { if (a.status === 'approved' || a.status === 'locked') ok[a.kpi_code] = 1; });
       const tracked = s.appr.length > 0;
-      const counted = tracked ? rows.filter(r => ok[r.code]) : rows;
+      const counted = tracked ? rows.filter(r => ok[r.code] || r.type === 'Auto') : rows;   /* automatic revenue rows are not sent for approval */
       kpi = Math.max(0, Math.min(1, counted.reduce((a, r) => a + (+r.wsc || 0), 0)));
       kpiNote = !rows.length ? 'No KPI reported for this month, so this part is 0.'
         : tracked ? counted.length + ' of ' + rows.length + ' reported KPIs approved. Only approved KPIs count.'
