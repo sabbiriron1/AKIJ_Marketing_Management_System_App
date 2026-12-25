@@ -1,0 +1,218 @@
+# Employee Performance Evaluation — Specification (Draft v0.1)
+
+**Owner:** Strategic Planning · **Approver:** CBDO · **Status:** Draft for review · **Date:** 25 Dec 2026
+
+## 1. Purpose and scope
+
+This specification defines how each marketing employee is evaluated, from the Job Description (JD) down to the daily activity and the evidence behind it, and how approvals and the monthly score are produced in the MMS.
+
+It covers marketing staff in the SBUs and the department. It does not cover HR appraisal, pay or promotion decisions, which stay with HR and the CBDO.
+
+## 2. Principles
+
+1. **Line of sight.** Every activity traces to a task, the task to a KPI, the KPI to the role profile, and the role profile to the JD.
+2. **Outcomes count, activities don't.** Activities are the record of work. The score comes from KPI achievement and task delivery, never from the number of activities logged.
+3. **No evidence, no credit.** Work counts only when its evidence link is present and approved.
+4. **One source of truth per fact.** Each field is entered once and reused everywhere else.
+5. **Everything changed is recorded.** Every submission, revision, approval and lock is kept in the audit log.
+
+## 3. Definitions
+
+| Term | Definition |
+|---|---|
+| **JD** | The employee's job description, versioned, with an effective date. Lists the duties. |
+| **Role Profile** | The role's competencies and standard KPIs. One role can serve several people. |
+| **KPI** | A measurable result for one month, with a target, a weight and a unit. Assigned per employee. |
+| **Task** | A unit of work that moves a KPI. Typed as **Innovative** or **Repetitive** (section 6). |
+| **Activity** | A dated record of work done on a task, with start/end dates and an evidence link. |
+| **Evidence** | The proof behind an activity or KPI result: a link to a file, post, report or screenshot. |
+| **Approval** | A supervisor's decision on a KPI report, a task or an evidence request. |
+| **Monthly score** | The weighted sum of KPI achievement for the month (section 9). |
+
+## 4. The chain and its identifiers
+
+```
+JD (version) → Role Profile → KPI (per employee, per month) → Task → Activity → Evidence
+                                      ↓
+                                  Approval (supervisor)  →  Monthly score
+```
+
+Each record carries a stable ID so the chain can be traced end to end:
+
+| Record | ID pattern | Links to |
+|---|---|---|
+| Employee | Enroll ID (existing) | Role, JD |
+| JD | `JD-<enroll>-v<n>` | Employee, effective date |
+| Role Profile | `ROLE-<code>` | JDs, default KPIs |
+| KPI | KPI code, e.g. `<SBU>-F01` (existing) | Employee, month |
+| Task | `TSK-<enroll>-<yyyymm>-<nnn>` | KPI, type |
+| Activity | `ACT-<enroll>-<yyyymmdd>-<nnn>` | Task |
+| Evidence | Evidence URL plus record ID | Activity or KPI report |
+| Approval | `APR-<record id>-<n>` | Any record above |
+
+## 5. Data model
+
+Existing tables are reused where they exist. New fields are marked **(new)**.
+
+| Entity | Key fields | Notes |
+|---|---|---|
+| `employees` (existing) | enroll, name, role, sbu, supervisor_enroll | Supervisor is required for every active employee. |
+| `kpi_definitions` (new, or the current KPI List sheet) | code, name, unit, polarity, target basis, weight, min, stretch | Polarity: higher or lower is better. Min is the floor (scores 0 below it). Stretch is the cap (120% by default). |
+| `kpi_assignments` (new) | enroll, kpi_code, month, target, weight, effective_from, effective_to | Target is set per month. Weights per employee sum to 100 points. |
+| `kpi_reports` (existing, extended) | enroll, kpi_code, month, actual, achievement, status, submitted_at, locked_at | Status: Draft, Submitted, Revision requested, Approved, Locked. |
+| `tasks` (new) | id, kpi_code, enroll, type (Innovative / Repetitive), title, measure, target, due, status | Status: Planned, In progress, Done, Verified, Cancelled. |
+| `maya_reports` / calendar activities (existing) | id, task_id, start, end, description, evidence_url, status | Each activity links to one task. Evidence URL must be http or https. |
+| `evidence_requests` (existing) | id, from_enroll, to_enroll, record_id, status, note, evidence | Status: Open, Done, Withdrawn. Used for revision requests. |
+| `signoff_events` (existing) | id, record_id, action, by_enroll, at, comment | One row per approval action. |
+| `audit_log` (existing) | id, actor, action, table, record_id, before, after, at | Append-only. No edits or deletes. |
+
+## 6. Task rules
+
+Each task has one type. The type decides how it is measured.
+
+| Type | Used for | Measured by | Example |
+|---|---|---|---|
+| **Repetitive** | Recurring work | Volume against plan, on-time delivery (SLA), accuracy | 4 weekly reports on time, out of 4 |
+| **Innovative** | New work that changes results | Milestones reached on time, and the outcome against its target | New pilot launched by 30 Jun; 15% lift in leads |
+
+1. Each KPI is split between its repetitive and innovative tasks. The default split is **70% repetitive / 30% innovative**. Strategic Planning sets a different split for a role where justified.
+2. Innovative tasks carry a milestone plan (date and deliverable for each milestone).
+3. A task is **Verified** only when its supervisor has approved it.
+4. Tasks assigned by a supervisor are flagged **Assigned**. Their completion is approved as in section 8.
+
+## 7. Activity rules
+
+1. Each activity must link to one task, and carry a start date and an end date (a single day uses the same date for both).
+2. Each activity needs an evidence link (http or https) unless the task is marked "no evidence needed" by its supervisor. Without one, the activity is saved as **Draft**.
+3. Activities are not scored on their own. They support the task and KPI results.
+4. An activity may be edited until its KPI report is locked for the month.
+
+## 8. Evidence and approval
+
+### 8.1 Evidence
+- Accepted evidence: a link to a file, post, report, dashboard, approved document or screenshot.
+- The supervisor can ask for evidence on an activity marked Done without it. This creates an evidence request (Open). The employee answers it (Done) or withdraws it.
+- Evidence must be verifiable by the supervisor. A private or expired link does not count.
+- Evidence is kept for at least **24 months** after the month it covers.
+
+### 8.2 KPI report approval
+```
+Draft ──submit──► Submitted ──approve──► Approved ──month close──► Locked
+                     │
+                     └──request revision──► Revision requested ──resubmit──► Submitted
+```
+
+1. The employee submits the KPI report for the month, with actual results and evidence.
+2. The supervisor approves it or requests a revision with a written reason.
+3. An approved report is **Locked** when the month closes. A locked report can only be changed by Strategic Planning, and every change is logged.
+4. A revision request is answered within **3 working days** (proposed). Overdue requests escalate to the supervisor's supervisor.
+5. If the supervisor is away, a named delegate approves. The delegate is recorded on the approval.
+
+> **Correction (built 25 Dec 2026):** the KPI report has no self-lock. The **Lock** tick in the code is only in "Review – SBU revenue you check", where a peer locks an SBU figure someone else entered. Under this spec, the supervisor approves each KPI report in Supabase (`supabase/kpi_approvals.sql`, Team approvals tab). The SBU review lock is unchanged. See open decision D1.
+
+## 9. Scoring
+
+### 9.1 KPI achievement
+For each KPI:
+
+```
+achievement = actual / target          (higher-is-better)
+achievement = target / actual          (lower-is-better)
+achievement = min(achievement, stretch cap)     default cap 120%
+```
+
+Below the KPI's minimum, achievement is 0. A KPI with no approved actual counts as 0, not as missing.
+
+### 9.2 Monthly score
+```
+KPI score      = achievement × KPI weight  (weight in points, summed to 100)
+Monthly score  = Σ KPI scores              (0 to 100)
+```
+
+This matches the rule already in the MMS: each KPI's contribution is capped at its own weight.
+
+### 9.3 Full model (phase 2)
+Once task data is in use, the monthly score adds the delivery and supervisor components:
+
+| Component | Share | Source |
+|---|---|---|
+| KPI achievement | 60% | Section 9.2 |
+| Task delivery | 25% | Repetitive tasks on SLA; innovative tasks on milestones on time |
+| Supervisor assessment | 15% | Rating against the role profile's competencies, calibrated across the team |
+
+**Gate:** a month with any KPI report or task marked **Done** but lacking approved evidence is scored at most 80. This is a proposed rule, see D4.
+
+### 9.4 Roll-up
+- **Quarter:** the mean of the three monthly scores, weighted by each month's KPI weights.
+- **Year:** the mean of the four quarterly scores.
+- Scores are reported as whole numbers with one decimal place internally.
+
+## 10. Cadence
+
+| Event | Timing (proposed) |
+|---|---|
+| KPI targets set for the month | By the 1st working day |
+| Reporting window opens | 1st working day |
+| Reporting window closes | 5th working day |
+| Supervisor approval deadline | 8th working day |
+| Month locked | 10th working day |
+| Calibration meeting (supervisors and Strategic Planning) | Monthly, after lock |
+| Quarterly review with the CBDO | Quarter-end + 10 working days |
+
+## 11. Roles and access
+
+| Role | Can do | Cannot do |
+|---|---|---|
+| **Employee** | Create tasks and activities, submit KPI reports, answer evidence requests | Approve own work, edit a locked report |
+| **Supervisor** | Assign tasks, approve or request revision, request evidence, mark a task Verified | Approve own KPI report |
+| **Delegate** | Approve for a supervisor who is away, recorded per approval | Change targets |
+| **Strategic Planning** | Set KPIs, targets, weights and splits; reopen locked months with reason | Approve their own KPI report |
+| **CBDO** | Final approval for Strategic Planning and supervisor-level reports; read all | Edit records directly |
+| **System admin** | Maintain tables and access | Change an approval or score without a logged reason |
+
+## 12. Governance
+
+1. **Versioning.** A JD or KPI change creates a new version with an effective date. Past months keep the version they were scored on.
+2. **Monthly calibration.** Supervisors and Strategic Planning review score distributions and outliers each month. Changes are logged with a reason.
+3. **Safeguards against gaming.** Strategic Planning samples 10% of approved evidence each month, and any evidence found invalid reverses the approval. Activity counts are shown for context but never scored.
+4. **Audit.** Every create, edit, submit, approve, revision and lock is written to `audit_log`.
+5. **Privacy.** Evaluation data is visible to the employee, their supervisor, Strategic Planning and the CBDO only.
+
+## 13. Acceptance criteria
+
+The first release is complete when:
+
+- [ ] Every active employee has a supervisor, a JD version and a role profile.
+- [ ] Every KPI has a definition, unit, polarity, min and stretch, and weights per employee sum to 100.
+- [ ] An activity cannot be saved without a task link and an http(s) evidence link (or the no-evidence flag).
+- [ ] A KPI report moves through the states in section 8.2 and cannot be locked without supervisor approval.
+- [ ] The monthly score matches section 9.2 for a test set of 10 employees checked by hand.
+- [ ] A locked month cannot be edited by anyone except Strategic Planning, and every change appears in `audit_log`.
+- [ ] Revision requests are answered within the proposed deadline, or escalated.
+
+## 14. Rollout
+
+| Phase | Scope | Exit |
+|---|---|---|
+| **1. Rules** | Confirm this spec and the open decisions | Sign-off by CBDO |
+| **2. KPI and approval** | Supervisor approval states, weights, locking, audit | Acceptance criteria 2, 4, 6 and 7 met |
+| **3. Tasks and evidence gate** | Task types, activity-to-task links, evidence gate | Criteria 1, 3 and 5 met |
+| **4. Full score** | Delivery and supervisor components, quarter and year roll-up | Calibration run for one full quarter |
+
+## 15. Open decisions
+
+| # | Question | Proposed default |
+|---|---|---|
+| D1 | Should the employee's Lock be replaced by supervisor approval? | Yes |
+| D2 | Innovative/repetitive split per role | 70/30 unless Strategic Planning sets otherwise |
+| D3 | Stretch cap | 120% |
+| D4 | Evidence gate: cap the score at 80, or zero the missing KPI? | Cap at 80 |
+| D5 | Revision answer deadline | 3 working days |
+| D6 | Supervisor assessment (15%) in the first release? | No, phase 4 |
+| D7 | Evidence retention | 24 months |
+
+## 16. Notes on the current system
+
+- The KPI report, activity and evidence features already exist in the MMS and follow most of section 5. The main gaps are the KPI approval state (D1), the task type and task link (section 6), and the evidence gate (section 9.3).
+- The monthly score already caps each KPI at its weight (section 9.2).
+- The Governance RACI guide's Document Approvals tab covers governing documents only, not this daily process.

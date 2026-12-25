@@ -30446,6 +30446,7 @@ async function ordersLoad(notify) {
   orders.loaded = true;
   if (window.meetLoad) { try { await window.meetLoad(notify); } catch (err) { /* meetings are optional */ } }
   if (window.evidLoad) { try { await window.evidLoad(notify); } catch (err) { /* evidence requests are optional */ } }
+  if (window.kpiLoad) { try { await window.kpiLoad(notify); } catch (err) { /* KPI notices are optional */ } }
   renderOrdersBell();
   if ($('#ordersModal')) renderOrdersModal();
   /* review badges on the calendar: redraw only when a result changed */
@@ -30476,7 +30477,7 @@ function ordersLive() {
   const kick = () => { clearTimeout(t); t = setTimeout(() => ordersLoad(true), 300); };
   try {
     const ch = cloud.sb.channel('notify-' + me);
-    [['task_orders', 'to_enroll'], ['task_orders', 'from_enroll'], ['signoff_events', 'signoff_enroll'], ['signoff_events', 'owner_enroll'], ['meeting_invites', 'to_enroll'], ['meeting_invites', 'from_enroll'], ['evidence_requests', 'to_enroll'], ['evidence_requests', 'from_enroll']]
+    [['task_orders', 'to_enroll'], ['task_orders', 'from_enroll'], ['signoff_events', 'signoff_enroll'], ['signoff_events', 'owner_enroll'], ['meeting_invites', 'to_enroll'], ['meeting_invites', 'from_enroll'], ['evidence_requests', 'to_enroll'], ['evidence_requests', 'from_enroll'], ['kpi_approvals', 'enroll'], ['kpi_approvals', 'approver_enroll']]
       .forEach(([table, col]) => ch.on('postgres_changes', { event: '*', schema: 'public', table, filter: col + '=eq.' + me }, kick));
     /* a withdrawn order arrives as a delete, which cannot be filtered by person */
     ch.on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'task_orders' }, kick);
@@ -30499,16 +30500,17 @@ function soMineUnseen() { return soMine().filter(x => x.decision !== 'pending' &
 /* the resubmission that answers an item sent back for revision, if any */
 function soResubOf(x) { return orders.so.find(o => o.prev_id === x.id) || null; }
 function notifCounts() {
-  return { orders: ordersWaiting().length, so: soToDecide().length + soUnseen().length, mine: soMineUnseen().length, leave: leaveToDecide().length + leaveMineUnseen().length, move: mvToDecide().length + mvMineUnseen().length, meet: window.meetCount ? window.meetCount() : 0, evid: window.evidCount ? window.evidCount() : 0 };
+  return { orders: ordersWaiting().length, so: soToDecide().length + soUnseen().length, mine: soMineUnseen().length, leave: leaveToDecide().length + leaveMineUnseen().length, move: mvToDecide().length + mvMineUnseen().length, meet: window.meetCount ? window.meetCount() : 0, evid: window.evidCount ? window.evidCount() : 0, kpi: window.kpiCount ? window.kpiCount() : 0 };
 }
 function renderOrdersBell() {
   const b = $('#ordersBell');
   if (!b) return;
   if (!cloudSignedIn() || isGuest()) { b.hidden = true; return; }
-  const c = notifCounts(), n = c.orders + c.so + c.mine + c.leave + c.move + (c.meet || 0) + (c.evid || 0);
+  const c = notifCounts(), n = c.orders + c.so + c.mine + c.leave + c.move + (c.meet || 0) + (c.evid || 0) + (c.kpi || 0);
   const parts = [];
   if (c.meet) parts.push(c.meet + ' meeting invite(s) to answer');
   if (c.evid) parts.push(c.evid + ' request(s) to add evidence');
+  if (c.kpi) parts.push(c.kpi + ' KPI notice(s)');
   if (c.orders) parts.push(c.orders + ' task order(s) to receive');
   if (soToDecide().length) parts.push(soToDecide().length + ' activity(ies) to sign off');
   if (soUnseen().length) parts.push(soUnseen().length + ' status update(s)');
@@ -30870,7 +30872,7 @@ function renderOrdersModal() {
   const sent = orders.list.filter(o => o.from_enroll === me);
   const soList = soForMe().slice().sort((a, b) => ((b.kind === 'done' && b.decision === 'pending') - (a.kind === 'done' && a.decision === 'pending')) || String(b.created_at).localeCompare(String(a.created_at)));
   const mine = soMine().slice().sort((a, b) => ((b.decision === 'revision' && !soResubOf(b)) - (a.decision === 'revision' && !soResubOf(a))) || String(b.created_at).localeCompare(String(a.created_at)));
-  const tab = ['in', 'so', 'mine', 'out', 'leave', 'move', 'meet', 'evid'].indexOf(orders.tab) !== -1 ? orders.tab : 'in';
+  const tab = ['in', 'so', 'mine', 'out', 'leave', 'move', 'meet', 'evid', 'kpi'].indexOf(orders.tab) !== -1 ? orders.tab : 'in';
   const c = notifCounts();
   const toDecide = soToDecide(), unseen = soUnseen(), mineUnseen = soMineUnseen();
   const tabBtn = (id, label, n) => `<button type="button" class="tab${tab === id ? ' active' : ''}" data-action="orders-tab" data-tab="${id}">${esc(label)}${n ? ' (' + n + ')' : ''}</button>`;
@@ -30878,6 +30880,9 @@ function renderOrdersModal() {
   if (tab === 'meet' && window.meetTabHtml) {
     const mt = window.meetTabHtml();
     tools = mt.tools; body = mt.body;
+  } else if (tab === 'kpi' && window.kpiTabHtml) {
+    const kt = window.kpiTabHtml();
+    tools = kt.tools; body = kt.body;
   } else if (tab === 'evid' && window.evidTabHtml) {
     const et = window.evidTabHtml();
     tools = et.tools; body = et.body;
@@ -30915,7 +30920,7 @@ function renderOrdersModal() {
       <button type="button" class="icon-btn" data-action="close-modal" aria-label="Close">${icon('close', 18)}</button>
     </div>
     <div class="modal-body">
-      <div class="tabs">${window.meetTabHtml ? tabBtn('meet', 'Meetings', c.meet) : ''}${window.evidTabHtml ? tabBtn('evid', 'Evidence', c.evid) : ''}${tabBtn('in', 'Task orders', c.orders)}${tabBtn('so', 'Sign-off', c.so)}${tabBtn('mine', 'My reviews', c.mine)}${tabBtn('leave', 'Leave', c.leave)}${tabBtn('move', 'Movement', c.move)}${tabBtn('out', 'Sent by me', 0)}</div>
+      <div class="tabs">${window.kpiTabHtml ? tabBtn('kpi', 'KPIs', c.kpi) : ''}${window.meetTabHtml ? tabBtn('meet', 'Meetings', c.meet) : ''}${window.evidTabHtml ? tabBtn('evid', 'Evidence', c.evid) : ''}${tabBtn('in', 'Task orders', c.orders)}${tabBtn('so', 'Sign-off', c.so)}${tabBtn('mine', 'My reviews', c.mine)}${tabBtn('leave', 'Leave', c.leave)}${tabBtn('move', 'Movement', c.move)}${tabBtn('out', 'Sent by me', 0)}</div>
       ${(tools || desktopButton()) ? `<div class="order-actions mt-12" style="justify-content:flex-start">${tools}<span style="flex:1"></span>${desktopButton()}</div>` : ''}
       <div class="table-wrap flat mt-12">${body}</div>
     </div>

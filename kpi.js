@@ -13,6 +13,11 @@
   const K = window.KPIM = {
     init: null, initErr: '', busy: false, month: '', data: null, loading: false, err: '', draft: null, msg: null, saving: false,
     hist: { data: null, busy: false, err: '', month: '' },
+    appr: { month: '', rows: null, err: '' },          /* this person's approval state for K.month (Supabase) */
+    team: { rows: null, busy: false, err: '' },        /* reports waiting for this person to approve (Supabase) */
+    lock: { month: '', rows: null, busy: false, err: '' },  /* Strategic Planning: every report in a month, to lock or reopen */
+    deleg: { rows: null, emps: null, busy: false, err: '' }, /* this approver's delegate, and the people to choose from */
+    rev: { rows: null },                                    /* this person's reports sent back for correction (all months) */
     adm: { rows: null, kpis: [], open: [], checks: [], busy: false, err: '', month: '', fn: '', emp: '', status: '', type: '', q: '' }
   };
 
@@ -50,7 +55,253 @@
   function loadMonth(m) {
     K.month = m; K.data = null; K.err = ''; K.draft = null; K.loading = true; refresh('kpi');
     call('load', { month: m }).then(d => { K.data = d; }).catch(e => { K.err = e.message; })
-      .finally(() => { K.loading = false; refresh('kpi'); });
+      .finally(() => { K.loading = false; refresh('kpi'); loadAppr(); });
+  }
+
+  /* ---------- approvals (Supabase): each KPI's state, and the supervisor's list ---------- */
+  const monthDate = m => (m || '') + '-01';
+  function loadRev() {
+    if (!cloud.sb || !K.init || !K.init.me) return;
+    cloud.sb.from('kpi_approvals').select('*').eq('enroll', K.init.me.enroll).eq('status', 'revision')
+      .order('revision_due_at', { ascending: true }).limit(200)
+      .then(r => { if (!r.error) { K.rev = { rows: r.data || [] }; refresh('kpi'); } });
+  }
+  /* the reminder on My KPIs: which reports to send again, and by when */
+  function revBanner() {
+    const rows = (K.rev && K.rev.rows) || [];
+    if (!rows.length) return '';
+    const now = new Date();
+    const dues = rows.filter(r => r.revision_due_at).map(r => new Date(r.revision_due_at)).sort((a, b) => a - b);
+    const late = rows.filter(r => r.revision_due_at && new Date(r.revision_due_at) < now);
+    const escalated = late.some(r => r.revision_escalated_at);
+    const n = rows.length, one = n === 1;
+    return `<div class="callout ${late.length ? 'kpim-err' : 'kpim-auto'}">${icon('alert', 18)}<div><b>${n} KPI report${one ? '' : 's'} ${one ? 'needs' : 'need'} your correction.</b>`
+      + (dues.length ? ` Send ${one ? 'it' : 'them'} again by <b>${esc(dues[0].toLocaleDateString('en-GB'))}</b>.` : '')
+      + (late.length ? ` <b>${late.length} ${late.length === 1 ? 'is' : 'are'} overdue</b>${escalated ? '; your supervisor has been told' : ''}.` : '')
+      + ` Change the figures and press Submit KPI report.</div></div>`;
+  }
+  function loadAppr() {
+    const m = K.month;
+    loadRev();
+    if (!m || !cloud.sb || !K.init || !K.init.me) return;
+    K.appr = { month: m, rows: null, err: '' };
+    cloud.sb.from('kpi_approvals').select('*').eq('enroll', K.init.me.enroll).eq('month', monthDate(m))
+      .then(r => { if (r.error) throw r.error; if (K.appr.month === m) K.appr.rows = r.data || []; })
+      .catch(e => { if (K.appr.month === m) { K.appr.rows = []; K.appr.err = e.message || 'Could not load approvals.'; } })
+      .finally(() => refresh('kpi'));
+  }
+  function loadTeam() {
+    if (!cloud.sb || !K.init || !K.init.me) return;
+    K.team = { rows: null, busy: true, err: '' };
+    refresh('kpi');
+    const me = K.init.me.enroll;
+    /* kpi_queue() returns what this person may decide: their own, their delegated, or (Strategic Planning) unassigned */
+    Promise.all([cloud.sb.rpc('kpi_queue'), cloud.sb.rpc('kpi_revision_watch')])
+      .then(([q, w]) => {
+        if (q.error) throw q.error;
+        if (w.error) throw w.error;
+        K.team.rows = (q.data || []).filter(x => x.enroll !== me);
+        K.team.watch = w.data || [];
+      })
+      .catch(e => { K.team.rows = []; K.team.err = e.message || 'Could not load approvals.'; })
+      .finally(() => { K.team.busy = false; refresh('kpi'); });
+  }
+  function teamDecide(el) {
+    const tr = el.closest('tr'), id = el.dataset.id, decision = el.dataset.decision;
+    const note = tr.querySelector('.kpim-team-note').value.trim();
+    if (decision === 'revision' && !note) { toast('Write what needs to change first.', 'warning'); return; }
+    $$('button', tr).forEach(b => { b.disabled = true; });
+    cloud.sb.rpc('kpi_approval_decide', { p_ids: [id], p_decision: decision, p_note: note || null })
+      .then(r => {
+        if (r.error) throw r.error;
+        toast(decision === 'approved' ? 'Approved.' : 'Revision requested.', 'success');
+        loadTeam();
+      })
+      .catch(e => { $$('button', tr).forEach(b => { b.disabled = false; }); toast(e.message || 'Could not save.', 'danger'); });
+  }
+  function apprRow(code) {
+    return K.appr && K.appr.month === K.month && K.appr.rows ? K.appr.rows.find(r => r.kpi_code === code) : null;
+  }
+  function apprBadge(code) {
+    const r = apprRow(code); if (!r) return '';
+    const map = { submitted: ['Awaiting approval', 'warning'], revision: ['Revision requested', 'danger'], approved: ['Approved', 'success'], locked: ['Locked', 'neutral'] };
+    const b = map[r.status] || ['', 'neutral'];
+    return badge(b[0], b[1]);
+  }
+  function apprNote(code) {
+    const r = apprRow(code);
+    if (!r || r.status !== 'revision') return '';
+    return `<div class="callout kpim-err">${icon('alert', 18)}<div><b>Your supervisor asked for changes:</b> ${esc(r.decision_note || '')}. Correct the figures below and press Submit KPI report to send them again.</div></div>`;
+  }
+  /* the KPIs with an achievement in this submit, as the approval service stores them */
+  function approvalItems(entries) {
+    const kpis = (K.data && K.data.kpis) || [];
+    return entries.filter(e => e.ach !== '' && e.ach != null).map(e => {
+      const k = kpis.find(x => x.code === e.code) || {};
+      return { code: e.code, name: k.name || '', unit: k.uom || '', target: k.target == null ? '' : String(k.target), actual: e.ach };
+    });
+  }
+  /* resolves to '' when sent, or to the reason it was not */
+  function sendForApproval(items) {
+    if (!items.length || !cloud.sb) return Promise.resolve('');
+    return cloud.sb.rpc('kpi_report_submit', { p_month: monthDate(K.month), p_items: items })
+      .then(r => { if (r.error) throw r.error; return ''; })
+      .catch(e => e.message || 'the approval service did not answer.');
+  }
+  /* ---------- Strategic Planning (and admin): lock an approved month, reopen a locked item ---------- */
+  const canLockKpi = () => !!cloud.me && !!cloud.me.enroll && String(cloud.me.enroll).indexOf('guest:') !== 0
+    && (cloud.me.function_key === 'sp' || cloud.me.role === 'admin');
+  const lockMonth = () => K.lock.month || K.month;
+  function loadLock() {
+    if (!cloud.sb || !canLockKpi()) return;
+    const m = lockMonth();
+    K.lock = { month: m, rows: null, busy: true, err: '' };
+    refresh('kpi');
+    cloud.sb.from('kpi_approvals').select('*').eq('month', monthDate(m)).order('emp_name', { ascending: true }).limit(2000)
+      .then(r => { if (r.error) throw r.error; if (K.lock.month === m) K.lock.rows = r.data || []; })
+      .catch(e => { if (K.lock.month === m) { K.lock.rows = []; K.lock.err = e.message || 'Could not load the month.'; } })
+      .finally(() => { if (K.lock.month === m) K.lock.busy = false; refresh('kpi'); });
+  }
+  function lockAction() {
+    const m = lockMonth(), rows = K.lock.rows || [];
+    const approved = rows.filter(r => r.status === 'approved').length;
+    const open = rows.filter(r => r.status === 'submitted' || r.status === 'revision').length;
+    if (!approved) { toast('No approved KPIs to lock for ' + mLabel(m) + '.', 'warning'); return; }
+    confirmDialog({
+      title: 'Lock ' + mLabel(m) + '?',
+      message: approved + ' approved KPI' + (approved === 1 ? '' : 's') + ' will be locked. Nobody can change them except Strategic Planning, who can reopen one with a reason. '
+        + (open ? open + ' still awaiting approval or revision will stay open.' : 'Nothing is left open.'),
+      confirmLabel: 'Lock month', danger: true,
+      onConfirm: () => {
+        cloud.sb.rpc('kpi_month_lock', { p_month: monthDate(m) })
+          .then(r => { if (r.error) throw r.error; toast('Locked ' + r.data + ' KPI' + (r.data === 1 ? '' : 's') + '.', 'success'); loadLock(); })
+          .catch(e => toast(e.message || 'Could not lock the month.', 'danger'));
+      }
+    });
+  }
+  function reopenRow(el) {
+    const tr = el.closest('tr'), id = el.dataset.id, reason = tr.querySelector('.kpim-reopen-reason').value.trim();
+    if (!reason) { toast('Write the reason for reopening first.', 'warning'); return; }
+    $$('button', tr).forEach(b => { b.disabled = true; });
+    cloud.sb.rpc('kpi_approval_reopen', { p_ids: [id], p_reason: reason })
+      .then(r => { if (r.error) throw r.error; toast('Reopened for correction.', 'success'); loadLock(); })
+      .catch(e => { $$('button', tr).forEach(b => { b.disabled = false; }); toast(e.message || 'Could not reopen.', 'danger'); });
+  }
+  function statusBadge(s) {
+    const map = { submitted: ['Awaiting approval', 'warning'], revision: ['Revision requested', 'danger'], approved: ['Approved', 'success'], locked: ['Locked', 'neutral'] };
+    const b = map[s] || [s || '', 'neutral'];
+    return badge(b[0], b[1]);
+  }
+  function renderLock() {
+    const L = K.lock, m = lockMonth();
+    const months = (K.init && K.init.months) || [];
+    const pick = `<select class="input filter-select" data-kpim-change="lock-month" aria-label="Month">${months.map(x => `<option value="${esc(x.key)}"${x.key === m ? ' selected' : ''}>${esc(x.label)}</option>`).join('')}</select>`;
+    if (L.err) return pick + errBox(L.err, 'kpim-lock-reload');
+    if (!L.rows) return pick + loadingBox('Loading ' + mLabel(m) + '…');
+    const n = s => L.rows.filter(r => r.status === s).length;
+    const stats = `<div class="kpi-grid mt-16">${statCard('Awaiting approval', String(n('submitted')), 'reports', n('submitted') ? 'warning' : '')}${statCard('Revision requested', String(n('revision')), 'reports', n('revision') ? 'danger' : '')}${statCard('Approved', String(n('approved')), 'ready to lock', 'success')}${statCard('Locked', String(n('locked')), 'final', '')}</div>`;
+    const bar = `<div class="kpim-bar"><span class="kpim-muted">${L.rows.length} KPI report${L.rows.length === 1 ? '' : 's'} for ${esc(mLabel(m))}</span>
+      <button type="button" class="btn primary" data-action="kpim-lock-month"${n('approved') ? '' : ' disabled'}>${icon('check', 15)}<span>Lock approved KPIs</span></button></div>`;
+    if (!L.rows.length) return pick + stats + emptyState('check', 'Nothing reported for this month', 'No KPI reports have been sent for approval for ' + mLabel(m) + '.');
+    return pick + stats + bar + `<div class="table-wrap flat"><table class="data-table kpim-sbt"><thead><tr><th>Person</th><th>KPI</th><th class="num">Target</th><th>Actual</th><th>Status</th><th>Note</th><th>Reopen</th></tr></thead><tbody>
+      ${L.rows.map(r => `<tr><td>${esc(r.emp_name || r.enroll)}<br><small class="kpim-muted">${esc(r.enroll)}</small></td>
+        <td>${esc(r.kpi_code)}${r.kpi_name ? ' — ' + esc(r.kpi_name) : ''}</td>
+        <td class="num">${esc(r.target || '—')}${unitTxt(r.unit)}</td>
+        <td class="num">${esc(r.actual)}${unitTxt(r.unit)}</td>
+        <td>${statusBadge(r.status)}</td>
+        <td><small>${esc(r.reopen_reason ? 'Reopened: ' + r.reopen_reason : (r.decision_note || ''))}</small></td>
+        <td class="kpim-actions">${r.status === 'locked' ? `<input class="input kpim-reopen-reason" aria-label="Reason for reopening" placeholder="Reason"> <button type="button" class="btn sm" data-action="kpim-reopen" data-id="${esc(r.id)}">Reopen</button>` : ''}</td></tr>`).join('')}
+      </tbody></table></div>`;
+  }
+  /* ---------- delegation: an approver names one person to decide for them while away ---------- */
+  const todayDhaka = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka' }).format(new Date());
+  function addDays(ymd, n) {
+    const d = new Date(ymd + 'T00:00:00'); d.setDate(d.getDate() + n);
+    const p = x => String(x).padStart(2, '0');
+    return [d.getFullYear(), p(d.getMonth() + 1), p(d.getDate())].join('-');
+  }
+  function loadDeleg() {
+    if (!cloud.sb || !K.init || !K.init.me) return;
+    K.deleg = Object.assign({}, K.deleg, { busy: true, err: '' });
+    refresh('kpi');
+    const me = K.init.me.enroll, today = todayDhaka();
+    Promise.all([
+      cloud.sb.from('kpi_delegations').select('*').eq('approver_enroll', me).gte('ends_on', today).order('starts_on', { ascending: true }).limit(5),
+      K.deleg.emps ? Promise.resolve({ data: K.deleg.emps }) : cloud.sb.from('employees').select('enroll,name').eq('active', true).order('name', { ascending: true }).limit(1000)
+    ]).then(([d, e]) => {
+      if (d.error) throw d.error;
+      if (e.error) throw e.error;
+      K.deleg = { rows: d.data || [], emps: (e.data || []).filter(x => x.enroll !== me), busy: false, err: '' };
+    }).catch(e => {
+      K.deleg = Object.assign({}, K.deleg, { rows: K.deleg.rows || [], busy: false, err: e.message || 'Could not load the delegate.' });
+    }).finally(() => refresh('kpi'));
+  }
+  function delegHtml() {
+    const D = K.deleg;
+    if (D.err) return errBox(D.err, 'kpim-deleg-reload');
+    if (!D.rows) return loadingBox('Loading your delegate…');
+    const cur = D.rows[0], emps = D.emps || [];
+    const from = todayDhaka(), to = addDays(from, 7);
+    const who = id => { const e = emps.find(x => x.enroll === id); return e ? esc(e.name) + ' (' + esc(e.enroll) + ')' : esc(id); };
+    const status = cur ? `<b>${who(cur.delegate_enroll)}</b> decides your team's reports from ${esc(cur.starts_on)} to ${esc(cur.ends_on)}.` : 'No delegate is set, so reports wait for you.';
+    return `<div class="card kpim-deleg mt-16"><div class="kpim-h"><h3>Away? Name a delegate</h3></div>
+      <p class="kpim-note">${status} Your delegate can approve or ask for a revision on your team's reports during that time. One delegate, up to 90 days.</p>
+      <div class="kpim-deleg-form">
+        <select id="kpimDelegate" class="input filter-select" aria-label="Delegate">${emps.map(e => `<option value="${esc(e.enroll)}">${esc(e.name)} (${esc(e.enroll)})</option>`).join('')}</select>
+        <input id="kpimDelFrom" type="date" class="input" value="${from}" aria-label="From">
+        <input id="kpimDelTo" type="date" class="input" value="${to}" aria-label="To">
+        <button type="button" class="btn primary" data-action="kpim-deleg-save">Save delegate</button>
+        ${cur ? '<button type="button" class="btn" data-action="kpim-deleg-clear">Clear</button>' : ''}
+      </div></div>`;
+  }
+  function delegSave() {
+    const d = document.getElementById('kpimDelegate').value, f = document.getElementById('kpimDelFrom').value, t = document.getElementById('kpimDelTo').value;
+    if (!d || !f || !t) { toast('Choose a delegate and the dates.', 'warning'); return; }
+    cloud.sb.rpc('kpi_delegate_set', { p_delegate: d, p_from: f, p_to: t })
+      .then(r => { if (r.error) throw r.error; toast('Delegate saved.', 'success'); loadDeleg(); loadTeam(); })
+      .catch(e => toast(e.message || 'Could not save the delegate.', 'danger'));
+  }
+  function delegClear() {
+    cloud.sb.rpc('kpi_delegate_clear')
+      .then(r => { if (r.error) throw r.error; toast('Delegate cleared.', 'success'); loadDeleg(); loadTeam(); })
+      .catch(e => toast(e.message || 'Could not clear the delegate.', 'danger'));
+  }
+  /* the deadline, and whether it is overdue or was passed up to the supervisor's supervisor */
+  function dueCell(r) {
+    const due = r.due_at ? new Date(r.due_at) : null;
+    const over = !!due && due < new Date();
+    return `<small>${due ? esc(due.toLocaleDateString('en-GB')) : '—'}</small> ${over ? badge('Overdue', 'danger') : ''} ${r.escalated_from ? badge('Escalated', 'info') : ''}`;
+  }
+  /* the approver's view of revisions the person has not answered by the deadline */
+  function watchHtml() {
+    const w = (K.team && K.team.watch) || [];
+    if (!w.length) return '';
+    return `<div class="card mt-16"><div class="kpim-h"><h3>Revisions not answered on time</h3></div>
+      <p class="kpim-note">These reports were sent back for correction and the deadline has passed. Nothing to do here: the person needs to send them again.</p>
+      <div class="table-wrap flat"><table class="data-table kpim-sbt"><thead><tr><th>Person</th><th>KPI</th><th>Due</th><th></th><th></th></tr></thead><tbody>
+      ${w.map(r => `<tr><td>${esc(r.emp_name || r.enroll)}</td><td>${esc(r.kpi_code)}</td>
+        <td><small>${esc(new Date(r.revision_due_at).toLocaleDateString('en-GB'))}</small></td>
+        <td>${r.revision_escalated_at ? badge('Escalated', 'info') : badge('Overdue', 'danger')}</td>
+        <td><button type="button" class="btn sm" data-action="kpim-draft-mail" data-id="${esc(r.id)}">Draft email</button></td></tr>`).join('')}
+      </tbody></table></div></div>`;
+  }
+  function renderTeam() {
+    const T = K.team;
+    if (T.err) return errBox(T.err, 'kpim-team-reload');
+    if (!T.rows) return loadingBox('Loading approvals…');
+    if (!T.rows.length) return emptyState('check', 'Nothing waiting for you', 'KPI reports from people who report to you appear here when they are sent for approval.');
+    return `<p class="kpim-note">Approve a KPI report, or ask for a revision with a note explaining what to change.</p>
+      <div class="table-wrap flat"><table class="data-table kpim-sbt"><thead><tr><th>Person</th><th>KPI</th><th class="num">Target</th><th>Achievement</th><th>Sent</th><th>Decide by</th><th>Note (needed for a revision)</th><th></th></tr></thead><tbody>
+      ${T.rows.map(r => `<tr><td>${esc(r.emp_name || r.enroll)}<br><small class="kpim-muted">${esc(r.enroll)} · ${esc(mLabel(String(r.month).slice(0, 7)))}</small></td>
+        <td>${esc(r.kpi_code)}${r.kpi_name ? ' — ' + esc(r.kpi_name) : ''}</td>
+        <td class="num">${esc(r.target || '—')}${unitTxt(r.unit)}</td>
+        <td class="num">${esc(r.actual)}${unitTxt(r.unit)}</td>
+        <td><small>${esc(new Date(r.submitted_at).toLocaleDateString('en-GB'))}</small></td>
+        <td>${dueCell(r)}</td>
+        <td><input class="input kpim-team-note" aria-label="Note for the person"></td>
+        <td class="kpim-actions"><button type="button" class="btn sm primary" data-action="kpim-team-decide" data-id="${esc(r.id)}" data-decision="approved">Approve</button>
+          <button type="button" class="btn sm" data-action="kpim-team-decide" data-id="${esc(r.id)}" data-decision="revision">Ask for revision</button></td></tr>`).join('')}
+      </tbody></table></div>`;
   }
 
   /* ---------- employee: the form ---------- */
@@ -113,7 +364,8 @@
     const ach = dr ? dr.ach : s.ach, rows = dr ? dr.acts : (s.acts || []);
     const unit = k.uom ? `<span class="kpim-unit">${esc(k.uom)}</span>` : '';
     return `<div class="card kpim-card" data-code="${esc(k.code)}">
-      <div class="kpim-h"><h3>${esc(k.code)} — ${esc(k.name)}</h3>${k.saved && k.saved.p ? badge('Saved', 'success') : ''}</div>
+      <div class="kpim-h"><h3>${esc(k.code)} — ${esc(k.name)}</h3>${k.saved && k.saved.p ? badge('Saved', 'success') : ''}${apprBadge(k.code)}</div>
+      ${apprNote(k.code)}
       <div class="kpim-meta">UoM: <b>${esc(k.uom || '—')}</b> · Frequency: ${esc(k.freq || '—')}${k.dir ? ' · Better when: ' + (String(k.dir).toLowerCase() === 'min' ? 'lower' : 'higher') : ''}</div>
       <div class="kpim-pills"><span class="kpim-pill">Target ${esc(d.month.label)}: <b>${k.target !== '' ? esc(k.target) + unitTxt(k.uom) : 'not set'}</b></span>
         ${k.wt !== '' ? `<span class="kpim-pill wt">Weight: <b>${esc(pctTxt(k.wt))}</b> of your monthly score</span>` : ''}</div>
@@ -180,13 +432,20 @@
     ensureInit();
     if (K.initErr) return head + errBox(K.initErr, 'kpim-retry');
     if (!K.init) return head + loadingBox('Loading your KPIs…');
-    if (!K.init.kpis) return head + emptyState('target', 'No KPIs set for you yet', 'Your Enroll ID ' + K.init.me.enroll + ' has no KPIs in the KPI List. Ask Strategic Planning to add them.');
-    const tabs = renderTabs('kpi', [{ id: 'report', label: 'Submit KPIs' }, { id: 'history', label: 'Previous KPIs' }], tab);
+    const tabs = renderTabs('kpi', [{ id: 'report', label: 'Submit KPIs' }, { id: 'history', label: 'Previous KPIs' }, { id: 'approvals', label: 'Team approvals' }]
+      .concat(canLockKpi() ? [{ id: 'lock', label: 'Month lock' }] : []), tab);
+    if (tab === 'approvals') {
+      if (K.team.rows === null && !K.team.busy && !K.team.err) setTimeout(loadTeam, 0);
+      if (!K.deleg.rows && !K.deleg.busy && !K.deleg.err) setTimeout(loadDeleg, 0);
+      return head + tabs + delegHtml() + watchHtml() + renderTeam();
+    }
+    if (tab === 'lock' && canLockKpi()) { if (!K.lock.rows && !K.lock.busy && !K.lock.err) setTimeout(loadLock, 0); return head + tabs + renderLock(); }
+    if (!K.init.kpis) return head + tabs + emptyState('target', 'No KPIs set for you yet', 'Your Enroll ID ' + K.init.me.enroll + ' has no KPIs in the KPI List. Ask Strategic Planning to add them.');
     if (tab === 'history') return head + tabs + renderHistory();
     if (K.err) return head + tabs + errBox(K.err, 'kpim-reload');
     if (K.loading || !K.data) return head + tabs + loadingBox('Loading ' + ((months.find(m => m.key === K.month) || {}).label || 'the month') + '…');
     const d = K.data, msg = K.msg ? `<div class="callout kpim-${K.msg.tone}">${icon(K.msg.tone === 'ok' ? 'check' : 'alert', 18)}<div>${K.msg.html}</div></div>` : '';
-    return head + tabs + msg + `
+    return head + tabs + msg + revBanner() + `
       <div class="card kpim-who"><b>${esc(d.emp)}</b> · ${esc(d.func)} · Enroll ${esc(d.enroll)}<br>
         <span class="kpim-muted">Reporting month: <b>${esc(d.month.label)}</b> · ${d.kpis.length} KPIs · fill what applies this month; leave the rest blank.</span></div>
       <form id="kpimForm" onsubmit="return false">${d.kpis.map((k, i) => kpiCard(k, d, i)).join('')}</form>
@@ -204,11 +463,14 @@
       renderView(); setTimeout(() => c.errs.length && collect(true), 0); window.scrollTo(0, 0); return;
     }
     K.saving = true; K.msg = null; renderView();
-    call('submit', { month: K.month, entries: c.entries }).then(r => {
-      K.msg = { tone: r.short && r.short.length ? 'err' : 'ok', html: 'Saved ' + r.n + ' KPI' + (r.n === 1 ? '' : 's') + ' for ' + esc(K.data.month.label) + '. Thank you! You can update and submit again any time this month.' };
-      toast('KPI report saved.', 'success');
+    const monthLabel = K.data.month.label, sent = approvalItems(c.entries);
+    call('submit', { month: K.month, entries: c.entries }).then(r => sendForApproval(sent).then(err => {
+      const sentOk = !err && sent.length > 0;
+      K.msg = { tone: (err || (r.short && r.short.length)) ? 'err' : 'ok', html: 'Saved ' + r.n + ' KPI' + (r.n === 1 ? '' : 's') + ' for ' + esc(monthLabel) + '. Thank you! You can update and submit again any time this month.'
+        + (err ? '<br><b>Not yet sent to your supervisor for approval:</b> ' + esc(err) + ' Press Submit KPI report again to retry.' : sentOk ? ' Sent to your supervisor for approval.' : '') };
+      toast(err ? 'Saved, but not sent for approval.' : 'KPI report saved.', err ? 'warning' : 'success');
       K.saving = false; K.hist.data = null; loadMonth(K.month);
-    }).catch(e => {
+    })).catch(e => {
       K.saving = false; K.msg = { tone: 'err', html: esc(e.message) };
       renderView(); window.scrollTo(0, 0);
     });
@@ -557,6 +819,108 @@
     .mt-8{margin-top:8px}.kpim-setcard{margin:14px 0}.kpim-tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}`;
   document.head.appendChild(css);
 
+  /* ---------- draft email: opens a prefilled message in the person's own mail program; the app sends nothing ---------- */
+  let emailMap = null;
+  function emailOf(enroll) {
+    if (emailMap) return Promise.resolve(emailMap[enroll] || '');
+    return cloud.sb.from('employees').select('enroll,email,alt_email').eq('active', true).limit(2000).then(r => {
+      if (r.error) throw r.error;
+      emailMap = {};
+      (r.data || []).forEach(x => { emailMap[x.enroll] = x.email || x.alt_email || ''; });
+      return emailMap[enroll] || '';
+    });
+  }
+  function revisionMailDraft(r) {
+    const mon = mLabel(String(r.month).slice(0, 7));
+    const due = r.revision_due_at ? new Date(r.revision_due_at).toLocaleDateString('en-GB') : 'the deadline';
+    const subject = 'KPI report ' + r.kpi_code + ' for ' + mon + ': correction overdue';
+    const body = 'Dear ' + (r.emp_name || 'colleague') + ',\n\n'
+      + 'The KPI report ' + r.kpi_code + (r.kpi_name ? ' (' + r.kpi_name + ')' : '') + ' for ' + mon
+      + ' was sent back for correction, and its deadline of ' + due + ' has passed.\n\n'
+      + (r.decision_note ? 'What needs changing: ' + r.decision_note + '\n\n' : '')
+      + 'Please correct the figures and send the report again in My KPIs.\n\nThank you,\n' + (cloud.me && cloud.me.name ? cloud.me.name : '');
+    return { subject, body };
+  }
+  function draftMail(id) {
+    const r = (K.team.watch || []).concat(NOTE.watch || []).find(x => x.id === id);
+    if (!r) { toast('That report is no longer overdue.', 'warning'); return; }
+    emailOf(r.enroll).then(to => {
+      if (!to) { toast('No email address on file for ' + (r.emp_name || r.enroll) + '.', 'warning'); return; }
+      const d = revisionMailDraft(r);
+      window.location.href = 'mailto:' + to + '?subject=' + encodeURIComponent(d.subject) + '&body=' + encodeURIComponent(d.body);
+    }).catch(e => toast(e.message || 'Could not find the email address.', 'danger'));
+  }
+
+  /* ---------- the bell: KPI notices (the app's notifications call these) ---------- */
+  const NOTE = { mine: [], queue: [], watch: [], err: '', seen: null };
+  function kpiLoad(notify) {
+    if (!on() || isGuest()) return Promise.resolve();
+    const me = cloud.me.enroll;
+    return Promise.all([
+      cloud.sb.from('kpi_approvals').select('*').eq('enroll', me).in('status', ['revision', 'approved']).is('owner_seen_at', null)
+        .order('decided_at', { ascending: false }).limit(200),
+      cloud.sb.rpc('kpi_queue'),
+      cloud.sb.rpc('kpi_revision_watch')
+    ]).then(([m, q, w]) => {
+      if (m.error) throw m.error;
+      if (q.error) throw q.error;
+      if (w.error) throw w.error;
+      NOTE.mine = m.data || [];
+      NOTE.queue = (q.data || []).filter(x => x.enroll !== me);
+      NOTE.watch = w.data || [];
+      NOTE.err = '';
+      const keys = NOTE.mine.map(r => 'm:' + r.id).concat(NOTE.queue.map(r => 'q:' + r.id));
+      const fresh = NOTE.seen ? keys.filter(k => NOTE.seen.indexOf(k) === -1) : [];
+      NOTE.seen = keys;
+      if (notify && fresh.length) {
+        const msg = fresh.length === 1 ? 'A KPI report needs your attention. Open the bell to see it.' : fresh.length + ' KPI reports need your attention. Open the bell to see them.';
+        toast(msg, 'info');
+        if (typeof desktopNotify === 'function') desktopNotify([msg]);
+      }
+    }).catch(e => {
+      /* the approval tables may not exist yet (run the SQL files); the bell carries on without them */
+      NOTE.mine = []; NOTE.queue = []; NOTE.watch = []; NOTE.err = e.message || 'Could not load KPI notices.';
+    }).finally(() => {
+      if (typeof renderOrdersBell === 'function') renderOrdersBell();
+      if (typeof renderOrdersModal === 'function' && document.querySelector('[data-action="orders-tab"][data-tab="kpi"]')) renderOrdersModal();
+    });
+  }
+  function kpiCount() { return on() && !isGuest() ? NOTE.mine.length + NOTE.queue.length + NOTE.watch.length : 0; }
+  /* the bell's KPI tab: what this person reported on, what waits for them, and revisions overdue */
+  function kpiTabHtml() {
+    const row = (r, badgeHtml, sub, btn) => `<div class="kpim-note-row">${badgeHtml} <b>${esc(r.kpi_code)}</b>${r.kpi_name ? ' — ' + esc(r.kpi_name) : ''}
+      <span class="kpim-muted">${esc(mLabel(String(r.month).slice(0, 7)))}</span>${sub ? '<div><small>' + sub + '</small></div>' : ''}${btn ? '<div>' + btn + '</div>' : ''}</div>`;
+    const who = r => esc(r.emp_name || r.enroll);
+    const dateOf = v => v ? esc(new Date(v).toLocaleDateString('en-GB')) : '—';
+    let body = NOTE.err ? errBox(NOTE.err) : '';
+    if (NOTE.mine.length) body += `<h3 class="kpim-sec">Your reports</h3>` + NOTE.mine.map(r => row(r,
+      statusBadge(r.status),
+      (r.decision_note ? esc(r.decision_note) + '. ' : '') + (r.status === 'revision' ? 'Send it again by ' + dateOf(r.revision_due_at) : 'Approved by your supervisor'),
+      `<button type="button" class="btn sm" data-action="kpim-open" data-view="kpi/report">Open My KPIs</button>`)).join('');
+    if (NOTE.queue.length) body += `<h3 class="kpim-sec">To decide</h3>` + NOTE.queue.map(r => row(
+      { kpi_code: r.kpi_code, kpi_name: r.kpi_name, month: r.month },
+      `${badge('Waiting', 'warning')} ${who(r)}`,
+      'Decide by ' + dateOf(r.due_at) + (r.escalated_from ? ' · escalated to you' : ''),
+      `<button type="button" class="btn sm primary" data-action="kpim-open" data-view="kpi/approvals">Open Team approvals</button>`)).join('');
+    if (NOTE.watch.length) body += `<h3 class="kpim-sec">Revisions overdue</h3>` + NOTE.watch.map(r => row(
+      { kpi_code: r.kpi_code, kpi_name: r.kpi_name, month: r.month },
+      `${badge('Overdue', 'danger')} ${who(r)}`,
+      'Due ' + dateOf(r.revision_due_at),
+      `<button type="button" class="btn sm" data-action="kpim-draft-mail" data-id="${esc(r.id)}">Draft email</button> <button type="button" class="btn sm" data-action="kpim-open" data-view="kpi/approvals">Open Team approvals</button>`)).join('');
+    if (NOTE.mine.length) body += `<div class="mt-12"><button type="button" class="btn sm" data-action="kpim-notes-seen">Mark my KPI notices as seen</button></div>`;
+    if (!body) body = emptyState('check', 'No KPI notices', 'Reports you sent, decisions on them, and reports waiting for you appear here.');
+    return { tools: '', body: `<div class="kpim-notes">${body}</div>` };
+  }
+  function kpiMarkSeen() {
+    const months = [...new Set(NOTE.mine.map(r => String(r.month).slice(0, 7)))];
+    Promise.all(months.map(m => cloud.sb.rpc('kpi_approval_seen', { p_month: monthDate(m) })))
+      .then(() => { toast('KPI notices marked as seen.', 'success'); return kpiLoad(false); })
+      .catch(e => toast(e.message || 'Could not mark them.', 'danger'));
+  }
+  window.kpiLoad = kpiLoad;
+  window.kpiCount = kpiCount;
+  window.kpiTabHtml = kpiTabHtml;
+
   /* ---------- wiring into the app ---------- */
   VIEWS.kpi = { title: 'My KPIs', render: () => { setTimeout(afterRender, 0); return renderPage(); } };
   const home = NAV.find(g => (g.items || []).some(i => i.view === 'tasks'));
@@ -574,6 +938,17 @@
     else if (a === 'kpim-retry') { K.initErr = ''; K.init = null; renderView(); }
     else if (a === 'kpim-adm-reload') loadAdmin();
     else if (a === 'kpim-hist-reload') loadHist();
+    else if (a === 'kpim-team-decide') teamDecide(el);
+    else if (a === 'kpim-team-reload') loadTeam();
+    else if (a === 'kpim-open') { closeModal(); goto(el.dataset.view); }
+    else if (a === 'kpim-notes-seen') kpiMarkSeen();
+    else if (a === 'kpim-draft-mail') draftMail(el.dataset.id);
+    else if (a === 'kpim-deleg-save') delegSave();
+    else if (a === 'kpim-deleg-clear') delegClear();
+    else if (a === 'kpim-deleg-reload') loadDeleg();
+    else if (a === 'kpim-lock-month') lockAction();
+    else if (a === 'kpim-reopen') reopenRow(el);
+    else if (a === 'kpim-lock-reload') loadLock();
     else if (a === 'kpim-set-reload') { K.set.msg = null; loadSet(); }
     else if (a === 'kpim-set-add') { captureSet(); const S = K.set; (S.draft[S.enroll] = S.draft[S.enroll] || []).push({ targets: {} }); renderView(); }
     else if (a === 'kpim-set-del') { el.closest('.kpim-setcard').remove(); captureSet(); renderView(); }
@@ -595,6 +970,7 @@
     const f = el.dataset.kpimChange;
     if (f === 'month') { K.msg = null; loadMonth(el.value); }
     else if (f === 'hist-month') { K.hist.month = el.value; renderView(); }
+    else if (f === 'lock-month') { K.lock.month = el.value; loadLock(); }
     else if (f === 'set-emp') { captureSet(); K.set.enroll = el.value; K.set.msg = null; renderView(); }
     else if (f.indexOf('adm-') === 0) { K.adm[f.slice(4)] = el.value; if (f === 'adm-fn') K.adm.emp = ''; renderView(); }
   }, true);
