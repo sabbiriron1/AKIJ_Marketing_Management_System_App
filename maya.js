@@ -26,6 +26,11 @@
   const fmtD = s => has('fmtDate') ? fmtDate(s) : s;
   const dayName = s => parseD(s).toLocaleDateString('en-GB', { weekday: 'long' });
   const plural = (n, w, many) => n + ' ' + (n === 1 ? w : (many || w + 's'));
+  /* Language: 'en' or 'bn' (the header switch). A Bangla / Banglish message gets a Bangla reply even in English mode. */
+  const LANG = { v: lsGet('lang', 'en') === 'bn' ? 'bn' : 'en', msg: false };
+  const bn = () => LANG.v === 'bn' || LANG.msg;
+  const T = (en, b) => (bn() ? b : en);
+  const nB = (n, w) => n + 'টি ' + w;   /* "3টি কাজ" */
 
   const appState = () => (typeof state !== 'undefined' ? state : null);
   const cloudObj = () => (typeof cloud !== 'undefined' ? cloud : null);
@@ -282,6 +287,8 @@
 .maya-head .mh-s i { width: 7px; height: 7px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 0 3px rgba(74,222,128,.25); }
 .maya-head button { border: 0; background: rgba(255,255,255,.12); color: #fff; width: 32px; height: 32px; border-radius: 10px; cursor: pointer; display: grid; place-items: center; }
 .maya-head button:hover { background: rgba(255,255,255,.24); }
+.maya-head .mh-lang { font: 700 12px/1 inherit; width: auto; min-width: 32px; padding: 0 7px; opacity: .75; }
+.maya-head .mh-lang.on { background: rgba(255,255,255,.3); opacity: 1; }
 .maya-log { flex: 1; overflow-y: auto; padding: 14px 12px 6px; display: flex; flex-direction: column; gap: 10px; background: var(--surface-2, #f7f9fc); scroll-behavior: smooth; }
 .maya-msg { max-width: 88%; padding: 9px 12px; border-radius: 14px; line-height: 1.45; word-wrap: break-word; animation: mIn .22s ease-out; }
 .maya-msg.bot { align-self: flex-start; background: var(--surface, #fff); border: 1px solid var(--border, #e2e8f0); border-bottom-left-radius: 4px; }
@@ -577,6 +584,7 @@
     elPanel.innerHTML = `
       <div class="maya-head"><div class="mh-av">${avatarSVG()}</div>
         <div class="mh-t"><div class="mh-n">MAYA</div><div class="mh-s"><i></i>Marketing Assistant for Your Activities</div></div>
+        <button type="button" data-mh="lang" class="mh-lang" title="বাংলা / English" aria-label="Answer in Bangla" aria-pressed="false">বাং</button>
         <button type="button" data-mh="speak" class="mh-spk" title="Read answers aloud" aria-label="Read answers aloud" aria-pressed="false"${TTS ? '' : ' hidden'}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path class="w1" d="M15.5 8.5a5 5 0 0 1 0 7"/><path class="w2" d="M19 5a10 10 0 0 1 0 14"/></svg></button>
         <button type="button" data-mh="reset" title="Start over" aria-label="Start a new conversation"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
         <button type="button" data-mh="close" title="Close" aria-label="Close MAYA"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
@@ -591,10 +599,11 @@
     elLog = qs('.maya-log', elPanel); elInput = qs('textarea', elPanel);
     elLog.addEventListener('click', onLogClick);
     qs('.maya-quick', elPanel).addEventListener('click', onLogClick);
-    elPanel.addEventListener('click', e => { const b = e.target.closest('[data-mh]'); if (!b) return; if (b.dataset.mh === 'close') closePanel(); else if (b.dataset.mh === 'speak') setSpeak(!VOICE.speak); else restart(); });
+    elPanel.addEventListener('click', e => { const b = e.target.closest('[data-mh]'); if (!b) return; if (b.dataset.mh === 'close') closePanel(); else if (b.dataset.mh === 'speak') setSpeak(!VOICE.speak); else if (b.dataset.mh === 'lang') { setLang(LANG.v === 'bn' ? 'en' : 'bn'); say(T('Okay — I\'ll answer in <b>English</b> now. 🇬🇧', 'ঠিক আছে — এখন থেকে <b>বাংলায়</b> উত্তর দেব। 🇧🇩'), { fast: true, pose: 'happy', noFb: true, chips: mainChips() }); } else restart(); });
     elMic = qs('.maya-mic', elPanel); elSpk = qs('.mh-spk', elPanel);
     elMic.addEventListener('click', listen);
     setSpeak(VOICE.speak, true);
+    syncLangBtn();
     qs('form', elPanel).addEventListener('submit', e => { e.preventDefault(); send(); });
     elInput.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
     elInput.addEventListener('input', () => { elInput.style.height = 'auto'; elInput.style.height = Math.min(90, elInput.scrollHeight) + 'px'; if (elInput.value.length === 1) pose('listen', 2500); });
@@ -604,10 +613,10 @@
   function renderQuick() {
     const q = qs('.maya-quick', elPanel);
     q.innerHTML = chipsHtml([
-      { label: '📅 My day', run: () => { addMe('My day'); showToday(); }, echo: false },
-      { label: '🧭 Find a page', run: () => { addMe('Find a page'); findMenu(); }, echo: false },
-      { label: '🚀 Guide', run: () => { addMe('First-time guide'); guideMenu(); }, echo: false },
-      { label: '🛠 Report a problem', run: () => { addMe('Report a problem'); startReport(); }, echo: false }
+      { label: T('📅 My day', '📅 আমার দিন'), run: () => { addMe(T('My day', 'আমার দিন')); showToday(); }, echo: false },
+      { label: T('🧭 Find a page', '🧭 পেজ খুঁজুন'), run: () => { addMe(T('Find a page', 'পেজ খুঁজুন')); findMenu(); }, echo: false },
+      { label: T('🚀 Guide', '🚀 গাইড'), run: () => { addMe(T('First-time guide', 'নতুনদের গাইড')); guideMenu(); }, echo: false },
+      { label: T('🛠 Report a problem', '🛠 সমস্যা জানান'), run: () => { addMe(T('Report a problem', 'সমস্যা জানাবো')); startReport(); }, echo: false }
     ]);
     qsa('.maya-chip', q).forEach(b => { b.dataset.silent = '1'; });
   }
@@ -658,21 +667,23 @@
   /* =====================================================================
      6. Conversation
      ===================================================================== */
-  function greetWord() { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; }
+  function greetWord() { const h = new Date().getHours(); return h < 12 ? T('Good morning', 'শুভ সকাল') : h < 17 ? T('Good afternoon', 'শুভ অপরাহ্ন') : T('Good evening', 'শুভ সন্ধ্যা'); }
   function mainChips() {
     return [
-      { label: '📅 What\'s on today?', run: showToday },
-      { label: '🧭 Find a page', run: findMenu },
-      { label: '🚀 I\'m new here', run: guideMenu },
-      { label: '🛠 Report a problem', run: startReport, cls: 'warn' }
-    ].concat(teamOK() ? [{ label: '📊 Team performance', run: () => teamPerformance(' ') }] : []);
+      { label: T('📅 What\'s on today?', '📅 আজকের কাজ'), run: showToday },
+      { label: T('🧭 Find a page', '🧭 পেজ খুঁজুন'), run: findMenu },
+      { label: T('🚀 I\'m new here', '🚀 আমি নতুন'), run: guideMenu },
+      { label: T('🛠 Report a problem', '🛠 সমস্যা জানান'), run: startReport, cls: 'warn' }
+    ].concat(teamOK() ? [{ label: T('📊 Team performance', '📊 টিমের পারফরম্যান্স'), run: () => teamPerformance(' ') }] : []);
   }
   function welcome(again) {
     const n = firstName();
     const met = lsGet('met', false);
     lsSet('met', true);
     pose('wave', 3000);
-    say(`<p>${greetWord()}${n ? ', <b>' + escH(n) + '</b>' : ''}! 👋 I'm <b>MAYA</b>, your Marketing Assistant for Your Activities.</p>
+    say(bn() ? `<p>${greetWord()}${n ? ', <b>' + escH(n) + '</b>' : ''}! 👋 আমি <b>MAYA</b>, আপনার মার্কেটিং অ্যাসিস্ট্যান্ট।</p>
+      <p>${again ? 'নতুন করে শুরু — কী করতে পারি?' : met ? 'আবার দেখা হয়ে ভালো লাগলো। কীভাবে সাহায্য করতে পারি?' : 'আমি MMS ঘুরিয়ে দেখাতে পারি, আজকের কাজে সাহায্য করতে পারি, আর সমস্যা হলে System Admin-কে জানাতে পারি।'}</p>`
+      : `<p>${greetWord()}${n ? ', <b>' + escH(n) + '</b>' : ''}! 👋 I'm <b>MAYA</b>, your Marketing Assistant for Your Activities.</p>
       <p>${again ? 'Fresh start — what can I do for you?' : met ? 'Good to see you again. How can I help?' : 'I can show you around the MMS, keep you on track with today\'s work, and pass problems to the System Admin.'}</p>`,
     { chips: mainChips(), pose: 'happy', hold: 2500, fast: true });
   }
@@ -680,12 +691,14 @@
   const BN_YESNO = { ha: 'yes', haa: 'yes', hya: 'yes', hyaa: 'yes', hae: 'yes', ji: 'yes', jee: 'yes', thik: 'yes', 'thik ache': 'yes', 'হ্যাঁ': 'yes', 'হ্যা': 'yes', 'জি': 'yes', 'ঠিক আছে': 'yes', na: 'no', naa: 'no', 'না': 'no', batil: 'cancel', 'batil koro': 'cancel', 'বাতিল': 'cancel', 'বাতিল করো': 'cancel' };
   function respond(text) {
     const orig = text;
+    S.seq = (S.seq || 0) + 1;
     const yn = BN_YESNO[nfc(String(text)).trim().toLowerCase()];
     const bn = yn || toEnglish(text);
     if (bn && (!S.flow || yn || bn.split(' ').length <= 4)) text = bn;
+    if (!yn) LANG.msg = !!(bn || hasBn(orig));
     const t = norm(text), toks = t.trim().split(' ').filter(Boolean);
     if (S.flow) {
-      if (/^ (cancel|stop|quit|exit|nevermind|never mind|abort) $/.test(t)) { S.flow = null; say('No problem — cancelled. Anything else?', { chips: mainChips(), pose: 'idle' }); return; }
+      if (/^ (cancel|stop|quit|exit|nevermind|never mind|abort) $/.test(t)) { S.flow = null; say(T('No problem — cancelled. Anything else?', 'ঠিক আছে — বাতিল করলাম। আর কিছু?'), { chips: mainChips(), pose: 'idle' }); return; }
       S.fbQ = null; S.flow.handle(text, t); return;
     }
     S.fbQ = orig; S.fbSrc = 'answer';
@@ -700,7 +713,7 @@
     pose('think', 900);
     S.lastText = orig;
     const q0 = { text, t, toks };
-    let early = null; try { early = kbVoice(q0) || kbWalk(q0) || kbFollowUp(q0) || kbTeam(q0); } catch (e) { early = null; }
+    let early = null; try { early = kbVoice(q0) || kbWalk(q0) || kbFollowUp(q0) || kbTeam(q0) || kbReports(q0); } catch (e) { early = null; }
     if (early) { S.fbSrc = 'kb'; return early(); }
     let doFn = null; try { doFn = kbDo(q0); } catch (e) { doFn = null; }
     if (doFn) { S.fbQ = null; return doFn(); }
@@ -711,6 +724,7 @@
     S.fbSrc = 'kb';
     if (!(navCue && bp.s >= 1.4) && kbAnswer(text, t, toks)) return;
     S.fbSrc = 'answer';
+    if (bi.s < 2 && bp.s < 2 && !navCue) { let web = null; try { web = kbWeb(q0, places); } catch (e) { web = null; } if (web) return web(); }
     if (bi.s >= 2 && bi.s >= bp.s) return runIntent(bi.k, text);
     if (bp.s >= 2) return answerPlace(bp, places);
     if (bi.s >= 1.2) return runIntent(bi.k, text);
@@ -732,9 +746,9 @@
   function runIntent(k, text) {
     if (['greet', 'thanks', 'bye', 'help', 'reset', 'report'].indexOf(k) !== -1) S.fbQ = null; else S.fbSrc = 'intent:' + k;
     switch (k) {
-      case 'greet': return say(`${greetWord()}${firstName() ? ', ' + escH(firstName()) : ''}! 😊 What would you like to do?`, { chips: mainChips(), pose: 'wave' });
-      case 'thanks': return say('You\'re welcome! I\'m right here in the corner whenever you need me. 💙', { pose: 'happy', chips: [{ label: '📅 My day', run: showToday }] });
-      case 'bye': say('Bye for now — good luck with today\'s work! 👋', { pose: 'wave' }); setTimeout(closePanel, 2200); return;
+      case 'greet': return say(`${greetWord()}${firstName() ? ', ' + escH(firstName()) : ''}! 😊 ${T('What would you like to do?', 'কী করতে চান?')}`, { chips: mainChips(), pose: 'wave' });
+      case 'thanks': return say(T('You\'re welcome! I\'m right here in the corner whenever you need me. 💙', 'আপনাকেও ধন্যবাদ! দরকার হলে আমি এই কোণেই আছি। 💙'), { pose: 'happy', chips: [{ label: T('📅 My day', '📅 আমার দিন'), run: showToday }] });
+      case 'bye': say(T('Bye for now — good luck with today\'s work! 👋', 'আজকের মতো বিদায় — কাজের জন্য শুভকামনা! 👋'), { pose: 'wave' }); setTimeout(closePanel, 2200); return;
       case 'who': return say('<p>I\'m <b>MAYA</b> — <b>M</b>arketing <b>A</b>ssistant for <b>Y</b>our <b>A</b>ctivities. 🎧</p><p>I run entirely inside this page on rules and your MMS data — no AI model and nothing sent to outside services. I can:</p><ul><li>🧭 tell you where things are in the MMS</li><li>🚀 guide you on your first days</li><li>📅 help with today\'s activities</li><li>🛠 send a problem report to the System Admin</li></ul>', { chips: mainChips(), pose: 'happy' });
       case 'help': return helpMenu();
       case 'guide': return guideMenu();
@@ -756,6 +770,17 @@
     fallback([]);
   }
   function helpMenu() {
+    if (bn()) return say(`<p>আমি যা যা পারি — একটায় ট্যাপ করুন বা প্রশ্ন লিখুন:</p>
+      <ul><li><b>পেজ খোঁজা</b> — “evidence কোথায় দেবো?”, “ক্যালেন্ডার কোথায়”</li>
+      <li><b>দৈনিক কাজ</b> — “আজ আমার কাজ কী”, “কাল কী কাজ”, “বাকি কাজ”, “এই সপ্তাহ”</li>
+      <li><b>আমার হয়ে করে দেওয়া</b> — “কাল ৩টায় ২ ঘণ্টার budget review add করো”, “vendor follow-up শেষ”</li>
+      <li><b>মিটিং</b> — “কাল বিকেল ৩টায় brand ar rahim er sathe meeting dako”</li>
+      ${teamOK() ? '<li><b>টিমের পারফরম্যান্স</b> — “সবার performance কেমন”, “আজ সবার কাজের অগ্রগতি”, “evidence ছাড়া কাজ”</li>' : '<li><b>আমার স্কোর</b> — “my performance”, “evidence ছাড়া আমার কাজ”</li>'}
+      <li><b>সাধারণ প্রশ্ন</b> — “inflation কী?” — উত্তর না জানলে উইকিপিডিয়া থেকে খুঁজে দেবো</li>
+      <li><b>রিপোর্ট</b> — “নভেম্বরে সবচেয়ে বেশি ROMI কোন SBU”, “কারা রিপোর্ট জমা দেয়নি”</li>
+      <li><b>ভয়েস</b> — 🎙 চেপে বলুন, 🔈 চাপলে আমি পড়ে শোনাবো</li>
+      <li><b>সমস্যা</b> — “সমস্যা জানাবো”, “আমার রিপোর্টের কী হলো”</li></ul>
+      <p class="m-muted">উপরের <b>বাং</b> বোতাম চেপে বাংলা / English বদলান।</p>`, { chips: mainChips(), pose: 'point' });
     say(`<p>Here's what I can do — tap one or just type your question:</p>
       <ul><li><b>Find pages</b> — “where do I add evidence?”, “open the RACI”</li>
       <li><b>Guide</b> — “I'm new”, “what can my role see?”</li>
@@ -767,6 +792,10 @@
       <li><b>Brands & status</b> — “custodian for AAFL”, “open risks”, “our objectives”, “who owns Power BI”</li>
       <li><b>Rules & dates</b> — “can I use currency?”, “level 2 crisis”, “is 16 Dec a holiday?”, “working days left”</li>
       ${teamOK() ? '<li><b>Team performance</b> (Strategic Planning & CBDO) — “team performance”, “who needs attention”, “brand team progress today”, “how is Rasel doing”, “activities without evidence this week” → ↩ Ask for evidence, “evidence requests”</li>' : '<li><b>Your score</b> — “my performance”, “my work without evidence”, “evidence requests for me”</li>'}
+      <li><b>Monthly reports</b> — “highest ROMI SBU in November”, “which SBUs have not submitted”, “total marketing led revenue this quarter”, “ROMI of &lt;SBU&gt;”</li>
+      <li><b>Evidence breakdown</b> — “evidence breakdown this month”, “my evidence breakdown”</li>
+      <li><b>General questions</b> — “what is inflation?” — if nothing in the MMS answers, I look it up on Wikipedia (people, SBUs and your work are never sent out)</li>
+      <li><b>বাংলা</b> — tap <b>বাং</b> at the top and I'll answer in Bangla</li>
       <li><b>Show me how</b> — “show me how to add an activity”, “walk me through calling a meeting”: I light up each button on screen</li>
       <li><b>Search your work</b> — “find activities about Eid in March”, “what did I do last week?”, “search vendor”</li>
       <li><b>Voice</b> — tap 🎙 to speak, 🔈 to hear my answers (“voice Bangla” for Bangla)</li>
@@ -782,8 +811,9 @@
     const chips = guesses.map(g => g.kind === 'place'
       ? { label: '📍 ' + viewTitle(g.p.v), run: () => answerPlace(g, []) }
       : { label: '⚡ ' + g.a.t, run: () => answerPlace(g, []) });
-    say(`<p>Hmm, I'm not sure I got that. 🤔 ${guesses.length ? 'Did you mean one of these?' : 'Try short phrases like “where is the calendar”, “my day” or “report a problem”.'}</p>`,
-      { chips: chips.concat([{ label: '💡 What can you do?', run: helpMenu }, { label: '🛠 Report it as a problem', run: () => startReport(), cls: 'warn' }]), pose: 'concern' });
+    say(bn() ? `<p>দুঃখিত, ঠিক বুঝতে পারিনি। 🤔 ${guesses.length ? 'এগুলোর কোনোটা কি?' : 'ছোট করে লিখুন — যেমন “ক্যালেন্ডার কোথায়”, “আজ আমার কাজ কী” বা “সমস্যা জানাবো”।'}</p>`
+      : `<p>Hmm, I'm not sure I got that. 🤔 ${guesses.length ? 'Did you mean one of these?' : 'Try short phrases like “where is the calendar”, “my day” or “report a problem”.'}</p>`,
+      { chips: chips.concat([{ label: T('💡 What can you do?', '💡 তুমি কী কী পারো?'), run: helpMenu }, { label: T('🛠 Report it as a problem', '🛠 সমস্যা হিসেবে জানান'), run: () => startReport(), cls: 'warn' }]), pose: 'concern' });
   }
 
   /* =====================================================================
@@ -1537,21 +1567,22 @@
     const ds = today();
     if (!workingDay(ds)) {
       const h = holidayOn(ds), nx = nextWorking(ds);
-      return say(`<p>Today is ${h ? '<b>' + escH(h.name) + '</b> 🎉 — a public holiday' : 'the weekend 🌴'}, so no tasks are scheduled.</p><p>Next working day: <b>${escH(dayName(nx))}, ${escH(fmtD(nx))}</b> with ${plural(occ(nx).length, 'task')}.</p>`,
-        { chips: [{ label: 'Show ' + dayName(nx), run: () => showDay(nx, dayName(nx)) }], pose: 'happy' });
+      return say(bn() ? `<p>আজ ${h ? '<b>' + escH(h.name) + '</b> 🎉 — সরকারি ছুটি' : 'সাপ্তাহিক ছুটি 🌴'}, তাই কোনো কাজ নেই।</p><p>পরের কর্মদিবস: <b>${escH(dayName(nx))}, ${escH(fmtD(nx))}</b> — ${nB(occ(nx).length, 'কাজ')}।</p>`
+        : `<p>Today is ${h ? '<b>' + escH(h.name) + '</b> 🎉 — a public holiday' : 'the weekend 🌴'}, so no tasks are scheduled.</p><p>Next working day: <b>${escH(dayName(nx))}, ${escH(fmtD(nx))}</b> with ${plural(occ(nx).length, 'task')}.</p>`,
+        { chips: [{ label: T('Show ' + dayName(nx), dayName(nx) + ' দেখুন'), run: () => showDay(nx, dayName(nx)) }], pose: 'happy' });
     }
     const items = occ(ds);
-    if (!items.length) return say('<p>Nothing is scheduled for today. 🙌 A good moment for innovative work, or to plan ahead.</p>', { chips: [{ label: '➕ Add an activity', run: () => { go('calendar'); clickAfter('[data-action="add-calendar"]'); } }, { label: '📆 This week', run: showWeek }], pose: 'happy' });
+    if (!items.length) return say(T('<p>Nothing is scheduled for today. 🙌 A good moment for innovative work, or to plan ahead.</p>', '<p>আজ কোনো কাজ নির্ধারিত নেই। 🙌 নতুন কিছু ভাবার বা সামনের পরিকল্পনা করার ভালো সময়।</p>'), { chips: [{ label: '➕ Add an activity', run: () => { go('calendar'); clickAfter('[data-action="add-calendar"]'); } }, { label: '📆 This week', run: showWeek }], pose: 'happy' });
     const done = items.filter(c => st(c, ds) === 'done').length, blocked = items.filter(c => st(c, ds) === 'blocked');
     const pct = Math.round(done / items.length * 100), hrs = hoursOf(items);
-    const msg = done === items.length ? 'Everything is done — brilliant work! 🏆' : done === 0 ? 'Let\'s get going! 💪' : pct >= 50 ? 'More than halfway there — keep it up! 🚀' : 'Good start — keep going! 👍';
-    say(`<p><b>${escH(dayName(ds))}, ${escH(fmtD(ds))}</b> — ${whose() === 'your' ? 'you have' : escH(whose()) + ' calendar has'} ${plural(items.length, 'task')} (${hrs}h planned).</p>
+    const msg = done === items.length ? T('Everything is done — brilliant work! 🏆', 'সব কাজ শেষ — দারুণ! 🏆') : done === 0 ? T('Let\'s get going! 💪', 'চলুন শুরু করি! 💪') : pct >= 50 ? T('More than halfway there — keep it up! 🚀', 'অর্ধেকের বেশি শেষ — চালিয়ে যান! 🚀') : T('Good start — keep going! 👍', 'ভালো শুরু — চালিয়ে যান! 👍');
+    say(`<p><b>${escH(dayName(ds))}, ${escH(fmtD(ds))}</b> — ${bn() ? `আজ ${whose() === 'your' ? 'আপনার' : escH(whose())} ${nB(items.length, 'কাজ')} (${hrs} ঘণ্টা পরিকল্পিত)।` : `${whose() === 'your' ? 'you have' : escH(whose()) + ' calendar has'} ${plural(items.length, 'task')} (${hrs}h planned).`}</p>
       <div class="maya-bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>
-      <p class="m-muted">${done}/${items.length} done · ${pct}% · ${msg}</p>
+      <p class="m-muted">${done}/${items.length} ${T('done', 'শেষ')} · ${pct}% · ${msg}</p>
       ${taskListHtml(items, ds, true)}
       ${blocked.length ? `<p>⛔ ${plural(blocked.length, 'task is', 'tasks are')} blocked — if something in the system is stopping you, tell the admin.</p>` : ''}
       ${!canWrite() ? '<p class="m-muted">View only — you can\'t change this calendar.</p>' : ''}`,
-    { chips: [{ label: '🗓 Plan my day', run: planDay }, { label: '⏰ Overdue', run: showOverdue }, { label: '📆 This week', run: showWeek }]
+    { chips: [{ label: T('🗓 Plan my day', '🗓 দিনের পরিকল্পনা'), run: planDay }, { label: T('⏰ Overdue', '⏰ বাকি কাজ'), run: showOverdue }, { label: T('📆 This week', '📆 এই সপ্তাহ'), run: showWeek }]
       .concat(blocked.length ? [{ label: '🛠 Report a blocker', run: () => startReport('Blocked: ' + blocked[0].activity, { category: 'Something is broken' }), cls: 'warn' }] : []),
     pose: done === items.length ? 'happy' : focusDone ? 'point' : 'talk', hold: 4500 });
   }
@@ -2208,6 +2239,18 @@
     if (elSpk) { elSpk.setAttribute('aria-pressed', on ? 'true' : 'false'); elSpk.title = on ? 'Reading answers aloud — tap to mute' : 'Read answers aloud'; elSpk.classList.toggle('on', !!on); }
     if (!quiet) say(on ? (TTS ? '🔊 I\'ll read my answers aloud. Say or type “mute” to stop.' : 'Sorry, this browser can\'t read text aloud.') : '🔇 Okay, I\'ll stay quiet.', { fast: true, pose: on ? 'happy' : 'idle', noFb: true });
   }
+  function syncLangBtn() {
+    const b = elPanel && qs('.mh-lang', elPanel); if (!b) return;
+    if (elInput) elInput.placeholder = LANG.v === 'bn' ? 'MAYA-কে জিজ্ঞেস করুন…' : PH;
+    if (qs('.maya-quick', elPanel)) renderQuick();
+    b.classList.toggle('on', LANG.v === 'bn'); b.setAttribute('aria-pressed', LANG.v === 'bn' ? 'true' : 'false');
+    b.title = LANG.v === 'bn' ? 'Answering in বাংলা — tap for English' : 'Answering in English — tap for বাংলা';
+  }
+  function setLang(l) {
+    LANG.v = l === 'bn' ? 'bn' : 'en'; LANG.msg = false; lsSet('lang', LANG.v);
+    VOICE.lang = LANG.v === 'bn' ? 'bn-BD' : 'en-US'; lsSet('voiceLang', VOICE.lang);
+    syncLangBtn();
+  }
   function setVoiceLang(lang) {
     VOICE.lang = lang; lsSet('voiceLang', lang);
     say(lang === 'bn-BD' ? '🎙 ঠিক আছে! Tap the mic and speak in <b>Bangla</b>. I\'ll understand most everyday phrases.' : '🎙 Okay — the mic now listens in <b>English</b>.', { fast: true, pose: 'happy', noFb: true });
@@ -2619,8 +2662,9 @@
     return `${i != null ? (i + 1) + '. ' : ''}${nm} — <b>${L.composite}</b> ${escH(bandOf(L.composite))} <span class="m-muted">· eff ${L.eff} · effi ${L.effi} · ${L.done.length}/${L.units.length} done · 📎 ${pctS(evDone(L), L.done.length)}${L.overdue.length ? ' · ⏰ ' + L.overdue.length : ''}</span>`;
   }
   function deny() {
-    return say('<p>Team performance is for <b>Strategic Planning</b> and the <b>CBDO</b>. 🔒</p><p>You can ask about your own: “my performance”, “my work without evidence”.</p>',
-      { pose: 'concern', chips: [{ label: '📊 My performance', run: myPerformance }] });
+    return say(T('<p>Team performance is for <b>Strategic Planning</b> and the <b>CBDO</b>. 🔒</p><p>You can ask about your own: “my performance”, “my work without evidence”.</p>',
+      '<p>টিমের পারফরম্যান্স শুধু <b>Strategic Planning</b> ও <b>CBDO</b> দেখতে পারেন। 🔒</p><p>নিজেরটা জানতে বলুন: “my performance”, “evidence ছাড়া আমার কাজ”।</p>'),
+      { pose: 'concern', chips: [{ label: T('📊 My performance', '📊 আমার পারফরম্যান্স'), run: myPerformance }] });
   }
 
   /* ---------- the whole team, or one function ---------- */
@@ -2643,10 +2687,10 @@
     const items = list.map((x, i) => scoreLine(x, low ? null : i));
     if (!top && !low) unscored.forEach(x => items.push(scoreLine(x)));
     const head = `<p>📊 <b>${fnKey ? escH(fnLabel(fnKey)) : 'Marketing department'}</b> — ${escH(span.label)} (to ${escH(fmtD(span.cutoff))})</p>
-      <p>Average score <b>${scored.length ? comp : '—'}</b>${scored.length ? ' ' + escH(bandOf(comp)) : ''} · effectiveness <b>${scored.length ? avg(x => x.live.eff) : '—'}</b>/50 · efficiency <b>${scored.length ? avg(x => x.live.effi) : '—'}</b>/50
+      <p>${T('Average score', 'গড় স্কোর')} <b>${scored.length ? comp : '—'}</b>${scored.length ? ' ' + escH(bandOf(comp)) : ''} · effectiveness <b>${scored.length ? avg(x => x.live.eff) : '—'}</b>/50 · efficiency <b>${scored.length ? avg(x => x.live.effi) : '—'}</b>/50
       <span class="m-muted">(${scored.length} of ${rows.length} scored)</span></p>
-      <p>✅ ${done} of ${units} due done (${pctS(done, units)}) · 🕒 ${pctS(onT, timed)} on time · 📎 ${pctS(ev, done)} with evidence · ⏰ ${od} overdue</p>
-      <p>${low ? '🔻 <b>Needs attention</b> (lowest first):' : top ? '🏆 <b>Top performers</b>:' : '<b>Ranking</b>:'}</p>`;
+      <p>${bn() ? `✅ ${units}টির মধ্যে ${done}টি শেষ (${pctS(done, units)}) · 🕒 ${pctS(onT, timed)} সময়মতো · 📎 ${pctS(ev, done)} evidence সহ · ⏰ ${od}টি বাকি` : `✅ ${done} of ${units} due done (${pctS(done, units)}) · 🕒 ${pctS(onT, timed)} on time · 📎 ${pctS(ev, done)} with evidence · ⏰ ${od} overdue`}</p>
+      <p>${low ? T('🔻 <b>Needs attention</b> (lowest first):', '🔻 <b>নজর দরকার</b> (সবচেয়ে কম আগে):') : top ? T('🏆 <b>Top performers</b>:', '🏆 <b>সেরা পারফর্মার</b>:') : T('<b>Ranking</b>:', '<b>র‍্যাংকিং</b>:')}</p>`;
     const chips = [low ? { label: '🏆 Top performers', run: () => teamPerformance(t, 'top') } : { label: '🔻 Who needs attention', run: () => teamPerformance(t, 'low') },
       { label: '📈 Today\'s progress', run: () => teamProgress(fnKey ? ' ' + FN_WORDS[fnKey][0] + ' today ' : ' today ') },
       { label: '📎 Without evidence', run: () => evidenceList(t, false) }];
@@ -2754,8 +2798,8 @@
     const nothing = rows.filter(x => x.tot.all && !x.tot.done).length;
     const chips = [{ label: '📎 Done without evidence', run: () => evidenceList(t, false) }, { label: '📊 Scores this month', run: () => teamPerformance(fnKey ? ' ' + FN_WORDS[fnKey][0] + ' ' : ' ') }];
     if (label === 'today') chips.unshift({ label: '⏪ Yesterday', run: () => teamProgress((fnKey ? ' ' + FN_WORDS[fnKey][0] : '') + ' yesterday ') });
-    return ans(`<p>📈 <b>${fnKey ? escH(fnLabel(fnKey)) : 'Team'} progress</b> — ${escH(label)}${from !== to ? ' (' + escH(fmtD(from)) + ' – ' + escH(fmtD(to)) + ')' : ''}</p>
-      <p>✅ <b>${dn}</b> done · 🔵 <b>${S2('in_progress')}</b> in progress · ⚪ <b>${S2('not_started')}</b> not started <span class="m-muted">of ${all} (${pctS(dn, all)} done)</span></p>
+    return ans(`<p>📈 <b>${fnKey ? escH(fnLabel(fnKey)) : T('Team', 'টিমের')} ${T('progress', 'অগ্রগতি')}</b> — ${escH(label)}${from !== to ? ' (' + escH(fmtD(from)) + ' – ' + escH(fmtD(to)) + ')' : ''}</p>
+      <p>✅ <b>${dn}</b> ${T('done', 'শেষ')} · 🔵 <b>${S2('in_progress')}</b> ${T('in progress', 'চলছে')} · ⚪ <b>${S2('not_started')}</b> ${T('not started', 'শুরু হয়নি')} <span class="m-muted">${T('of', 'মোট')} ${all} (${pctS(dn, all)} ${T('done', 'শেষ')})</span></p>
       <p>📎 With evidence: <b>${S2('ev')}</b> · ⚠️ without: <b>${dn - S2('ev')}</b>${nothing ? ` · 😶 ${nothing} ${nothing === 1 ? 'person has' : 'people have'} nothing done yet` : ''}</p>
       <p class="m-muted">Least done first. ✅ done · 🔵 in progress · ⚪ not started · 📎 done with evidence</p>` + listHtml(items, 12),
       { pose: 'point', chips: moreChip(items, 'Progress — ' + label).concat(chips) });
@@ -2800,7 +2844,7 @@
     }
     chips.push({ label: '📎 With evidence', run: () => evidenceList(t, true, onlyEnroll) });
     if (window.EVID && EVID.canAsk()) chips.push({ label: '📨 Requests I sent', run: showSentRequests });
-    return ans(`<p>⚠️ <b>${groups.length}</b> done activit${groups.length === 1 ? 'y has' : 'ies have'} <b>no evidence</b> — ${ppl} ${ppl === 1 ? 'person' : 'people'} (${escH(who)}, ${escH(span.label)}).</p>
+    return ans(`<p>${bn() ? `⚠️ <b>${groups.length}</b>টি শেষ কাজে <b>evidence নেই</b> — ${ppl} জন (${escH(who)}, ${escH(span.label)})।` : `⚠️ <b>${groups.length}</b> done activit${groups.length === 1 ? 'y has' : 'ies have'} <b>no evidence</b> — ${ppl} ${ppl === 1 ? 'person' : 'people'} (${escH(who)}, ${escH(span.label)}).`}</p>
       <ul class="maya-tasks">${li}</ul>${groups.length > shown.length ? `<p class="m-muted">…and ${groups.length - shown.length} more (included in “Ask all”).</p>` : ''}
       ${canAsk ? '<p class="m-muted">“Ask for evidence” sends a revision request to their 🔔 bell. It closes by itself when they add evidence.</p>' : ''}`,
     { pose: 'point', chips });
@@ -2837,7 +2881,7 @@
     if (!signedIn() || !window.EVID) return say('Sign in to see requests for evidence. 🔐', { pose: 'concern' });
     await EVID.load(false);
     const list = EVID.pending();
-    if (!list.length) return ans('🎉 Nobody is waiting for evidence from you.', { pose: 'happy' });
+    if (!list.length) return ans(T('🎉 Nobody is waiting for evidence from you.', '🎉 কেউ আপনার কাছে evidence চেয়ে অপেক্ষা করছে না।'), { pose: 'happy' });
     const li = list.map(x => `<li><span class="t-dot" style="background:#f59e0b"></span><span class="t-txt">${escH(x.activity)}<small>from ${escH(short(nameOf(x.from_enroll)))}${x.occ_date ? ' · done ' + escH(fmtD(x.occ_date)) : ''}${x.note ? ' · “' + escH(x.note) + '”' : ''}</small></span><button type="button" class="ok" data-maya="${act(() => { if (has('openActivityFromNotice')) openActivityFromNotice(x.cal_id, x.occ_date || ''); })}">Add evidence</button></li>`).join('');
     return ans(`<p>📎 <b>${plural(list.length, 'request')}</b> to add evidence:</p><ul class="maya-tasks">${li}</ul><p class="m-muted">Add a link or a short note in the activity and save — the request closes by itself.</p>`, { pose: 'point' });
   }
@@ -2853,6 +2897,12 @@
   const TOP_RE = /\b(top|best|highest|strongest|star|stars)\b/;
   function kbTeam(q) {
     const t = q.t;
+    if (EVSTAT_RE.test(t) && !/\brequests?\b/.test(t) && signedIn()) {
+      const meE = cloudObj().me && cloudObj().me.enroll;
+      const mine = /\b(my|mine|me|i)\b/.test(t) || !teamOK();
+      const ppl = mine ? [] : findPeople(q.toks).filter(x => x.r && x.r.enroll && x.r.enroll !== meE);
+      return () => evidenceStats(t, mine ? meE : ppl.length === 1 ? ppl[0].r.enroll : '');
+    }
     const doingQ = /\bhow (is|are|has|have) .+ (doing|been doing|getting on|performing|working)\b/.test(t);
     const attnQ = /\b(needs? attention|underperform\w*|lagging|struggling|falling behind|top performers?|best performers?|low performers?)\b/.test(t);
     const evReq = EVREQ_RE.test(t), evNo = EVNO_RE.test(t), evYes = !evNo && EVYES_RE.test(t), perfQ = PERF_RE.test(t) || doingQ || attnQ, progQ = PROG_RE.test(t);
@@ -2893,6 +2943,272 @@
   }
 
   /* =====================================================================
+     6o. Web lookup — general questions nothing in the MMS answers
+         ("what is inflation") are looked up on Wikipedia (free, no key).
+         Questions about people, brands, SBUs or your own work never
+         leave the page.
+     ===================================================================== */
+  const WEB_Q = /^(?:what|who|when|where) (?:is|are|was|were) (?:a |an |the )?(.+)$|^(?:define|explain|tell me about|meaning of) (?:a |an |the )?(.+)$/;
+  const WEB_PRIVATE = /\b(my|mine|me|our|we|us|i|mms|calendar|activit(y|ies)|tasks?|reports?|leave|meetings?|evidence|sbus?|kpis?|supervisor|team|function|brand|custodian|campaign|romi|mlr|overdue|deadline|holiday|sign ?off|login|password|admin|maya|online|offline|work|working|office|staff|employees?|people|innovative|repetitive|score|scorecard|performance|approvals?|approver|notifications?|bell|guest)\b/;
+  /* Bangla word order: "inflation ki", "মুদ্রাস্ফীতি কাকে বলে", "X somporke bolo" */
+  /* "tell me about X" is left out: in Bangla it is mostly asked about people */
+  const WEB_BN = /^(.+?)\s+(?:ki|kii|ki jinish|kake bole|mane ki|কী|কি|কাকে বলে|মানে কী|মানে কি)\s*[?？]?$/;
+  /* everyday Banglish / Bangla words: "eta ki", "tomar nam ki", "আমার কাজ কী" are not encyclopedia topics */
+  const WEB_BN_STOP = /^(eta|eita|oita|ota|sheta|seta|eto|ei|oi|tomar|tomader|tumi|apni|apnar|apnader|amar|amader|ami|nam|naam|aj|ajke|aaj|kal|kalke|ekhon|keno|kemon|kothay|ke|kar|kon|ar|hobe|ache|nai|na|kaj|kaaj|chuti|amr|tmr|এটা|ওটা|এই|ওই|সেটা|আমার|আমাদের|আপনার|তোমার|তুমি|আপনি|নাম|আজ|আজকে|কাল|এখন|কেন|কেমন|কোথায়|কাজ|ছুটি|রিপোর্ট|মিটিং|ক্যালেন্ডার|টিম|ব্র্যান্ড)$/;
+  function webTopic(t, orig) {
+    const o = nfc(String(orig || '')).toLowerCase().replace(/[?।!]+$/, '').trim();
+    const b = WEB_BN.exec(o);
+    if (b && b[1].split(/\s+/).length <= 5) {
+      const words = b[1].trim().split(/\s+/);
+      if (words.some(w => WEB_BN_STOP.test(w)) || b[1].replace(/\s/g, '').length < 3) return '';
+      LANG.msg = true; return b[1].trim();
+    }
+    const m = WEB_Q.exec(t.trim().replace(/\s+(mean|means|stand for|stands for)$/, ''));
+    const topic = m ? (m[1] || m[2] || '').trim() : '';
+    return topic && topic.split(' ').length <= 6 ? topic : '';
+  }
+  function webPrivate(t, toks, topic) {
+    if (WEB_PRIVATE.test(t)) return true;
+    if (findPeople(toks).length || sectionFor(t)) return true;
+    const sbus = (window.MLR && MLR.sbus) || [];
+    const nt = norm(topic);
+    return sbus.some(x => x && ((x.sbu && nt.indexOf(' ' + norm(x.sbu).trim() + ' ') !== -1) || (x.label && nt.indexOf(' ' + norm(x.label).trim() + ' ') !== -1)));
+  }
+  async function getJSON(url, ms, until) {
+    if (until) { ms = Math.min(ms || 6000, until - Date.now()); if (ms <= 0) return null; }
+    const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    let timer;
+    const late = new Promise(res => { timer = setTimeout(() => { if (ctl) ctl.abort(); res(null); }, ms || 6000); });
+    const get = (async () => { const r = await fetch(url, ctl ? { signal: ctl.signal } : {}); return r.ok ? await r.json() : null; })().catch(() => null);
+    try { return await Promise.race([get, late]); } finally { clearTimeout(timer); }
+  }
+  async function wikiSummary(host, title, until) {
+    const j = await getJSON(`https://${host}/api/rest_v1/page/summary/${encodeURIComponent(title.replace(/ /g, '_'))}`, 6000, until);
+    if (!j || !j.extract || j.type === 'disambiguation') return null;
+    return { title: j.title, extract: j.extract, url: (j.content_urls && j.content_urls.desktop && j.content_urls.desktop.page) || `https://${host}/wiki/${encodeURIComponent(title)}` };
+  }
+  /* English Wikipedia search; in Bangla mode the same article's Bangla page when there is one */
+  /* the whole lookup gets 9 seconds, however many requests it takes */
+  async function webLookup(query, lang) {
+    const until = Date.now() + 9000;
+    if (hasBn(query)) {
+      const sb = await getJSON('https://bn.wikipedia.org/w/api.php?action=query&list=search&srlimit=2&format=json&origin=*&srsearch=' + encodeURIComponent(query), 6000, until);
+      for (const h of (sb && sb.query && sb.query.search) || []) { const b = await wikiSummary('bn.wikipedia.org', h.title, until); if (b) return b; }
+      return null;
+    }
+    const s = await getJSON('https://en.wikipedia.org/w/api.php?action=query&list=search&srlimit=2&format=json&origin=*&srsearch=' + encodeURIComponent(query), 6000, until);
+    const hits = (s && s.query && s.query.search) || [];
+    for (const h of hits) {
+      if (lang === 'bn') {
+        const l = await getJSON('https://en.wikipedia.org/w/api.php?action=query&prop=langlinks&lllang=bn&format=json&origin=*&titles=' + encodeURIComponent(h.title), 6000, until);
+        const pg = l && l.query && l.query.pages && Object.values(l.query.pages)[0];
+        const bnTitle = pg && pg.langlinks && pg.langlinks[0] && pg.langlinks[0]['*'];
+        if (bnTitle) { const b = await wikiSummary('bn.wikipedia.org', bnTitle, until); if (b) return b; }
+      }
+      const e = await wikiSummary('en.wikipedia.org', h.title, until);
+      if (e) return e;
+    }
+    return null;
+  }
+  function kbWeb(q, places) {
+    const topic = webTopic(q.t, S.lastText);
+    if (!topic || webPrivate(q.t, q.toks, topic)) return null;
+    return async () => {
+      S.fbSrc = 'web';
+      const seq = S.seq;
+      say(T('🔎 Looking that up on the web…', '🔎 ওয়েবে খুঁজছি…'), { fast: true, pose: 'think', noFb: true, quiet: true });
+      const res = await webLookup(topic, bn() ? 'bn' : 'en');
+      if (S.seq !== seq) return;   /* they asked something else meanwhile */
+      if (!res) return fallback(places || []);
+      const ex = res.extract.length > 600 ? res.extract.slice(0, 597).replace(/\s+\S*$/, '') + '…' : res.extract;
+      return ans(`<p>🌐 <b>${escH(res.title)}</b> <span class="m-muted">— ${T('from the web (Wikipedia)', 'ওয়েব থেকে (উইকিপিডিয়া)')}</span></p><p>${escH(ex)}</p>
+        <p class="m-muted">${T('Not from the MMS — check the source before you rely on it.', 'এটা MMS-এর তথ্য নয় — ব্যবহারের আগে উৎস দেখে নিন।')} <a href="${escH(res.url)}" target="_blank" rel="noopener noreferrer">${T('Source', 'উৎস')}</a></p>`,
+      { pose: 'talk', chips: [
+        { label: T('🔗 Read more', '🔗 আরও পড়ুন'), run: () => window.open(res.url, '_blank', 'noopener') },
+        { label: T('🔎 Search Google', '🔎 Google-এ খুঁজুন'), run: () => window.open('https://www.google.com/search?q=' + encodeURIComponent(topic), '_blank', 'noopener') }] });
+    };
+  }
+
+  /* =====================================================================
+     6p. Monthly Leadership Reports — analytical questions ("highest ROMI
+         SBU in November", "who hasn't submitted", "total marketing led
+         revenue this quarter"). Figures come from the same database
+         functions the Monthly Reports page uses, so each person sees only
+         what that page would show them.
+     ===================================================================== */
+  const REP_TOPIC = /\b(romi|mlr|leadership reports?|monthly reports?|marketing led revenue|mlr revenue|marketing spend|spend|revenue|submitted|not submitted|submit|late reports?|pending reports?|approved reports?|reports? (pending|approved|late|in revision|rejected|missing))\b/;
+  const REP_CUE = /\b(highest|lowest|top|best|worst|most|least|total|sum|average|avg|how much|how many|which|who|compare|trend|list|show|rank|ranking|pending|approved|revision|late|missing|not submitted|haven ?t|hasn ?t|of)\b/;
+  const MLABEL = ym => { const [y, m] = ym.split('-'); return MONTHS_FULL[+m - 1].charAt(0).toUpperCase() + MONTHS_FULL[+m - 1].slice(1) + ' ' + y; };
+  const ym = d => d.slice(0, 7);
+  /* the months a question is about: 'YYYY-MM-01' each, oldest first, at most 12; default = last month (reports are sent early in the next month) */
+  function reportMonths(t) {
+    const d = parseD(today()), Y = d.getFullYear(), M = d.getMonth();
+    const first = (y, m) => { const x = new Date(y, m, 1); return iso(x); };
+    let m;
+    if ((m = /\b(this|current|last|previous) quarter\b/.exec(t))) {
+      let q = Math.floor(M / 3), y = Y; if (m[1] === 'last' || m[1] === 'previous') { q--; if (q < 0) { q = 3; y--; } }
+      return [0, 1, 2].map(i => first(y, q * 3 + i));
+    }
+    if ((m = /\bq([1-4])(?: (\d{4}))?\b/.exec(t))) { const y = m[2] ? +m[2] : Y, q = +m[1] - 1; return [0, 1, 2].map(i => first(y, q * 3 + i)); }
+    const p = periodOf(t);
+    if (p && !/^(today|yesterday|this week|last week)$/.test(p.label)) {
+      const out = []; let y = +p.from.slice(0, 4), mo = +p.from.slice(5, 7) - 1;
+      for (let i = 0; i < 400 && first(y, mo) <= p.to; i++) { out.push(first(y, mo)); mo++; if (mo > 11) { mo = 0; y++; } }
+      return out.slice(-12);
+    }
+    return [first(M ? Y : Y - 1, M ? M - 1 : 11)];
+  }
+  /* a month's report is owed only once the month is over (sent on the 1st–5th of the next) and reporting began with November 2026 */
+  const MLR_START = '2026-11-01';
+  const owedMonths = months => months.filter(mo => mo >= MLR_START && mo < today().slice(0, 7) + '-01');
+  async function loadReports(months) {
+    const res = { status: [], calc: [], err: '' };
+    for (const mo of months) {
+      const [a, b] = await Promise.all([cloud.sb.rpc('mlr_status', { p_month: mo }), cloud.sb.rpc('mlr_offline_calc', { p_month: mo })]);
+      if (a.error || b.error) { res.err = (a.error || b.error).message || 'error'; break; }
+      (a.data || []).forEach(x => res.status.push(Object.assign({ month: mo }, x)));
+      (b.data || []).forEach(x => res.calc.push(Object.assign({ month: mo }, x)));
+    }
+    return res;
+  }
+  const num = v => (v == null || v === '' ? 0 : +v);
+  function money(n) {
+    const v = Math.round(num(n));
+    return v.toLocaleString('en-IN') + ' BDT' + (Math.abs(v) >= 1e7 ? ' (' + (v / 1e7).toFixed(2) + T(' crore', ' কোটি') + ')' : '');
+  }
+  const GATE = g => ({ offline: T('offline', 'অফলাইন'), digital: T('digital', 'ডিজিটাল'), pr: 'PR' }[g] || g);
+  const STL = s => ({ approved: T('approved', 'অনুমোদিত'), pending: T('pending', 'অপেক্ষমাণ'), revision: T('in revision', 'সংশোধনে'), rejected: T('rejected', 'বাতিল'), missing: T('not submitted', 'জমা হয়নি') }[s] || s);
+  function kbReports(q) {
+    const t = q.t;
+    if (/\b(open|go to|take me|navigate|where is|where are|how do i|how to|how can|how should)\b/.test(t)) return null;
+    if (/\b(my (problem )?reports?|problem reports?|report a problem|bug)\b/.test(t)) return null;
+    /* how-it-works questions belong to the FAQ and glossary */
+    if (/\b(deadline|due|when|formula|calculat\w*|meaning|mean|means|define|definition|explain|rule|rules)\b|^ ?what (is|are) (a |an |the )?(romi|mlr|marketing led revenue)\b/.test(t)) return null;
+    /* activities, evidence, leave, meetings: other answers */
+    if (/\b(activit(y|ies)|tasks?|evidence|leave|meetings?|calendar|problem|kpis?)\b/.test(t)) return null;
+    const strong = /\b(romi|mlr|leadership reports?|monthly reports?|marketing led revenue)\b/.test(t);
+    const stat = /\b(not submitted|haven ?t submitted|hasn ?t submitted|not yet submitted|submitted|pending|approved|late|missing|in revision|rejected)\b/.test(t);
+    const rank = /\b(highest|lowest|top|best|worst|most|least|total|sum|average|avg|how much|how many|compare|trend|rank|ranking|by sbu)\b/.test(t);
+    const when = /\b(quarter|q[1-4]|month|year)\b/.test(t) || !!periodOf(t);
+    const sbu = /\bsbus?\b/.test(t), rep = /\breports?\b/.test(t), fig = /\b(revenue|spend)\b/.test(t);
+    const ok = (strong && (stat || rank || when || sbu || /\b(of|for)\b/.test(t)))
+      || ((sbu || rep) && stat && !/\b(my|i)\b/.test(t))
+      || (fig && (sbu || rank) && /\b(marketing|sbus?|total)\b/.test(t));
+    return ok ? () => reportAnswer(t) : null;
+  }
+  async function reportAnswer(t) {
+    if (!signedIn() || guest()) return say(T('Please sign in — Monthly Leadership Reports come from the database. 🔐', 'সাইন ইন করুন — মাসিক লিডারশিপ রিপোর্ট ডাটাবেস থেকে আসে। 🔐'), { pose: 'concern' });
+    const asked = reportMonths(t);
+    let months = owedMonths(asked);
+    const spanOf = ms => ms.length === 1 ? MLABEL(ym(ms[0])) : MLABEL(ym(ms[0])) + ' – ' + MLABEL(ym(ms[ms.length - 1]));
+    if (!months.length) return ans(T(`No Monthly Leadership Reports are due for ${escH(spanOf(asked))} yet — each month's report is sent on the 1st–5th of the next month, and reporting started with November 2026.`,
+      `${escH(spanOf(asked))}-এর মাসিক রিপোর্ট এখনো জমার সময় হয়নি — প্রতি মাসের রিপোর্ট পরের মাসের ১–৫ তারিখে জমা হয়, আর রিপোর্টিং শুরু হয়েছে নভেম্বর ২০২৬ থেকে।`),
+      { pose: 'talk', chips: [{ label: T('📊 Open Monthly Reports', '📊 মাসিক রিপোর্ট খুলুন'), run: () => go('mlr') }] });
+    let span = spanOf(months);
+    say(T(`📊 Reading the Monthly Leadership Reports for ${escH(span)}…`, `📊 ${escH(span)}-এর মাসিক রিপোর্ট দেখছি…`), { fast: true, pose: 'think', noFb: true, quiet: true });
+    let R;
+    try { R = await loadReports(months); } catch (e) { R = { status: [], calc: [], err: e.message || String(e) }; }
+    if (R.err) return say(T('I couldn\'t read the reports: ', 'রিপোর্ট পড়তে পারিনি: ') + escH(R.err), { pose: 'concern' });
+    /* one SBU named and no period asked → its last six months, as a trend */
+    const named = R.status.concat(R.calc).map(x => x.label || x.sbu).filter((v, i, a) => v && a.indexOf(v) === i)
+      .filter(l => { const n = norm(l).trim(); return n && (t.indexOf(' ' + n + ' ') !== -1 || n.split(' ').some(w => w.length >= 4 && t.indexOf(' ' + w + ' ') !== -1)); });
+    if (named.length === 1 && !periodOf(t) && !/\bquarter\b|\bq[1-4]\b/.test(t)) {
+      const last = months[months.length - 1], six = [];
+      for (let i = 5; i >= 0; i--) { const d = parseD(last); const mo = iso(new Date(d.getFullYear(), d.getMonth() - i, 1)); if (owedMonths([mo]).length) six.push(mo); }
+      try { const R6 = six.length > months.length ? await loadReports(six) : null; if (R6 && !R6.err) { R = R6; months = six; span = spanOf(six); } } catch (e) { /* keep last month */ }
+    }
+    const chips = [{ label: T('📊 Open Monthly Reports', '📊 মাসিক রিপোর্ট খুলুন'), run: () => go('mlr') }];
+    if (!R.status.length && !R.calc.length) return ans(T(`I can't see any Monthly Leadership Reports for ${escH(span)}. Either none were sent, or your role doesn't show their figures.`, `${escH(span)}-এর কোনো মাসিক রিপোর্ট আমি দেখতে পাচ্ছি না — হয় জমা হয়নি, নয়তো আপনার রোলে এগুলো দেখা যায় না।`), { pose: 'concern', chips });
+    const one = named.length === 1 ? named[0] : '';
+    const isOne = x => !one || (x.label || x.sbu) === one;
+    /* figures the RPC hides from this person come back empty: never show them as 0 */
+    const hiddenFigs = () => ans(T(`I can see which Monthly Leadership Reports were sent for ${escH(span)}, but your role doesn't show their figures.`, `${escH(span)}-এর কোন রিপোর্ট জমা হয়েছে তা দেখতে পাচ্ছি, কিন্তু আপনার রোলে এগুলোর অঙ্ক দেখা যায় না।`), { pose: 'concern', chips });
+    const anyFig = R.status.some(x => x.revenue != null || x.spend != null) || R.calc.some(x => x.romi != null);
+    const head = `<p>📊 <b>${T('Monthly Leadership Reports', 'মাসিক লিডারশিপ রিপোর্ট')}</b> — ${escH(span)}${one ? ' · ' + escH(one) : ''}</p>`;
+    const want = s => new RegExp('\\b(' + s + ')\\b').test(t);
+    /* submission status */
+    let stKey = want('not submitted|missing|haven ?t submitted|hasn ?t submitted|not sent|not yet submitted|who has not|who hasn ?t') ? 'missing'
+      : want('pending|waiting') ? 'pending' : want('revision|revise') ? 'revision' : want('rejected') ? 'rejected' : want('late') ? 'late' : want('approved') ? 'approved' : '';
+    if (!stKey && want('submitted|submit')) stKey = 'submitted';
+    if (stKey) {
+      const rows = R.status.filter(isOne).filter(x => stKey === 'late' ? x.late : stKey === 'submitted' ? x.status !== 'missing' : x.status === stKey);
+      const title = { missing: T('not submitted', 'জমা হয়নি'), pending: T('waiting for approval', 'অনুমোদনের অপেক্ষায়'), revision: T('sent back for revision', 'সংশোধনে ফেরত'), rejected: T('rejected', 'বাতিল'), late: T('sent late', 'দেরিতে জমা'), approved: T('approved', 'অনুমোদিত'), submitted: T('submitted', 'জমা হয়েছে') }[stKey];
+      const items = rows.map(x => `<b>${escH(x.label || x.sbu)}</b> — ${escH(GATE(x.gate))}${months.length > 1 ? ' · ' + escH(MLABEL(ym(x.month))) : ''}${x.submitter ? ' · ' + escH(short(x.submitter)) : ''}${x.late && stKey !== 'late' ? ' · ⏰' : ''}${stKey === 'submitted' || stKey === 'late' ? ' · ' + escH(STL(x.status)) : ''}`);
+      const counts = ['approved', 'pending', 'revision', 'rejected', 'missing'].map(k => [k, R.status.filter(isOne).filter(x => x.status === k).length]).filter(c => c[1]).map(c => `${escH(STL(c[0]))} ${c[1]}`).join(' · ');
+      return ans(head + `<p>${rows.length ? `<b>${rows.length}</b> ${title}:` : T(`None ${title}. 🎉`, `${title} — কোনোটি নেই। 🎉`)}</p>` + (rows.length ? listHtml(items, 12) : '') + `<p class="m-muted">${T('All reports', 'সব রিপোর্ট')}: ${counts}</p>`,
+        { pose: stKey === 'missing' || stKey === 'late' ? 'concern' : 'point', chips: moreChip(items, title).concat(chips) });
+    }
+    /* ROMI (Offline gate calculation) */
+    if (want('romi|return on marketing')) {
+      const rows = R.calc.filter(isOne).filter(x => x.romi != null && x.status !== 'rejected');
+      if (!rows.length && !anyFig) return hiddenFigs();
+      if (!rows.length) return ans(head + T('<p>No ROMI worked out for this period yet (ROMI comes from approved or pending Offline reports).</p>', '<p>এই সময়ের জন্য এখনো কোনো ROMI হিসাব নেই (অফলাইন রিপোর্ট থেকে ROMI হয়)।</p>'), { pose: 'concern', chips });
+      const low = want('lowest|worst|least|bottom|poor');
+      const list = one ? rows.slice().sort((a, b) => a.month.localeCompare(b.month)) : rows.slice().sort((a, b) => low ? num(a.romi) - num(b.romi) : num(b.romi) - num(a.romi));
+      const items = list.map(x => `<b>${escH(x.label || x.sbu)}</b>${months.length > 1 ? ' · ' + escH(MLABEL(ym(x.month))) : ''} — ROMI <b>${Math.round(num(x.romi))}%</b> · ${escH(x.verdict || '')} <span class="m-muted">(${T('revenue', 'রাজস্ব')} ${money(x.revenue)}, ${T('cost', 'খরচ')} ${money(x.cost_month)}${x.status !== 'approved' ? ' · ' + escH(STL(x.status)) : ''})</span>`);
+      const lead = one ? T(`ROMI month by month:`, 'মাস অনুযায়ী ROMI:') : low ? T('Lowest ROMI first:', 'সবচেয়ে কম ROMI আগে:') : T('Highest ROMI first:', 'সবচেয়ে বেশি ROMI আগে:');
+      return ans(head + `<p>${lead}</p>` + listHtml(items, 10) + `<p class="m-muted">${T('ROMI = (gross profit − marketing cost) ÷ cost, from the Offline gate.', 'ROMI = (মোট লাভ − মার্কেটিং খরচ) ÷ খরচ, অফলাইন গেট থেকে।')}</p>`, { pose: 'point', chips: moreChip(items, 'ROMI').concat(chips) });
+    }
+    /* revenue and spend totals */
+    if (!anyFig) return hiddenFigs();
+    const rows = R.status.filter(isOne).filter(x => x.status !== 'missing' && x.status !== 'rejected' && (x.revenue != null || x.spend != null));
+    const ok = rows.filter(x => x.status === 'approved'), wait = rows.filter(x => x.status === 'pending' || x.status === 'revision');
+    const sum = (list, f) => list.reduce((a, x) => a + num(x[f]), 0);
+    const by = {};
+    ok.forEach(x => { const k = x.label || x.sbu; by[k] = by[k] || { rev: 0, sp: 0 }; by[k].rev += num(x.revenue); by[k].sp += num(x.spend); });
+    const field = want('spend|cost|spent') && !want('revenue') ? 'sp' : 'rev';
+    const low = want('lowest|least|worst|bottom');
+    const keys = Object.keys(by).sort((a, b) => low ? by[a][field] - by[b][field] : by[b][field] - by[a][field]);
+    const items = keys.map(k => `<b>${escH(k)}</b> — ${T('revenue', 'রাজস্ব')} ${money(by[k].rev)} · ${T('spend', 'খরচ')} ${money(by[k].sp)}`);
+    const perMonth = months.length > 1 ? `<p class="m-muted">${months.map(mo => `${escH(MLABEL(ym(mo)))}: ${money(sum(ok.filter(x => x.month === mo), 'revenue'))}`).join(' · ')}</p>` : '';
+    return ans(head + `<p>${T('Marketing Led Revenue (approved)', 'মার্কেটিং লেড রাজস্ব (অনুমোদিত)')}: <b>${money(sum(ok, 'revenue'))}</b> · ${T('spend', 'খরচ')} <b>${money(sum(ok, 'spend'))}</b></p>`
+      + (wait.length ? `<p>⏳ ${T('Still waiting for approval', 'অনুমোদনের অপেক্ষায়')}: ${money(sum(wait, 'revenue'))} (${wait.length})</p>` : '') + perMonth
+      + (items.length > 1 || !one ? `<p>${T('By SBU', 'SBU অনুযায়ী')}${low ? T(' (lowest first)', ' (কম থেকে বেশি)') : ''}:</p>` + listHtml(items, 10) : ''),
+    { pose: 'point', chips: moreChip(items, T('By SBU', 'SBU অনুযায়ী')).concat(chips) });
+  }
+
+  /* =====================================================================
+     6q. Evidence breakdown — what kind of evidence done work carries
+         (Drive / Google files, Facebook, YouTube, other links, notes).
+         Counted per activity: evidence belongs to the activity, not the day.
+     ===================================================================== */
+  const BN_SPAN = { 'this month': 'এই মাস', 'last month': 'গত মাস', 'this week': 'এই সপ্তাহ', 'last week': 'গত সপ্তাহ', today: 'আজ', yesterday: 'গতকাল', 'this year': 'এই বছর', 'last year': 'গত বছর' };
+  const spanL = l => (bn() && BN_SPAN[l]) || l;
+  const EVSTAT_RE = /\bevidence (breakdown|stats|statistics|summary|types?|kinds?|analysis|quality)\b|\bhow many\b.*\bevidence\b|\bevidence\b.*\bhow many\b/;
+  function evKind(v) {
+    const s = String(v || '').trim().toLowerCase();
+    if (!s) return '';
+    if (/drive\.google\.|docs\.google\.|sheets\.google\.|slides\.google\./.test(s)) return 'drive';
+    if (/facebook\.com|fb\.watch|fb\.com/.test(s)) return 'facebook';
+    if (/youtube\.com|youtu\.be/.test(s)) return 'youtube';
+    if (/https?:\/\/|www\./.test(s)) return 'link';
+    return 'note';
+  }
+  const EV_LABEL = k => ({ drive: T('Google Drive / Docs', 'গুগল ড্রাইভ / ডকস'), facebook: 'Facebook', youtube: 'YouTube', link: T('Other links', 'অন্যান্য লিংক'), note: T('Written note only', 'শুধু লেখা নোট') }[k]);
+  async function evidenceStats(t, onlyEnroll) {
+    const meE = cloudObj().me && cloudObj().me.enroll;
+    if (!signedIn() || !meE) return say(T('Please sign in first. 🔐', 'আগে সাইন ইন করুন। 🔐'), { pose: 'concern' });
+    if (!teamOK() && onlyEnroll !== meE) onlyEnroll = meE;
+    const span = perfSpan(t), fnKey = onlyEnroll ? '' : fnKeyIn(t);
+    const err = await teamReady(span.month);
+    if (err) return say(T('I couldn\'t load the data: ', 'ডেটা লোড করতে পারিনি: ') + escH(err), { pose: 'concern' });
+    const acts = {};
+    scoreRows(span, fnKey, onlyEnroll).forEach(x => x.live.done.forEach(u => { acts[x.e.enroll + '|' + u.c.id] = { e: x.e, c: u.c }; }));
+    const list = Object.keys(acts).map(k => acts[k]);
+    const who = onlyEnroll === meE ? T('your', 'আপনার') : onlyEnroll ? short((teamPeople('', onlyEnroll)[0] || {}).name || '') : fnKey ? fnLabel(fnKey) : T('the team\'s', 'টিমের');
+    if (!list.length) return ans(T(`No done activities for ${escH(who)} work in ${escH(span.label)} yet.`, `${escH(spanL(span.label))}-এ ${escH(who)} কোনো শেষ কাজ এখনো নেই।`), { pose: 'talk' });
+    const by = { drive: 0, facebook: 0, youtube: 0, link: 0, note: 0 }; let none = 0;
+    list.forEach(o => { const k = evKind(o.c.evidence); if (k) by[k]++; else none++; });
+    const withEv = list.length - none;
+    const rows = Object.keys(by).filter(k => by[k]).map(k => `${escH(EV_LABEL(k))}: <b>${by[k]}</b>`);
+    const tip = by.note && T('Notes are evidence too, but a link to the file or post is easier to check.', 'নোটও evidence, তবে ফাইল বা পোস্টের লিংক দিলে যাচাই সহজ হয়।');
+    return ans(`<p>📎 <b>${T('Evidence breakdown', 'Evidence বিশ্লেষণ')}</b> — ${escH(who)} ${T('done activities', 'শেষ কাজ')}, ${escH(spanL(span.label))}</p>
+      <p>${bn() ? `${list.length}টির মধ্যে <b>${withEv}</b>টি evidence সহ (${pctS(withEv, list.length)}) · ⚠️ ${none}টিতে evidence নেই` : `<b>${withEv}</b> of ${list.length} with evidence (${pctS(withEv, list.length)}) · ⚠️ ${none} without`}</p>`
+      + (rows.length ? listHtml(rows, 6) : '') + (tip ? `<p class="m-muted">${tip}</p>` : ''),
+    { pose: none ? 'point' : 'happy', chips: (none ? [{ label: T('⚠️ Without evidence', '⚠️ Evidence ছাড়া'), run: () => evidenceList(t, false, onlyEnroll) }] : []).concat(withEv ? [{ label: T('📎 With evidence', '📎 Evidence সহ'), run: () => evidenceList(t, true, onlyEnroll) }] : []) });
+  }
+
+  /* =====================================================================
      6g. Daily brief — what needs attention: today, overdue, due soon,
          sign-offs and tasks waiting on you, and (admins) problem reports
      ===================================================================== */
@@ -2925,18 +3241,18 @@
   async function showBrief() {
     if (needsSignIn()) return say('Please sign in first, then I can brief you. 🔐', { pose: 'concern' });
     const a = refreshAttention(), k = await adminOpenCount(), ds = today(), rows = [], chips = [];
-    if (workingDay(ds)) { rows.push(a.todayOpen ? `📅 <b>${plural(a.todayOpen, 'task')}</b> still open today` : '📅 Today\'s tasks are all done ✅'); if (a.todayOpen) chips.push({ label: '📅 Today', run: showToday }); }
-    else rows.push(`🌴 No work today (${holidayOn(ds) ? escH(holidayOn(ds).name) : 'weekend'})`);
-    if (a.overdue) { rows.push(`⏰ <b>${plural(a.overdue, 'activity', 'activities')}</b> with past days not marked done`); chips.push({ label: '⏰ Overdue', run: showOverdue }); }
-    if (a.soon.length) { rows.push(`🔜 Due in the next 2 working days: ${a.soon.slice(0, 4).map(x => `<b>${escH(x.c.activity)}</b> (${escH(dayName(x.ds).slice(0, 3))})`).join(', ')}${a.soon.length > 4 ? ` and ${a.soon.length - 4} more` : ''}`); chips.push({ label: '📆 This week', run: showWeek }); }
+    if (workingDay(ds)) { rows.push(a.todayOpen ? T(`📅 <b>${plural(a.todayOpen, 'task')}</b> still open today`, `📅 আজ <b>${nB(a.todayOpen, 'কাজ')}</b> এখনো বাকি`) : T('📅 Today\'s tasks are all done ✅', '📅 আজকের সব কাজ শেষ ✅')); if (a.todayOpen) chips.push({ label: T('📅 Today', '📅 আজ'), run: showToday }); }
+    else rows.push(T(`🌴 No work today (${holidayOn(ds) ? escH(holidayOn(ds).name) : 'weekend'})`, `🌴 আজ কাজ নেই (${holidayOn(ds) ? escH(holidayOn(ds).name) : 'সাপ্তাহিক ছুটি'})`));
+    if (a.overdue) { rows.push(T(`⏰ <b>${plural(a.overdue, 'activity', 'activities')}</b> with past days not marked done`, `⏰ <b>${nB(a.overdue, 'কাজ')}</b> আগের দিনের, এখনো শেষ চিহ্নিত হয়নি`)); chips.push({ label: T('⏰ Overdue', '⏰ বাকি কাজ'), run: showOverdue }); }
+    if (a.soon.length) { rows.push(`🔜 ${T('Due in the next 2 working days', 'পরের ২ কর্মদিবসে')}: ${a.soon.slice(0, 4).map(x => `<b>${escH(x.c.activity)}</b> (${escH(dayName(x.ds).slice(0, 3))})`).join(', ')}${a.soon.length > 4 ? ` and ${a.soon.length - 4} more` : ''}`); chips.push({ label: '📆 This week', run: showWeek }); }
     const ib = a.ib;
     if (meetOn()) {
       const mt = MEET.meetings().filter(m => m.date === ds && !m.cancelled && m.myStatus !== 'declined');
       if (mt.length) rows.push('🎥 Meetings today: ' + mt.map(m => `<b>${escH(MEET.fmtTime(m.time))}</b> ${escH(m.title)}${m.link ? ` (<a href="${escH(m.link)}" target="_blank" rel="noopener">join</a>)` : m.mode === 'offline' ? ' (📍 ' + escH(MEET.whereText(m)) + ')' : ''}`).join(', '));
       if (ib.meet) { rows.push(`📩 <b>${plural(ib.meet, 'meeting invite')}</b> waiting for your reply`); chips.push({ label: '🎥 My meetings', run: showMeetings }); }
     }
-    if (ib.evid) { rows.push(`📎 <b>${plural(ib.evid, 'request')}</b> to add evidence to done work`); chips.push({ label: '📎 Add evidence', run: showMyEvRequests, cls: 'solid' }); }
-    if (teamOK()) chips.push({ label: '📈 Team progress today', run: () => teamProgress(' today ') });
+    if (ib.evid) { rows.push(T(`📎 <b>${plural(ib.evid, 'request')}</b> to add evidence to done work`, `📎 শেষ কাজে evidence যোগ করার <b>${nB(ib.evid, 'অনুরোধ')}</b>`)); chips.push({ label: T('📎 Add evidence', '📎 Evidence দিন'), run: showMyEvRequests, cls: 'solid' }); }
+    if (teamOK()) chips.push({ label: T('📈 Team progress today', '📈 আজ টিমের অগ্রগতি'), run: () => teamProgress(' today ') });
     if (ib.so) rows.push(`✍️ <b>${plural(ib.so, 'sign-off request')}</b> waiting for your review`);
     if (ib.orders) rows.push(`📨 <b>${plural(ib.orders, 'assigned task')}</b> to accept`);
     if (ib.mine) rows.push(`🔁 <b>${plural(ib.mine, 'decision')}</b> on your submitted work (approved, revision or rejected)`);
@@ -2944,7 +3260,7 @@
     if (k) { rows.push(`🛠 <b>${plural(k, 'problem report')}</b> from users (admin)`); chips.push({ label: '🛠 Reports', run: showAdminReports }); }
     if (a.rep) { rows.push('📬 The admin answered ' + (a.rep === 1 ? 'one of your <b>problem reports</b>' : '<b>' + a.rep + ' of your problem reports</b>')); chips.push({ label: '📬 See the reply', run: () => followUp(''), cls: 'solid' }); }
     const quiet = !a.overdue && !a.soon.length && !ib.so && !ib.orders && !ib.mine && !ib.meet && !ib.evid && !k && !a.todayOpen && !a.rep;
-    return ans(`<p>${greetWord()}${firstName() ? ', <b>' + escH(firstName()) + '</b>' : ''}! Here's what needs your attention:</p><ul>${rows.map(r => '<li>' + r + '</li>').join('')}</ul>${quiet ? '<p>Nothing else waiting. Enjoy the calm. 😌</p>' : ''}`,
+    return ans(`<p>${greetWord()}${firstName() ? ', <b>' + escH(firstName()) + '</b>' : ''}! ${T('Here\'s what needs your attention:', 'যেগুলোতে আপনার নজর দরকার:')}</p><ul>${rows.map(r => '<li>' + r + '</li>').join('')}</ul>${quiet ? T('<p>Nothing else waiting. Enjoy the calm. 😌</p>', '<p>আর কিছু বাকি নেই। একটু আরাম করুন। 😌</p>') : ''}`,
       { pose: quiet ? 'happy' : 'point', chips: chips.concat(workingDay(ds) && a.todayOpen ? [{ label: '🗓 Plan my day', run: planDay }] : []) });
   }
   function kbBrief(q) {
@@ -3023,6 +3339,6 @@
     setInterval(() => { if (!S.open) nudge(); }, 10 * 60 * 1000);   /* new day, end-of-day reminder, fresh badge */
     document.addEventListener('keydown', e => { if (e.altKey && (e.key === 'm' || e.key === 'M')) { e.preventDefault(); toggle(); } });
   }
-  window.MAYA = { live: LIVE, open: openPanel, close: closePanel, ask: t => { openPanel(); addMe(t); respond(t); }, pose, report: startReport, toEnglish, walk: k => walkStart(WALKS.find(w => w.k === k)) };
+  window.MAYA = { setLang: l => { setLang(l); }, lang: () => LANG.v, live: LIVE, open: openPanel, close: closePanel, ask: t => { openPanel(); addMe(t); respond(t); }, pose, report: startReport, toEnglish, walk: k => walkStart(WALKS.find(w => w.k === k)) };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();

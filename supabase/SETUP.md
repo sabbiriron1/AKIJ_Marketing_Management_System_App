@@ -212,3 +212,12 @@ Strategic Planning, the CBDO and the System Admin can ask MAYA about the team: "
 
 1. SQL Editor: run `supabase/evidence.sql` (safe to re-run). It adds the `evidence_requests` table, its rules, the `evidence_request_done` and `evidence_request_cancel` functions and live notifications.
 2. Deploy the site with `evidence.js` next to `index.html` (the page loads it, and `.vercelignore` publishes it).
+
+## MAYA in Bangla, web lookup and report questions
+
+No database changes: nothing to run in Supabase. Deploy the site with the new `maya.js`.
+
+- **বাংলা / English**: the **বাং** button at the top of MAYA switches her replies (and her voice) to Bangla; she remembers the choice on that browser. A question typed in Bangla gets a Bangla reply even in English mode.
+- **General questions** ("what is inflation?", "photosynthesis ki", "মুদ্রাস্ফীতি কাকে বলে") that nothing in the MMS answers are looked up on Wikipedia (free, no key), with the source link. Questions that name a person, SBU, brand, page or your own work never leave the page. If the office network blocks `wikipedia.org`, MAYA simply says she is not sure.
+- **Monthly Leadership Reports**: "highest ROMI SBU in November", "which SBUs have not submitted", "pending reports", "late reports in November", "total marketing led revenue this quarter", "ROMI of <SBU>". Figures come from `mlr_status` and `mlr_offline_calc`, so each person sees only what the Monthly Reports page shows them. With no month named she uses last month; totals count approved reports and show pending ones separately.
+- **Evidence breakdown**: "evidence breakdown this month", "my evidence breakdown", "how many activities have evidence" — done work split into Google Drive/Docs links, Facebook, YouTube, other links and written notes. Employees see only their own.
