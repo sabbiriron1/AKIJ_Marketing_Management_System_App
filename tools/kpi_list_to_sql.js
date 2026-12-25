@@ -71,7 +71,7 @@ rows.slice(hAt + 1).forEach((r, n) => {
   const key = enroll + '|' + code.toUpperCase();
   if (defs.has(key)) warn.push('Row ' + line + ': ' + emp + ' has ' + code + ' twice; the later row is used');
   const uom = g(c.uom);
-  defs.set(key, { enroll, emp, wing: g(c.wing), code, name: g(c.name), freq: g(c.freq) || 'Monthly', wt, uom,
+  defs.set(key, { order: n + 1, enroll, emp, wing: g(c.wing), code, name: g(c.name), freq: g(c.freq) || 'Monthly', wt, uom,
     dir: /^min/i.test(g(c.dir)) ? 'Min' : 'Max', tdef: g(c.tdef), desc: g(c.desc), measure: g(c.measure), evreq: g(c.evreq),
     persp: g(c.persp), charter: g(c.charter), driver: g(c.driver), t: tcols.map(tc => {
       const v = num(r[tc.i]);
@@ -100,21 +100,21 @@ const off = Object.keys(sums).filter(e => Math.abs(sums[e].w - 1) > 0.005);
 const chunk = (a, n) => { const o = []; for (let i = 0; i < a.length; i += n) o.push(a.slice(i, i + n)); return o; };
 let sql = `-- KPI catalog import, built from the sheet's "KPI List" tab by tools/kpi_list_to_sql.js.
 -- ${list.length} KPIs for ${Object.keys(sums).length} people, ${targets.length} monthly targets.
--- Run after supabase/kpi_catalog.sql. It adds and updates rows; it deletes nothing. Safe to run again.
+-- Run after supabase/kpi_catalog.sql and supabase/kpi_reports.sql (which adds the form order). It adds and updates rows; it deletes nothing. Safe to run again.
 begin;
 alter table public.kpi_defs    disable trigger kpi_defs_audit;
 alter table public.kpi_targets disable trigger kpi_targets_audit;
 `;
 chunk(list, 100).forEach(part => {
   sql += `
-insert into public.kpi_defs (enroll, emp_name, wing, code, name, frequency, weight, uom, direction, target_def, description, how_measured, evidence_required, bsc_perspective, kpi_charter, kpi_driver, source)
+insert into public.kpi_defs (enroll, emp_name, wing, code, name, frequency, weight, uom, direction, target_def, description, how_measured, evidence_required, bsc_perspective, kpi_charter, kpi_driver, source, sort_order)
 values
-${part.map(d => '  (' + [lit(d.enroll), lit(d.emp), lit(d.wing), lit(d.code), lit(d.name), lit(d.freq), d.wt == null ? 'null' : d.wt, lit(d.uom), lit(d.dir), lit(d.tdef), lit(d.desc), lit(d.measure), lit(d.evreq), lit(d.persp), lit(d.charter), lit(d.driver), "'sheet'"].join(', ') + ')').join(',\n')}
+${part.map(d => '  (' + [lit(d.enroll), lit(d.emp), lit(d.wing), lit(d.code), lit(d.name), lit(d.freq), d.wt == null ? 'null' : d.wt, lit(d.uom), lit(d.dir), lit(d.tdef), lit(d.desc), lit(d.measure), lit(d.evreq), lit(d.persp), lit(d.charter), lit(d.driver), "'sheet'", d.order].join(', ') + ')').join(',\n')}
 on conflict (enroll, code) do update set
   emp_name = excluded.emp_name, wing = excluded.wing, name = excluded.name, frequency = excluded.frequency, weight = excluded.weight,
   uom = excluded.uom, direction = excluded.direction, target_def = excluded.target_def, description = excluded.description,
   how_measured = excluded.how_measured, evidence_required = excluded.evidence_required, bsc_perspective = excluded.bsc_perspective,
-  kpi_charter = excluded.kpi_charter, kpi_driver = excluded.kpi_driver, active = true, updated_at = now();
+  kpi_charter = excluded.kpi_charter, kpi_driver = excluded.kpi_driver, sort_order = excluded.sort_order, active = true, updated_at = now();
 `;
 });
 chunk(targets, 500).forEach(part => {

@@ -18,7 +18,7 @@
     lock: { month: '', rows: null, busy: false, err: '' },  /* Strategic Planning: every report in a month, to lock or reopen */
     deleg: { rows: null, emps: null, busy: false, err: '' }, /* this approver's delegate, and the people to choose from */
     rev: { rows: null },                                    /* this person's reports sent back for correction (all months) */
-    cfg: { yearStart: 1, lockPrev: false, loaded: false, setup: false, saving: false },   /* KPI settings: set by the System Admin */
+    cfg: { yearStart: 1, lockPrev: false, source: 'sheet', hasSource: false, loaded: false, setup: false, saving: false },   /* KPI settings: set by the System Admin */
     ts: { mode: 'month', key: '', fn: '', busy: false, err: '', rows: null, months: [] },   /* team scores: everyone this person may see */
     ms: { month: '', busy: false, err: '', loaded: false, appr: [], assess: null, team: [], cal: null, setup: false }, /* the full monthly score */
     adm: { rows: null, kpis: [], open: [], checks: [], busy: false, err: '', month: '', fn: '', emp: '', status: '', type: '', q: '' }
@@ -30,7 +30,126 @@
   const pctTxt = v => v == null || v === '' || isNaN(+v) ? '—' : Math.round(+v * 1000) / 10 + '%';
   const unitTxt = u => u && !isPct(u) && String(u).trim() !== '#' ? ' ' + esc(u) : '';
   function refresh(view) { if (ui.view === view) renderView(); }
+  /* ---------- KPIs kept in the MMS (Supabase) instead of the Google Sheet ----------
+     Answers the same requests as the sheet's service, in the same shapes, so the screens do not change.
+     Reading goes through the tables' read rules; a report is saved only by kpi_report_save. */
+  const MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const M = {
+    ym: v => String(v || '').slice(0, 7),
+    add: (k, n) => { const t = +k.slice(0, 4) * 12 + (+k.slice(5, 7) - 1) + n; return Math.floor(t / 12) + '-' + String(t % 12 + 1).padStart(2, '0'); },
+    label: k => MON3[+k.slice(5, 7) - 1] + ' ' + k.slice(0, 4),
+    isPct: uom => /%/.test(String(uom || '')),
+    fmt: v => v == null || v === '' ? '' : Math.round(+v * 100) / 100,
+    /* % KPIs are kept as a fraction (0.1); people see and type whole percentages (10 or 10%) */
+    show: (v, uom) => v == null || v === '' ? '' : M.isPct(uom) ? (Math.round(+v * 10000) / 100) + '%' : M.fmt(v),
+    read(s, uom, label, errs) {
+      s = String(s == null ? '' : s).replace(/,/g, '').trim();
+      if (s === '') return null;
+      const n = s.replace(/\s*%$/, '').trim();
+      if (n === '' || isNaN(n)) { errs.push(label + ': enter a number' + (M.isPct(uom) ? ' such as 10 or 10%' : '')); return null; }
+      return M.isPct(uom) ? Math.round(+n * 1e6) / 1e8 : +n;
+    },
+    day: iso => { const p = String(iso).split('-'); return p[2] + '-' + MON3[+p[1] - 1] + '-' + p[0]; },
+    dateLabel: a => !a.adate ? 'Full month' : M.day(a.adate) + (a.edate ? ' to ' + M.day(a.edate) : ''),
+    stamp: v => { if (!v) return ''; const p = {}; new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Dhaka', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date(v)).forEach(x => { p[x.type] = x.value; }); return p.day + '-' + p.month + '-' + p.year + ' ' + p.hour + ':' + p.minute; },
+    months: () => { const cur = todayDhaka().slice(0, 7); return [cur, M.add(cur, -1)].map(k => ({ key: k, label: M.label(k) })); },
+    /* every row of a table the signed-in person may read, 1,000 at a time */
+    async all(table, build) {
+      let out = [];
+      for (let from = 0; ; from += 1000) {
+        const r = await build(cloud.sb.from(table).select('*')).range(from, from + 999);
+        if (r.error) throw new Error(/does not exist|schema cache|could not find/i.test(r.error.message || '') ? 'KPI data is not set up in the MMS yet. Ask the System Admin.' : r.error.message);
+        out = out.concat(r.data || []);
+        if (!r.data || r.data.length < 1000) return out;
+      }
+    },
+    defs: enroll => M.all('kpi_defs', q => { q = q.eq('active', true); if (enroll) q = q.eq('enroll', enroll); return q.order('enroll').order('sort_order', { nullsFirst: false }).order('code'); }),
+    targets: async enroll => { const t = {}; (await M.all('kpi_targets', q => (enroll ? q.eq('enroll', enroll) : q).order('enroll').order('code').order('month'))).forEach(x => { (t[x.enroll + '|' + x.code] = t[x.enroll + '|' + x.code] || {})[M.ym(x.month)] = x.target; }); return t; },
+    reports: (enroll, month) => M.all('kpi_reports', q => { if (enroll) q = q.eq('enroll', enroll); if (month) q = q.eq('month', month + '-01'); return q.order('month', { ascending: false }).order('wing').order('emp_name').order('code'); }),
+    /* the KPI list as the screens expect it, with each month's target as shown to people */
+    kpiList(defs, tg) {
+      return defs.map(d => { const t = {}, src = tg[d.enroll + '|' + d.code] || {}; Object.keys(src).forEach(m => { t[m] = M.show(src[m], d.uom); });
+        return { enroll: d.enroll, emp: d.emp_name, func: d.wing, code: d.code, name: d.name, uom: d.uom || '', wt: d.weight == null ? null : +d.weight, rev: !!d.is_revenue, targets: t }; });
+    },
+    /* one saved report as a row of "KPI Responses" */
+    row(r) {
+      const m = M.ym(r.month), acts = Array.isArray(r.acts) ? r.acts : [], num = f => acts.map((a, i) => (i + 1) + '. ' + f(a)).join('\n');
+      const n = v => v == null ? null : +v;
+      return { key: r.enroll + '|' + r.code + '|' + m, ver: String(r.submitted_at || ''), row: r.id, type: 'Live',
+        at: M.stamp(r.submitted_at), month: m, func: r.wing, emp: r.emp_name, enroll: r.enroll, code: r.code, name: r.kpi_name, uom: r.uom || '', dir: r.direction || '',
+        target: M.show(r.target, r.uom), ach: M.show(r.achievement, r.uom), pct: n(r.pct), wt: n(r.weight), cpct: n(r.counted_pct), wsc: n(r.weighted),
+        act: num(a => a.act), adate: num(a => M.dateLabel(a)), evid: num(a => a.evid),
+        p1m: M.label(M.add(m, 1)), p1: M.show(r.plan1, r.uom), p2m: M.label(M.add(m, 2)), p2: M.show(r.plan2, r.uom), p3m: M.label(M.add(m, 3)), p3: M.show(r.plan3, r.uom),
+        check: r.manager_check || '', remark: r.remarks || '', review: '', nact: acts.length };
+    },
+    checkMonth(m) { if (!M.months().some(x => x.key === m)) throw new Error('That month is closed for reporting.'); return m; },
+    async load(month) {
+      const me = cloud.me.enroll, defs = await M.defs(me);
+      if (!defs.length) throw new Error('No KPIs are set for your Enroll ID (' + me + ') in the KPI list.');
+      const [tg, saved] = await Promise.all([M.targets(me), M.reports(me, month)]);
+      const next = [1, 2, 3].map(n => { const k = M.add(month, n); return { key: k, label: M.label(k) }; });
+      const by = {}; saved.forEach(r => { by[r.code] = r; });
+      return { emp: defs[0].emp_name, enroll: me, func: defs[0].wing, month: { key: month, label: M.label(month) }, next,
+        kpis: defs.map(d => {
+          const t = tg[me + '|' + d.code] || {}, r = by[d.code];
+          const s = r ? { ach: M.show(r.achievement, d.uom), p: [M.show(r.plan1, d.uom), M.show(r.plan2, d.uom), M.show(r.plan3, d.uom)],
+            acts: (Array.isArray(r.acts) ? r.acts : []).map((a, i) => ({ n: i + 1, adate: a.adate || '', edate: a.edate || '', act: a.act || '', evid: a.evid || '' })) } : {};
+          return { code: d.code, name: d.name, uom: d.uom, dir: d.direction, freq: d.frequency, wt: d.weight == null ? '' : +d.weight, evreq: d.evidence_required,
+            tdef: d.target_def, desc: d.description, measure: d.how_measured, target: M.show(t[month], d.uom), tval: t[month] == null ? '' : +t[month], need: 0,
+            nextTargets: next.map(n => M.show(t[n.key], d.uom)), saved: s, rev: null };
+        }) };
+    },
+    async submit(p) {
+      const month = M.checkMonth(String(p.month || '')), info = await M.load(month);
+      const byCode = {}; info.kpis.forEach(k => { byCode[k.code] = k; });
+      const errs = [], todo = [], sent = {};
+      (p.entries || []).forEach(e => {
+        const k = byCode[e.code]; if (!k) return; sent[k.code] = 1;
+        const acts = (e.acts || []).map(a => ({ adate: String(a.adate || '').trim(), edate: String(a.edate || '').trim(), act: String(a.act || '').trim(), evid: String(a.evid || '').trim() }))
+          .filter(a => a.adate || a.edate || a.act || a.evid)
+          .map(a => { if (!a.adate && a.edate) { a.adate = a.edate; a.edate = ''; } if (a.edate === a.adate) a.edate = ''; return a; });
+        acts.forEach((a, i) => {
+          if ((a.adate && !/^\d{4}-\d{2}-\d{2}$/.test(a.adate)) || (a.edate && !/^\d{4}-\d{2}-\d{2}$/.test(a.edate)) || !a.act) errs.push(k.code + ' row ' + (i + 1) + ': enter what was done (dates are optional)');
+          else if (a.edate && a.edate < a.adate) errs.push(k.code + ' row ' + (i + 1) + ': end date is before the start date');
+          if (!/^https?:\/\/\S+/i.test(a.evid)) errs.push(k.code + ' row ' + (i + 1) + ': evidence link required (http:// or https://)');
+        });
+        const ach = M.read(e.ach, k.uom, k.code + ' achievement', errs);
+        const plans = [e.p1, e.p2, e.p3].map((x, j) => M.read(x, k.uom, k.code + ' ' + info.next[j].label + ' plan', errs));
+        k.nextTargets.forEach((t, j) => { if (t === '' && plans[j] === null) errs.push(k.code + ': ' + info.next[j].label + ' has no target, enter your planned target'); });
+        if (ach !== null || acts.length || plans.some(x => x !== null)) todo.push({ code: k.code, ach, plans, acts });
+      });
+      info.kpis.forEach(k => { if (!sent[k.code] && k.nextTargets.some(t => t === '')) errs.push(k.code + ': planned target required'); });
+      if (errs.length) throw new Error(errs.join(' • '));
+      if (!todo.length) throw new Error('Nothing to save: fill in at least one KPI.');
+      const r = await cloud.sb.rpc('kpi_report_save', { p_month: month + '-01', p_entries: todo });
+      if (r.error) throw new Error(r.error.message);
+      return { n: r.data, short: [] };
+    },
+    async call(action, p) {
+      if (!cloud.me || !cloud.me.enroll || String(cloud.me.enroll).indexOf('guest:') === 0) throw new Error('Your account is not on the MMS team list, so it has no KPIs.');
+      const me = cloud.me, open = M.months().map(x => x.key), cur = open[0];
+      if (action === 'init') {
+        const ks = await M.defs(me.enroll);
+        return { me: { enroll: me.enroll, name: me.name, role: me.role, kpiName: ks.length ? ks[0].emp_name : '', func: ks.length ? ks[0].wing : '' }, kpis: ks.length, months: M.months(), admin: me.role === 'admin' };
+      }
+      if (action === 'load') return M.load(M.checkMonth(String(p.month || '')));
+      if (action === 'submit') return M.submit(p);
+      if (action === 'history') {
+        const [defs, tg, reps] = await Promise.all([M.defs(me.enroll), M.targets(me.enroll), M.reports(me.enroll)]);
+        const rows = reps.map(M.row), ms = {}; open.forEach(m => { ms[m] = 1; }); rows.forEach(r => { ms[r.month] = 1; });
+        Object.keys(tg).forEach(k => Object.keys(tg[k]).forEach(m => { ms[m] = 1; }));
+        return { rows, kpis: M.kpiList(defs, tg), months: Object.keys(ms).filter(x => x <= cur).sort().reverse(), open };
+      }
+      if (action === 'responses') {
+        const [defs, tg, reps] = await Promise.all([M.defs(''), M.targets(''), M.reports('')]);
+        return { rows: reps.map(M.row), kpis: M.kpiList(defs, tg), open, checks: ['Verified', 'Rejected', 'Need more evidence'] };
+      }
+      throw new Error('This is not available yet while KPI reports are kept in the MMS. It comes with the admin screens (step 4).');
+    }
+  };
   async function call(action, body) {
+    await cfgReady();
+    if (K.cfg.source === 'mms') return M.call(action, body || {});   /* KPI reports are kept in the MMS */
     const s = await cloud.sb.auth.getSession();
     const token = s && s.data && s.data.session && s.data.session.access_token;
     if (!token) throw new Error('Your sign-in has expired. Please reload the page.');
@@ -49,10 +168,10 @@
   let cfgWait = null;
   function cfgReady() {
     if (!cloud.sb) return Promise.resolve();
-    if (!cfgWait) cfgWait = cloud.sb.from('kpi_settings').select('year_start,lock_previous_month').eq('id', 1).limit(1).then(r => {
+    if (!cfgWait) cfgWait = cloud.sb.from('kpi_settings').select('*').eq('id', 1).limit(1).then(r => {
       const row = !r.error && r.data && r.data[0];
       K.cfg.setup = !row;   /* kpi_settings.sql has not been run yet: January start, nothing locked */
-      if (row) { K.cfg.yearStart = +row.year_start || 1; K.cfg.lockPrev = !!row.lock_previous_month; }
+      if (row) { K.cfg.yearStart = +row.year_start || 1; K.cfg.lockPrev = !!row.lock_previous_month; K.cfg.hasSource = 'source' in row; K.cfg.source = row.source === 'mms' ? 'mms' : 'sheet'; }
       K.cfg.loaded = true;
       refresh('kpi'); refresh('admin');
     });
@@ -72,16 +191,26 @@
         <label class="kpim-muted" for="kpimCfgStart">Evaluation year starts in</label>
         <select class="input filter-select" id="kpimCfgStart">${MONTH_NAMES.map((n, i) => `<option value="${i + 1}"${i + 1 === c.yearStart ? ' selected' : ''}>${n}</option>`).join('')}</select>
         <label><input type="checkbox" id="kpimCfgLock"${c.lockPrev ? ' checked' : ''}> Lock KPIs of months that have ended</label>
+        ${c.hasSource ? `<label class="kpim-muted" for="kpimCfgSource">KPI reports are kept in</label>
+        <select class="input filter-select" id="kpimCfgSource"><option value="sheet"${c.source === 'sheet' ? ' selected' : ''}>The Google Sheet</option><option value="mms"${c.source === 'mms' ? ' selected' : ''}>The MMS</option></select>` : ''}
         <button type="button" class="btn primary sm" data-action="kpim-cfg-save"${c.saving ? ' disabled' : ''}>${c.saving ? 'Saving…' : 'Save settings'}</button>
       </div>
-      <p class="kpim-note">Quarters and the year score follow the start month. When the lock is on, people cannot send or change a KPI report for a month that has ended; only the System Admin can.</p></div>`;
+      <p class="kpim-note">Quarters and the year score follow the start month. When the lock is on, people cannot send or change a KPI report for a month that has ended; only the System Admin can.${c.hasSource ? ' Switching where reports are kept does not copy reports across: each place shows only the reports saved in it.' : ''}</p></div>`;
   }
   function cfgSave() {
     const c = K.cfg, st = +($('#kpimCfgStart') || {}).value || 1, lk = !!($('#kpimCfgLock') || {}).checked;
     c.saving = true; refresh('admin');
+    const src = c.hasSource ? (($('#kpimCfgSource') || {}).value === 'mms' ? 'mms' : 'sheet') : c.source, moved = src !== c.source;
     cloud.sb.rpc('kpi_settings_save', { p_year_start: st, p_lock_previous_month: lk }).then(r => {
       if (r.error) throw r.error;
       c.yearStart = st; c.lockPrev = lk;
+      return moved ? cloud.sb.rpc('kpi_source_set', { p_source: src }) : null;
+    }).then(r => {
+      if (r && r.error) throw r.error;
+      if (moved) {   /* everything read from the old place is dropped and read again */
+        c.source = src; K.init = null; K.initErr = ''; K.data = null; K.draft = null; K.msg = null; K.hist.data = null; K.hist.err = '';
+        K.adm.rows = null; K.adm.err = ''; if (K.set) K.set.data = null;
+      }
       K.ts.rows = null; K.ts.key = ''; K.ms.loaded = false;   /* quarters and years are worked out again */
       toast('KPI settings saved.', 'success');
     }).catch(e => toast(e.message || 'Could not save the KPI settings.', 'danger'))
