@@ -923,6 +923,8 @@
     const h = o ? o.hist : K.hist.data, hasKpis = o ? o.hasKpis : !!K.init.kpis;
     if (!hasKpis) kpiNote = 'No KPIs are set for you, so this part is left out.';
     else if (!h) kpiNote = K.hist.err ? 'Your KPI reports could not be loaded.' : 'Loading your KPI reports…';
+    /* a month with no target and no report is a month KPIs did not apply to (before they were set): left out, not 0 */
+    else if (!h.rows.some(r => r.month === m) && !(o ? o.hasTarget : (h.kpis || []).some(x => x.targets && String(x.targets[m] == null ? '' : x.targets[m]) !== ''))) kpiNote = 'No KPI targets were set for this month, so this part is left out.';
     else {
       const rows = h.rows.filter(r => r.month === m), ok = {};
       s.appr.forEach(a => { if (a.status === 'approved' || a.status === 'locked') ok[a.kpi_code] = 1; });
@@ -1028,9 +1030,9 @@
       aa.forEach(a => { if (a.error) throw a.error; });
       const setup = ss.some(s => !!s.error);   /* kpi_assessments.sql has not been run yet */
       const group = list => { const g = {}; (list || []).forEach(x => { const k = String(x.enroll); (g[k] = g[k] || []).push(x); }); return g; };
-      const calBy = {}, hasK = {};
+      const calBy = {}, hasK = {}, tgt = {};
       (cs.data || []).forEach(x => { calBy[x.enroll] = (x.data && x.data.calendar) || []; });
-      (K.adm.kpis || []).forEach(k => { hasK[String(k.enroll)] = 1; });
+      (K.adm.kpis || []).forEach(k => { hasK[String(k.enroll)] = 1; Object.keys(k.targets || {}).forEach(m => { if (String(k.targets[m]) !== '') tgt[k.enroll + '|' + m] = 1; }); });
       const per = months.map((m, i) => {
         const as = {};
         (setup ? [] : ss[i].data || []).forEach(x => { as[x.enroll] = x; });
@@ -1038,7 +1040,7 @@
       });
       t.months = months;
       t.rows = people.map(e => {
-        const list = per.map(p => ({ m: p.m, c: msCalc({ month: p.m, me: e, hist: { rows: p.rows[e.enroll] || [] }, hasKpis: !!hasK[e.enroll],
+        const list = per.map(p => ({ m: p.m, c: msCalc({ month: p.m, me: e, hist: { rows: p.rows[e.enroll] || [] }, hasKpis: !!hasK[e.enroll], hasTarget: !!tgt[e.enroll + '|' + p.m],
           appr: p.appr[e.enroll] || [], assess: p.as[e.enroll] || null, setup, cal: calBy[e.enroll] || [] }) }));
         return { e, list, r: rollUp(list) };
       }).sort((x, y) => (y.r.total == null ? -1 : y.r.total) - (x.r.total == null ? -1 : x.r.total) || x.e.name.localeCompare(y.e.name));
@@ -1122,7 +1124,7 @@
     if (!s.yAppr || !s.month) return '';
     const y = String(fyOf(s.month)), me = cloud.me;
     const at = (list, m) => list.filter(a => String(a.month).slice(0, 7) === m);
-    const list = periodMonths(y).map(m => ({ m, c: msCalc({ month: m, me, hist: K.hist.data || { rows: [] }, hasKpis: !!K.init.kpis,
+    const list = periodMonths(y).map(m => ({ m, c: msCalc({ month: m, me, hist: K.hist.data || { rows: [] }, hasKpis: !!K.init.kpis, hasTarget: ((K.hist.data || {}).kpis || []).some(x => x.targets && String(x.targets[m] == null ? '' : x.targets[m]) !== ''),
       appr: at(s.yAppr, m), assess: at(s.yAssess, m)[0] || null, setup: s.setup, cal: s.cal || state.calendar || [] }) }));
     const r = rollUp(list), qk = qKey(s.month), qList = list.filter(x => qKey(x.m) === qk);
     const qScored = qList.filter(x => x.c.total != null).length, qv = r.quarters[qk];

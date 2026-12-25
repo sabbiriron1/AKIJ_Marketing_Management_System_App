@@ -12,6 +12,7 @@
 -- Step 1 of the move: the tables and the import only. The report form still
 -- reads the sheet until step 2. Run after kpi_settings.sql. Safe to run more
 -- than once. The rows come from a separate import file built from the sheet.
+-- Then run kpi_read_speed.sql, which replaces the read rules below with faster ones.
 -- ---------------------------------------------------------------------------
 
 create table if not exists public.kpi_defs (
@@ -59,11 +60,11 @@ alter table public.kpi_targets enable row level security;
 
 drop policy if exists kpidef_read on public.kpi_defs;
 create policy kpidef_read on public.kpi_defs for select to authenticated
-  using (enroll = app.my_enroll() or app.sees_all() or app.is_supervisor_of(enroll));
+  using (enroll = (select app.my_enroll()) or (select app.sees_all()) or app.is_supervisor_of(enroll));   -- replaced by kpi_read_speed.sql
 
 drop policy if exists kpitgt_read on public.kpi_targets;
 create policy kpitgt_read on public.kpi_targets for select to authenticated
-  using (enroll = app.my_enroll() or app.sees_all() or app.is_supervisor_of(enroll));
+  using (enroll = (select app.my_enroll()) or (select app.sees_all()) or app.is_supervisor_of(enroll));   -- replaced by kpi_read_speed.sql
 
 drop trigger if exists kpi_defs_audit on public.kpi_defs;
 create trigger kpi_defs_audit after insert or update or delete on public.kpi_defs
