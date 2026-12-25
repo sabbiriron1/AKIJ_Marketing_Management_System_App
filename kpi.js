@@ -805,6 +805,7 @@
     const monthLabel = K.data.month.label, sent = approvalItems(c.entries);
     call('submit', { month: K.month, entries: c.entries }).then(r => sendForApproval(sent).then(err => {
       const sentOk = !err && sent.length > 0;
+      K.adm.rows = null;   /* Admin → KPI Responses reads the new report the next time it is opened */
       K.msg = { tone: (err || (r.short && r.short.length)) ? 'err' : 'ok', html: 'Saved ' + r.n + ' KPI' + (r.n === 1 ? '' : 's') + ' for ' + esc(monthLabel) + '. Thank you! You can update and submit again any time this month.'
         + (err ? '<br><b>Not yet sent to your supervisor for approval:</b> ' + esc(err) + ' Press Submit KPI report again to retry.' : sentOk ? ' Sent to your supervisor for approval.' : '') };
       toast(err ? 'Saved, but not sent for approval.' : 'KPI report saved.', err ? 'warning' : 'success');

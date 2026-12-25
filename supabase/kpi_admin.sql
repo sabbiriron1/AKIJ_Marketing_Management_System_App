@@ -72,6 +72,8 @@ begin
   select * into r from public.kpi_reports x where x.id = p_id;
   if not found then raise exception 'That report no longer exists. Refresh the list.'; end if;
   delete from public.kpi_reports where id = p_id;
+  -- the supervisor's approval request goes with the report, so nobody is asked to approve a figure that is gone
+  delete from public.kpi_approvals a where a.enroll = r.enroll and a.kpi_code = r.code and a.month = r.month;
   if exists (select 1 from public.kpi_defs k where k.enroll = r.enroll and k.code = r.code and k.is_revenue) then
     perform app.kpi_revenue_recompute(r.month);
   end if;
