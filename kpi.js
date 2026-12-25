@@ -345,9 +345,10 @@
   }
   function cfgSave() {
     const c = K.cfg, st = +($('#kpimCfgStart') || {}).value || 1, lk = !!($('#kpimCfgLock') || {}).checked;
-    c.saving = true; refresh('admin');
+    /* read every field before the card is drawn again: the redraw puts the saved values back */
     const src = c.hasSource ? (($('#kpimCfgSource') || {}).value === 'mms' ? 'mms' : 'sheet') : c.source, moved = src !== c.source;
     const day = c.hasDay ? Math.min(28, Math.max(1, +($('#kpimCfgDay') || {}).value || c.openDay)) : c.openDay, dayMoved = day !== c.openDay;
+    c.saving = true; refresh('admin');
     cloud.sb.rpc('kpi_settings_save', { p_year_start: st, p_lock_previous_month: lk }).then(r => {
       if (r.error) throw r.error;
       c.yearStart = st; c.lockPrev = lk;
