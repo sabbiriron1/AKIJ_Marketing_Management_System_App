@@ -18,7 +18,8 @@
     lock: { month: '', rows: null, busy: false, err: '' },  /* Strategic Planning: every report in a month, to lock or reopen */
     deleg: { rows: null, emps: null, busy: false, err: '' }, /* this approver's delegate, and the people to choose from */
     rev: { rows: null },                                    /* this person's reports sent back for correction (all months) */
-    ts: { month: '', fn: '', busy: false, err: '', rows: null },   /* team scores: everyone this person may see */
+    cfg: { yearStart: 1, lockPrev: false, loaded: false, setup: false, saving: false },   /* KPI settings: set by the System Admin */
+    ts: { mode: 'month', key: '', fn: '', busy: false, err: '', rows: null, months: [] },   /* team scores: everyone this person may see */
     ms: { month: '', busy: false, err: '', loaded: false, appr: [], assess: null, team: [], cal: null, setup: false }, /* the full monthly score */
     adm: { rows: null, kpis: [], open: [], checks: [], busy: false, err: '', month: '', fn: '', emp: '', status: '', type: '', q: '' }
   };
@@ -43,6 +44,49 @@
   }
   const loadingBox = t => `<div class="card kpim-wait"><span class="kpim-spin"></span>${esc(t)}</div>`;
   const errBox = (t, action) => `<div class="callout kpim-err">${icon('alert', 18)}<div>${esc(t)}${action ? ` <button type="button" class="btn sm" data-action="${action}">Try again</button>` : ''}</div></div>`;
+
+  /* ---------- KPI settings: the month the year starts in, and the lock on months that have ended ---------- */
+  let cfgWait = null;
+  function cfgReady() {
+    if (!cloud.sb) return Promise.resolve();
+    if (!cfgWait) cfgWait = cloud.sb.from('kpi_settings').select('year_start,lock_previous_month').eq('id', 1).limit(1).then(r => {
+      const row = !r.error && r.data && r.data[0];
+      K.cfg.setup = !row;   /* kpi_settings.sql has not been run yet: January start, nothing locked */
+      if (row) { K.cfg.yearStart = +row.year_start || 1; K.cfg.lockPrev = !!row.lock_previous_month; }
+      K.cfg.loaded = true;
+      refresh('kpi'); refresh('admin');
+    });
+    return cfgWait;
+  }
+  const isSysAdmin = () => !!cloud.me && cloud.me.role === 'admin' && String(cloud.me.enroll || '').indexOf('guest:') !== 0;
+  /* a month that has ended is closed to everyone but the System Admin */
+  const monthClosed = m => !!m && K.cfg.lockPrev && !isSysAdmin() && m < todayDhaka().slice(0, 7);
+  const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  function cfgCard() {
+    if (!isSysAdmin()) return '';
+    const c = K.cfg;
+    if (!c.loaded) { cfgReady(); return ''; }
+    if (c.setup) return `<div class="callout mt-16">${icon('alert', 18)}<div><b>KPI settings are not switched on yet.</b> Run <code>supabase/kpi_settings.sql</code> in Supabase to choose the month the year starts in and to lock months that have ended.</div></div>`;
+    return `<div class="card mt-16"><div class="kpim-h"><h3>KPI settings</h3></div>
+      <div class="toolbar">
+        <label class="kpim-muted" for="kpimCfgStart">Evaluation year starts in</label>
+        <select class="input filter-select" id="kpimCfgStart">${MONTH_NAMES.map((n, i) => `<option value="${i + 1}"${i + 1 === c.yearStart ? ' selected' : ''}>${n}</option>`).join('')}</select>
+        <label><input type="checkbox" id="kpimCfgLock"${c.lockPrev ? ' checked' : ''}> Lock KPIs of months that have ended</label>
+        <button type="button" class="btn primary sm" data-action="kpim-cfg-save"${c.saving ? ' disabled' : ''}>${c.saving ? 'Saving…' : 'Save settings'}</button>
+      </div>
+      <p class="kpim-note">Quarters and the year score follow the start month. When the lock is on, people cannot send or change a KPI report for a month that has ended; only the System Admin can.</p></div>`;
+  }
+  function cfgSave() {
+    const c = K.cfg, st = +($('#kpimCfgStart') || {}).value || 1, lk = !!($('#kpimCfgLock') || {}).checked;
+    c.saving = true; refresh('admin');
+    cloud.sb.rpc('kpi_settings_save', { p_year_start: st, p_lock_previous_month: lk }).then(r => {
+      if (r.error) throw r.error;
+      c.yearStart = st; c.lockPrev = lk;
+      K.ts.rows = null; K.ts.key = ''; K.ms.loaded = false;   /* quarters and years are worked out again */
+      toast('KPI settings saved.', 'success');
+    }).catch(e => toast(e.message || 'Could not save the KPI settings.', 'danger'))
+      .finally(() => { c.saving = false; refresh('admin'); });
+  }
 
   /* ---------- employee: loading ---------- */
   function ensureInit() {
@@ -70,14 +114,17 @@
   }
   /* the reminder on My KPIs: which reports to send again, and by when */
   function revBanner() {
-    const rows = (K.rev && K.rev.rows) || [];
-    if (!rows.length) return '';
+    const all = (K.rev && K.rev.rows) || [];
+    /* a report from a month that has ended keeps its figure: the correction goes into this month's report */
+    const past = all.filter(r => monthClosed(String(r.month).slice(0, 7))), rows = all.filter(r => past.indexOf(r) === -1);
+    const pastHtml = past.length ? `<div class="callout kpim-auto">${icon('alert', 18)}<div><b>${past.length} KPI report${past.length === 1 ? '' : 's'} from a month that has ended ${past.length === 1 ? 'was' : 'were'} sent back</b> (${esc([...new Set(past.map(r => r.kpi_code))].join(', '))}). The old figure stays as it is. Add the correction to this month's report; it counts for this month once your supervisor approves it.</div></div>` : '';
+    if (!rows.length) return pastHtml;
     const now = new Date();
     const dues = rows.filter(r => r.revision_due_at).map(r => new Date(r.revision_due_at)).sort((a, b) => a - b);
     const late = rows.filter(r => r.revision_due_at && new Date(r.revision_due_at) < now);
     const escalated = late.some(r => r.revision_escalated_at);
     const n = rows.length, one = n === 1;
-    return `<div class="callout ${late.length ? 'kpim-err' : 'kpim-auto'}">${icon('alert', 18)}<div><b>${n} KPI report${one ? '' : 's'} ${one ? 'needs' : 'need'} your correction.</b>`
+    return pastHtml + `<div class="callout ${late.length ? 'kpim-err' : 'kpim-auto'}">${icon('alert', 18)}<div><b>${n} KPI report${one ? '' : 's'} ${one ? 'needs' : 'need'} your correction.</b>`
       + (dues.length ? ` Send ${one ? 'it' : 'them'} again by <b>${esc(dues[0].toLocaleDateString('en-GB'))}</b>.` : '')
       + (late.length ? ` <b>${late.length} ${late.length === 1 ? 'is' : 'are'} overdue</b>${escalated ? '; your supervisor has been told' : ''}.` : '')
       + ` Change the figures and press Submit KPI report.</div></div>`;
@@ -426,6 +473,7 @@
     captureDraft();
     const months = K.init && K.init.months ? K.init.months : [];
     const tab = activeTab('kpi', 'report');
+    if (!K.cfg.loaded) cfgReady();
     const tools = on() && K.init && K.init.kpis && tab === 'report' ? `<select class="input" data-kpim-change="month" aria-label="Reporting month">${months.map(m => `<option value="${esc(m.key)}"${m.key === K.month ? ' selected' : ''}>${esc(m.label)}</option>`).join('')}</select>
       <button type="button" class="btn" data-action="kpim-reload">${icon('activity', 15)}<span>Refresh</span></button>` : '';
     const head = pageHead('My work', 'My KPIs', 'Report each KPI for the month: achievement, the activities behind it with evidence, and your plan for the next three months. You can come back and update the month any time.', tools);
@@ -452,13 +500,16 @@
     return head + tabs + msg + revBanner() + `
       <div class="card kpim-who"><b>${esc(d.emp)}</b> · ${esc(d.func)} · Enroll ${esc(d.enroll)}<br>
         <span class="kpim-muted">Reporting month: <b>${esc(d.month.label)}</b> · ${d.kpis.length} KPIs · fill what applies this month; leave the rest blank.</span></div>
-      <form id="kpimForm" onsubmit="return false">${d.kpis.map((k, i) => kpiCard(k, d, i)).join('')}</form>
+      ${monthClosed(K.month) ? `<div class="callout kpim-err">${icon('alert', 18)}<div><b>${esc(d.month.label)} has ended, so its KPIs are locked.</b> You can read this report but not change it. Ask the System Admin if a figure needs to change.</div></div>` : ''}
+      <form id="kpimForm" onsubmit="return false"><fieldset${monthClosed(K.month) ? ' disabled' : ''} style="border:0;padding:0;margin:0;min-width:0">${d.kpis.map((k, i) => kpiCard(k, d, i)).join('')}</fieldset></form>
       <div class="kpim-bar"><span class="kpim-muted">${d.kpis.length} KPIs for ${esc(d.month.label)}</span>
-        <button type="button" class="btn primary" data-action="kpim-save"${K.saving ? ' disabled' : ''}>${icon('send', 15)}<span>${K.saving ? 'Saving…' : 'Submit KPI report'}</span></button></div>`;
+        <button type="button" class="btn primary" data-action="kpim-save"${K.saving || monthClosed(K.month) ? ' disabled' : ''}>${icon('send', 15)}<span>${K.saving ? 'Saving…' : 'Submit KPI report'}</span></button></div>`;
   }
   function renum(tb) { $$('tr', tb).forEach((r, i) => { r.cells[0].firstChild.textContent = i + 1; }); }
   function afterRender() { $$('#kpimForm .kpim-acts tbody').forEach(renum); }
   function save() {
+    if (!K.cfg.loaded) { cfgReady().then(save); return; }
+    if (monthClosed(K.month)) { toast('This month has ended, so its KPIs are locked. Ask the System Admin.', 'warning'); renderView(); return; }
     $$('#kpimForm .kpim-bad').forEach(x => x.classList.remove('kpim-bad'));
     const c = collect(true);
     if (c.errs.length) {
@@ -517,7 +568,7 @@
       <td>${r.pending ? '' : r.check ? badge(r.check, r.check === 'Verified' ? 'success' : r.check === 'Rejected' ? 'danger' : 'warning') : '<span class="kpim-muted">—</span>'}</td>
       <td><small>${r.pending ? '' : esc(r.at)}</small></td>
       <td class="kpim-actions">${r.pending
-        ? (open ? `<button type="button" class="btn sm" data-action="kpim-report-month" data-month="${esc(m)}">Report now</button>` : '<small class="kpim-muted">Month closed</small>')
+        ? (open && !monthClosed(m) ? `<button type="button" class="btn sm" data-action="kpim-report-month" data-month="${esc(m)}">Report now</button>` : '<small class="kpim-muted">Month closed</small>')
         : iconBtn('kpim-view', r.key, 'view', 'View')}</td></tr>`;
     return `
       <div class="toolbar mt-16">
@@ -598,7 +649,7 @@
         <td><small>${esc(r.at)}</small></td>
         <td class="kpim-actions">${iconBtn('kpim-view', r.key, 'view', 'View')}${r.type === 'Auto' ? '' : iconBtn('kpim-edit', r.key, 'edit', 'Edit')}${iconBtn('kpim-delete', r.key, 'trash', 'Delete', 'danger-hover')}</td></tr>`;
     }).join('');
-    return `
+    return `${cfgCard()}
       <div class="toolbar mt-16">
         ${sel('month', [{ v: 'all', t: 'All months' }].concat(months.map(m => ({ v: m, t: mLabel(m) }))), a.month)}
         ${sel('fn', fns.map(f => ({ v: f, t: f })), a.fn, 'All functions')}
@@ -842,12 +893,15 @@
     const me = cloud.me.enroll, md = monthDate(s.month);
     const own = cloud.viewing === cloud.me.name;   /* the calendar on screen is this person's own */
     const missing = r => !!r.error && /kpi_assess|does not exist|schema cache|could not find/i.test(r.error.message || '');
-    Promise.all([
+    cfgReady().then(() => { const yr = periodAll(String(fyOf(s.month))), y0 = monthDate(yr[0]), y1 = monthDate(yr[11]); return Promise.all([
       cloud.sb.from('kpi_approvals').select('kpi_code,status').eq('enroll', me).eq('month', md),
       cloud.sb.from('kpi_assessments').select('*').eq('enroll', me).eq('month', md).limit(1),
       cloud.sb.rpc('kpi_assess_team', { p_month: md }),
-      own ? Promise.resolve({ data: null }) : cloud.sb.from('employee_state').select('data').eq('enroll', me).limit(1)
-    ]).then(([a, one, team, c]) => {
+      own ? Promise.resolve({ data: null }) : cloud.sb.from('employee_state').select('data').eq('enroll', me).limit(1),
+      cloud.sb.from('kpi_approvals').select('kpi_code,status,month').eq('enroll', me).gte('month', y0).lte('month', y1).limit(1000),
+      cloud.sb.from('kpi_assessments').select('score,month').eq('enroll', me).gte('month', y0).lte('month', y1).limit(100)
+    ]); }).then(([a, one, team, c, ya, ys]) => {
+      s.yAppr = ya.error ? [] : (ya.data || []); s.yAssess = ys.error ? [] : (ys.data || []);   /* the year so far, for the quarter and year roll-up */
       if (a.error) throw a.error;
       if (c.error) throw c.error;
       s.setup = missing(one) || missing(team);   /* kpi_assessments.sql has not been run yet */
@@ -908,63 +962,180 @@
     const capped = raw != null && gateOn && miss > 0 && raw > cap;
     return { parts, raw, total: capped ? cap : raw, provisional: avail < 100, avail, miss, gateOn, capped, cap };
   }
-  /* ---------- Team scores: the monthly score of everyone this person may see (Strategic Planning and admin) ---------- */
-  function loadTs(m) {
+  /* ---------- Team scores: the monthly, quarterly or yearly score of everyone this person may see (Strategic Planning and admin) ---------- */
+  const pad2 = n => String(n).padStart(2, '0');
+  const ymAdd = (m, n) => { const t = +m.slice(0, 4) * 12 + (+m.slice(5, 7) - 1) + n; return Math.floor(t / 12) + '-' + pad2(t % 12 + 1); };
+  /* the evaluation year a month belongs to, named by the calendar year it starts in */
+  const fyOf = m => +m.slice(0, 4) - (+m.slice(5, 7) < K.cfg.yearStart ? 1 : 0);
+  const qOf = m => Math.floor(((+m.slice(5, 7) - K.cfg.yearStart + 12) % 12) / 3) + 1;
+  const qKey = m => fyOf(m) + '-Q' + qOf(m);
+  const mean = list => list.length ? list.reduce((a, v) => a + v, 0) / list.length : null;
+  const isMonthKey = k => /^\d{4}-\d{2}$/.test(k);
+  /* every month of a period. key: '2026-12', '2026-Q4' or '2026' (the year that starts in 2026) */
+  function periodAll(key) {
+    if (isMonthKey(key)) return [key];
+    const first = key.slice(0, 4) + '-' + pad2(K.cfg.yearStart);
+    if (/-Q[1-4]$/.test(key)) return [0, 1, 2].map(i => ymAdd(first, (+key.slice(-1) - 1) * 3 + i));
+    return Array.from({ length: 12 }, (_, i) => ymAdd(first, i));
+  }
+  /* the months of a period up to the current month */
+  function periodMonths(key) { const now = todayDhaka().slice(0, 7); return periodAll(key).filter(m => m <= now); }
+  const yearName = y => K.cfg.yearStart === 1 ? String(y) : y + '-' + String(+y + 1).slice(-2);
+  function periodLabel(key) {
+    if (isMonthKey(key)) return mLabel(key);
+    const y = key.slice(0, 4);
+    if (!/-Q/.test(key)) return 'Year ' + yearName(y);
+    const ms = periodAll(key), sh = m => MONTH_NAMES[+m.slice(5, 7) - 1].slice(0, 3);
+    return 'Q' + key.slice(-1) + ' ' + yearName(y) + (K.cfg.yearStart === 1 ? '' : ' (' + sh(ms[0]) + '–' + sh(ms[2]) + ')');
+  }
+  function periodOptions(mode) {
+    const ms = msMonths();
+    if (mode === 'month') return ms;
+    const y = fyOf(ms[0]), out = [];
+    if (mode === 'year') return [String(y), String(y - 1)];
+    let q = qOf(ms[0]), yy = y;
+    for (let i = 0; i < 4; i++) { out.push(yy + '-Q' + q); q--; if (!q) { q = 4; yy--; } }
+    return out;
+  }
+  /* roll-up (spec 9.4): a quarter is the mean of its scored months; a year is the mean of its scored quarters. list: [{ m, c }] */
+  function rollUp(list) {
+    const scored = list.filter(x => x.c.total != null), byQ = {}, quarters = {};
+    scored.forEach(x => { const k = qKey(x.m); (byQ[k] = byQ[k] || []).push(x.c.total); });
+    Object.keys(byQ).forEach(k => { quarters[k] = mean(byQ[k]); });
+    const qs = Object.keys(quarters);
+    return { quarters, months: scored.length, of: list.length, total: qs.length ? mean(qs.map(k => quarters[k])) : null,
+      provisional: scored.some(x => x.c.provisional) || scored.length < list.length, capped: scored.some(x => x.c.capped),
+      miss: list.reduce((a, x) => a + (x.c.miss || 0), 0) };
+  }
+  function loadTs(key) {
     const t = K.ts;
     if (!on()) return;
-    t.month = m || t.month || msMonths()[0];
     t.busy = true; t.err = ''; t.rows = null; refresh('kpi');
-    const md = monthDate(t.month);
+    cfgReady().then(() => {
+    const opts = periodOptions(t.mode);
+    t.key = key || (opts.indexOf(t.key) !== -1 ? t.key : opts[0]);
+    const months = periodMonths(t.key);
     const scope = typeof perfScope === 'function' ? perfScope() : null;
     const people = scope ? scope.people : [], ids = people.map(e => e.enroll);
+    /* one request per month, so a year never runs into the row limit of a single request */
     Promise.all([
       K.adm.rows ? Promise.resolve() : call('responses').then(d => { K.adm.rows = d.rows; K.adm.kpis = d.kpis || []; K.adm.open = d.open || []; K.adm.checks = d.checks || []; }),
-      cloud.sb.from('kpi_approvals').select('enroll,kpi_code,status').eq('month', md).limit(5000),
-      cloud.sb.from('kpi_assessments').select('enroll,score').eq('month', md).limit(2000),
-      ids.length ? cloud.sb.from('employee_state').select('enroll,data').in('enroll', ids) : Promise.resolve({ data: [] })
-    ]).then(([_, a, as, cs]) => {
-      if (a.error) throw a.error;
+      ids.length ? cloud.sb.from('employee_state').select('enroll,data').in('enroll', ids) : Promise.resolve({ data: [] }),
+      Promise.all(months.map(m => cloud.sb.from('kpi_approvals').select('enroll,kpi_code,status').eq('month', monthDate(m)).limit(5000))),
+      Promise.all(months.map(m => cloud.sb.from('kpi_assessments').select('enroll,score').eq('month', monthDate(m)).limit(2000)))
+    ]).then(([_, cs, aa, ss]) => {
       if (cs.error) throw cs.error;
-      const setup = !!as.error;   /* kpi_assessments.sql has not been run yet */
+      aa.forEach(a => { if (a.error) throw a.error; });
+      const setup = ss.some(s => !!s.error);   /* kpi_assessments.sql has not been run yet */
       const group = list => { const g = {}; (list || []).forEach(x => { const k = String(x.enroll); (g[k] = g[k] || []).push(x); }); return g; };
-      const apprBy = group(a.data), rowsBy = group((K.adm.rows || []).filter(r => r.month === t.month));
-      const calBy = {}, asBy = {}, hasK = {};
+      const calBy = {}, hasK = {};
       (cs.data || []).forEach(x => { calBy[x.enroll] = (x.data && x.data.calendar) || []; });
-      (setup ? [] : as.data || []).forEach(x => { asBy[x.enroll] = x; });
       (K.adm.kpis || []).forEach(k => { hasK[String(k.enroll)] = 1; });
-      t.rows = people.map(e => ({ e, c: msCalc({ month: t.month, me: e, hist: { rows: rowsBy[e.enroll] || [] }, hasKpis: !!hasK[e.enroll],
-        appr: apprBy[e.enroll] || [], assess: asBy[e.enroll] || null, setup, cal: calBy[e.enroll] || [] }) }))
-        .sort((x, y) => (y.c.total == null ? -1 : y.c.total) - (x.c.total == null ? -1 : x.c.total) || x.e.name.localeCompare(y.e.name));
+      const per = months.map((m, i) => {
+        const as = {};
+        (setup ? [] : ss[i].data || []).forEach(x => { as[x.enroll] = x; });
+        return { m, appr: group(aa[i].data), as, rows: group((K.adm.rows || []).filter(r => r.month === m)) };
+      });
+      t.months = months;
+      t.rows = people.map(e => {
+        const list = per.map(p => ({ m: p.m, c: msCalc({ month: p.m, me: e, hist: { rows: p.rows[e.enroll] || [] }, hasKpis: !!hasK[e.enroll],
+          appr: p.appr[e.enroll] || [], assess: p.as[e.enroll] || null, setup, cal: calBy[e.enroll] || [] }) }));
+        return { e, list, r: rollUp(list) };
+      }).sort((x, y) => (y.r.total == null ? -1 : y.r.total) - (x.r.total == null ? -1 : x.r.total) || x.e.name.localeCompare(y.e.name));
     }).catch(e => { t.err = e.message || 'Could not load the team scores.'; })
       .finally(() => { t.busy = false; refresh('kpi'); });
+    });
+  }
+  /* what the table shows, as plain values: used by the screen and by the file export */
+  function tsData() {
+    const t = K.ts;
+    const fnName = k => (typeof FN_KEYS !== 'undefined' && FN_KEYS[k]) || k || '';
+    const rows = t.rows.filter(x => !t.fn || x.e.function_key === t.fn);
+    const p1 = v => v == null ? '' : Math.round(v * 1000) / 10;   /* a part, as a percent with one decimal */
+    const sc = v => v == null ? '' : Math.round(v * 10) / 10;     /* a score out of 100, one decimal */
+    let cols, line;
+    if (t.mode === 'month') {
+      cols = ['KPI achievement % (60)', 'Task delivery % (25)', 'Supervisor % (15)'];
+      line = x => { const p = {}; ((x.list[0] || { c: { parts: [] } }).c.parts).forEach(q => { p[q.k] = q.v; }); return [p1(p.kpi), p1(p.task), p1(p.sup)]; };
+    } else if (t.mode === 'quarter') {
+      cols = t.months.map(mLabel);
+      line = x => x.list.map(y => sc(y.c.total));
+    } else {
+      const qs = [1, 2, 3, 4].map(q => t.key + '-Q' + q).filter(k => periodMonths(k).length);
+      cols = qs.map(periodLabel);
+      line = x => qs.map(k => sc(x.r.quarters[k]));
+    }
+    const cap = x => (x.list[0] && x.list[0].c.cap) || 80;
+    const status = x => x.r.total == null ? ['Not scored', 'neutral']
+      : x.r.capped ? [t.mode === 'month' ? 'Capped at ' + cap(x) : 'Includes a capped month', 'danger']
+      : x.r.provisional ? ['Provisional', 'warning'] : ['All parts counted', 'success'];
+    return { rows, cols, line, status, sc, fnName, period: t.mode !== 'month' };
   }
   function renderTeamScores() {
     const t = K.ts;
-    if (!t.rows && !t.busy && !t.err) setTimeout(() => loadTs(t.month || msMonths()[0]), 0);
+    if (!t.rows && !t.busy && !t.err) setTimeout(() => loadTs(t.key), 0);
     if (t.err) return errBox(t.err, 'kpim-ts-reload');
     if (t.busy || !t.rows) return loadingBox('Working out the team scores…');
-    const fnName = k => (typeof FN_KEYS !== 'undefined' && FN_KEYS[k]) || k || '';
-    const fns = [...new Set(t.rows.map(x => x.e.function_key).filter(Boolean))].sort((a, b) => fnName(a).localeCompare(fnName(b)));
-    const rows = t.rows.filter(x => !t.fn || x.e.function_key === t.fn);
-    const scored = rows.filter(x => x.c.total != null);
-    const avg = scored.length ? scored.reduce((a, x) => a + x.c.total, 0) / scored.length : null;
-    const cell = v => v == null ? '<span class="kpim-muted">—</span>' : pc(v);
-    const status = c => c.total == null ? badge('Not scored', 'neutral') : c.capped ? badge('Capped at ' + c.cap, 'danger') : c.provisional ? badge('Provisional', 'warning') : badge('All parts counted', 'success');
-    const pick = `<select class="input filter-select" data-kpim-change="ts-month" aria-label="Month">${msMonths().map(x => `<option value="${x}"${x === t.month ? ' selected' : ''}>${esc(mLabel(x))}</option>`).join('')}</select>
-      <select class="input filter-select" data-kpim-change="ts-fn" aria-label="Function"><option value="">All functions</option>${fns.map(f => `<option value="${esc(f)}"${f === t.fn ? ' selected' : ''}>${esc(fnName(f))}</option>`).join('')}</select>`;
-    return `<div class="toolbar">${pick}<button type="button" class="btn" data-action="kpim-ts-reload">${icon('activity', 15)}<span>Refresh</span></button></div>
+    const d = tsData(), rows = d.rows;
+    const fns = [...new Set(t.rows.map(x => x.e.function_key).filter(Boolean))].sort((a, b) => d.fnName(a).localeCompare(d.fnName(b)));
+    const scored = rows.filter(x => x.r.total != null);
+    const avg = mean(scored.map(x => x.r.total));
+    const num = v => v === '' ? '<span class="kpim-muted">—</span>' : esc(v) + (t.mode === 'month' ? '%' : '');
+    const opt = (v, label, cur) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(label)}</option>`;
+    const tools = `<select class="input filter-select" data-kpim-change="ts-mode" aria-label="Period type">${opt('month', 'By month', t.mode)}${opt('quarter', 'By quarter', t.mode)}${opt('year', 'By year', t.mode)}</select>
+      <select class="input filter-select" data-kpim-change="ts-key" aria-label="Period">${periodOptions(t.mode).map(k => opt(k, periodLabel(k), t.key)).join('')}</select>
+      <select class="input filter-select" data-kpim-change="ts-fn" aria-label="Function"><option value="">All functions</option>${fns.map(f => opt(f, d.fnName(f), t.fn)).join('')}</select>
+      <button type="button" class="btn" data-action="kpim-ts-reload">${icon('activity', 15)}<span>Refresh</span></button>
+      <button type="button" class="btn" data-action="kpim-ts-csv">${icon('download', 15)}<span>Download CSV</span></button>`;
+    return `<div class="toolbar">${tools}</div>
       <div class="stat-grid">
         ${statCard('People', String(rows.length), scored.length + ' scored')}
-        ${statCard('Average score', avg == null ? '—' : avg.toFixed(1) + ' / 100', 'of those scored', avg == null ? '' : avg >= 80 ? 'success' : avg >= 50 ? '' : 'danger')}
-        ${statCard('Provisional', String(scored.filter(x => x.c.provisional).length), 'a part is still missing')}
-        ${statCard('Missing evidence', String(rows.filter(x => x.c.miss > 0).length), 'people with done work lacking a link')}
+        ${statCard('Average score', avg == null ? '—' : avg.toFixed(1) + ' / 100', periodLabel(t.key), avg == null ? '' : avg >= 80 ? 'success' : avg >= 50 ? '' : 'danger')}
+        ${statCard('Provisional', String(scored.filter(x => x.r.provisional).length), 'a part or a month is still missing')}
+        ${statCard('Missing evidence', String(rows.filter(x => x.r.miss > 0).length), 'people with done work lacking a link')}
       </div>
-      <div class="table-wrap flat mt-12"><table class="data-table"><thead><tr><th>Person</th><th>Function</th><th class="num">KPI achievement (60)</th><th class="num">Task delivery (25)</th><th class="num">Supervisor (15)</th><th class="num">Monthly score</th><th>Status</th></tr></thead><tbody>
-        ${rows.map(x => { const p = {}; x.c.parts.forEach(q => { p[q.k] = q.v; }); return `<tr><td><b>${esc(x.e.name)}</b>${x.e.designation ? '<br><small class="kpim-muted">' + esc(x.e.designation) + '</small>' : ''}</td>
-          <td>${esc(fnName(x.e.function_key))}</td><td class="num">${cell(p.kpi)}</td><td class="num">${cell(p.task)}</td><td class="num">${cell(p.sup)}</td>
-          <td class="num">${x.c.total == null ? '—' : '<b>' + x.c.total.toFixed(1) + '</b>'}</td><td>${status(x.c)}${x.c.miss ? ' <small class="kpim-muted">' + x.c.miss + ' without evidence</small>' : ''}</td></tr>`; }).join('')}
+      <div class="table-wrap flat mt-12"><table class="data-table"><thead><tr><th>Person</th><th>Function</th>${d.cols.map(c => `<th class="num">${esc(c)}</th>`).join('')}${d.period ? '<th class="num">Months scored</th>' : ''}<th class="num">${t.mode === 'month' ? 'Monthly score' : t.mode === 'quarter' ? 'Quarter score' : 'Year score'}</th><th>Status</th></tr></thead><tbody>
+        ${rows.map(x => { const st = d.status(x); return `<tr><td><b>${esc(x.e.name)}</b>${x.e.designation ? '<br><small class="kpim-muted">' + esc(x.e.designation) + '</small>' : ''}</td>
+          <td>${esc(d.fnName(x.e.function_key))}</td>${d.line(x).map(v => `<td class="num">${num(v)}</td>`).join('')}${d.period ? `<td class="num">${x.r.months} of ${x.r.of}</td>` : ''}
+          <td class="num">${x.r.total == null ? '—' : '<b>' + x.r.total.toFixed(1) + '</b>'}</td><td>${badge(st[0], st[1])}${x.r.miss ? ' <small class="kpim-muted">' + x.r.miss + ' without evidence</small>' : ''}</td></tr>`; }).join('')}
       </tbody></table></div>
-      <p class="kpim-note">Same calculation as each person's own Monthly score tab. A part that cannot be measured yet is left out and the score is marked provisional. KPI figures come from the KPI sheet.</p>`;
+      <p class="kpim-note">${t.mode === 'month' ? 'Same calculation as each person\'s own Monthly score tab. A part that cannot be measured yet is left out and the score is marked provisional.'
+        : 'A quarter is the average of its scored months. A year is the average of its scored quarters, and starts in ' + MONTH_NAMES[K.cfg.yearStart - 1] + '. Months not scored are left out, and the result is marked provisional.'} KPI figures come from the KPI sheet.</p>`;
+  }
+  function tsCsv() {
+    const t = K.ts;
+    if (!t.rows) return;
+    const d = tsData();
+    const head = ['Period', 'Enroll', 'Employee', 'Designation', 'Function'].concat(d.cols, d.period ? ['Months scored'] : [], ['Score', 'Status', 'Done items without evidence']);
+    const lines = d.rows.map(x => [periodLabel(t.key), x.e.enroll, x.e.name, x.e.designation || '', d.fnName(x.e.function_key)]
+      .concat(d.line(x), d.period ? [x.r.months + ' of ' + x.r.of] : [], [d.sc(x.r.total), d.status(x)[0], x.r.miss || 0]));
+    const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+    const text = '\ufeff' + [head].concat(lines).map(r => r.map(q).join(',')).join('\r\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
+    a.download = 'Team scores ' + periodLabel(t.key) + (t.fn ? ' ' + d.fnName(t.fn) : '') + '.csv';
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  }
+  /* the signed-in person's own quarter and year, on the Monthly score tab */
+  function msRollHtml() {
+    const s = K.ms;
+    if (!s.yAppr || !s.month) return '';
+    const y = String(fyOf(s.month)), me = cloud.me;
+    const at = (list, m) => list.filter(a => String(a.month).slice(0, 7) === m);
+    const list = periodMonths(y).map(m => ({ m, c: msCalc({ month: m, me, hist: K.hist.data || { rows: [] }, hasKpis: !!K.init.kpis,
+      appr: at(s.yAppr, m), assess: at(s.yAssess, m)[0] || null, setup: s.setup, cal: s.cal || state.calendar || [] }) }));
+    const r = rollUp(list), qk = qKey(s.month), qList = list.filter(x => qKey(x.m) === qk);
+    const qScored = qList.filter(x => x.c.total != null).length, qv = r.quarters[qk];
+    return `<div class="card mt-16"><div class="kpim-h"><h3>Quarter and year</h3></div>
+      <div class="stat-grid">
+        ${statCard(periodLabel(qk), qv == null ? '—' : qv.toFixed(1) + ' / 100', qScored + ' of ' + qList.length + ' months scored')}
+        ${statCard(periodLabel(y), r.total == null ? '—' : r.total.toFixed(1) + ' / 100', 'average of ' + Object.keys(r.quarters).length + ' scored quarter' + (Object.keys(r.quarters).length === 1 ? '' : 's'))}
+      </div>
+      <div class="table-wrap flat mt-12"><table class="data-table"><thead><tr><th>Month</th><th class="num">Score</th><th>Status</th></tr></thead><tbody>
+        ${list.slice().reverse().map(x => `<tr><td>${esc(mLabel(x.m))}</td><td class="num">${x.c.total == null ? '—' : '<b>' + x.c.total.toFixed(1) + '</b>'}</td>
+          <td>${x.c.total == null ? badge('Not scored', 'neutral') : x.c.capped ? badge('Capped at ' + x.c.cap, 'danger') : x.c.provisional ? badge('Provisional', 'warning') : badge('All parts counted', 'success')}</td></tr>`).join('')}
+      </tbody></table></div>
+      <p class="kpim-note">A quarter is the average of its scored months. The year is the average of its scored quarters, and starts in ${MONTH_NAMES[K.cfg.yearStart - 1]}.</p></div>`;
   }
   function rateHtml() {
     const s = K.ms;
@@ -1014,6 +1185,7 @@
           <td class="num">${p.v == null ? '—' : '<b>' + (p.v * MS_SHARE[p.k]).toFixed(1) + '</b>'}</td><td><small>${esc(p.note)}</small></td></tr>`).join('')}
       </tbody></table></div>
       <p class="kpim-note">A part that cannot be measured yet is left out, and the score is worked out from the parts that can. It is final once all three parts are counted and the month is locked.</p>
+      ${msRollHtml()}
       ${rateHtml()}`;
   }
 
@@ -1093,7 +1265,7 @@
     let body = NOTE.err ? errBox(NOTE.err) : '';
     if (NOTE.mine.length) body += `<h3 class="kpim-sec">Your reports</h3>` + NOTE.mine.map(r => row(r,
       statusBadge(r.status),
-      (r.decision_note ? esc(r.decision_note) + '. ' : '') + (r.status === 'revision' ? 'Send it again by ' + dateOf(r.revision_due_at) : 'Approved by your supervisor'),
+      (r.decision_note ? esc(r.decision_note) + '. ' : '') + (r.status === 'revision' ? (monthClosed(String(r.month).slice(0, 7)) ? 'This month has ended. Add the correction to this month\'s report' : 'Send it again by ' + dateOf(r.revision_due_at)) : 'Approved by your supervisor'),
       `<button type="button" class="btn sm" data-action="kpim-open" data-view="kpi/report">Open My KPIs</button>`)).join('');
     if (NOTE.queue.length) body += `<h3 class="kpim-sec">To decide</h3>` + NOTE.queue.map(r => row(
       { kpi_code: r.kpi_code, kpi_name: r.kpi_name, month: r.month },
@@ -1142,7 +1314,9 @@
     else if (a === 'kpim-notes-seen') kpiMarkSeen();
     else if (a === 'kpim-ms-reload') { K.hist.err = ''; loadMs(K.ms.month); }
     else if (a === 'kpim-ms-rate') msRate(el);
-    else if (a === 'kpim-ts-reload') { K.adm.rows = null; loadTs(K.ts.month); }
+    else if (a === 'kpim-ts-reload') { K.adm.rows = null; loadTs(K.ts.key); }
+    else if (a === 'kpim-ts-csv') tsCsv();
+    else if (a === 'kpim-cfg-save') cfgSave();
     else if (a === 'kpim-draft-mail') draftMail(el.dataset.id);
     else if (a === 'kpim-deleg-save') delegSave();
     else if (a === 'kpim-deleg-clear') delegClear();
@@ -1173,7 +1347,8 @@
     else if (f === 'hist-month') { K.hist.month = el.value; renderView(); }
     else if (f === 'lock-month') { K.lock.month = el.value; loadLock(); }
     else if (f === 'ms-month') loadMs(el.value);
-    else if (f === 'ts-month') loadTs(el.value);
+    else if (f === 'ts-mode') { K.ts.mode = el.value; K.ts.key = ''; loadTs(); }
+    else if (f === 'ts-key') loadTs(el.value);
     else if (f === 'ts-fn') { K.ts.fn = el.value; renderView(); }
     else if (f === 'set-emp') { captureSet(); K.set.enroll = el.value; K.set.msg = null; renderView(); }
     else if (f.indexOf('adm-') === 0) { K.adm[f.slice(4)] = el.value; if (f === 'adm-fn') K.adm.emp = ''; renderView(); }
