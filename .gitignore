@@ -14,3 +14,5 @@ index_backup_original.html
 *.pdf
 *.docx
 SKILL*.md
+
+supabase/private/
