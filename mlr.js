@@ -1,20 +1,18 @@
 /* =========================================================================
    Marketing Led Revenue (ROMI) — loaded after the main app script.
-   A brand's Marketing Led Revenue = offline gate (Brand Custodians) + digital
-   gate (Digital) + PR, reported per SBU each month on the 1st–5th and signed
+   A brand's Marketing Led Revenue = Brand (Brand Custodians: offline and
+   digital together) + PR, reported per SBU each month on the 1st–5th and signed
    off by the submitter's supervisor. Database rules: supabase/mlr.sql.
    ========================================================================= */
 (function () {
   'use strict';
   const GATES = {
-    offline: { label: 'Offline gate', fn: 'brand', team: 'Brand Custodians' },
-    digital: { label: 'Digital gate', fn: 'digital', team: 'Digital' },
+    offline: { label: 'Brand (offline + digital)', fn: 'brand', team: 'Brand Custodians' },   /* 'offline' is only the stored key */
     pr: { label: 'PR', fn: 'pr', team: 'PR & Media' }
   };
-  const GATE_OF_FN = { brand: 'offline', digital: 'digital', pr: 'pr' };
+  const GATE_OF_FN = { brand: 'offline', pr: 'pr' };
   const CHANNELS = ['Dealer / retailer meet', 'Trade promotion', 'Activation / BTL / health camp', 'Events & activations',
-    'OOH (billboard, signage)', 'ATL (TV, print, radio)', 'Digital paid ads / boosting', 'Social media organic content', 'Influencer',
-    'Website, SEO & e-commerce', 'CRM / SMS / WhatsApp / email', 'PR & media coverage', 'Partnership / corporate tie-up',
+    'OOH (billboard, signage)', 'ATL (TV, print, radio)', 'CRM / SMS / WhatsApp / email', 'PR & media coverage', 'Partnership / corporate tie-up',
     'Networking / referral programme', 'Outlet / branch launch (marketing part)', 'Other'];
   const TRACE_WAYS = ['Dealer / retailer order list', 'Coupon or promo code', 'Hotline or toll-free number', 'Tracked link (UTM) or pixel',
     'MoU or corporate deal', 'CRM or customer list', 'Media monitoring or enquiry log', 'Other'];
@@ -77,7 +75,7 @@
     try { await loadCalc(month); } catch (e) { M.calc = []; }
     M.loadedFor = month;
   }
-  /* Calculation settings and the Offline ROMI rows (with campaigns still running) for a month */
+  /* Calculation settings and the Brand ROMI rows (with campaigns still running) for a month */
   async function loadCalc(month) {
     const [st, c] = await Promise.all([cloud.sb.from('mlr_settings').select('*').eq('id', 1), cloud.sb.rpc('mlr_offline_calc', { p_month: month })]);
     M.settings = (st && st.data && st.data[0]) || M.settings || { credit_pct: 60, profit_bar_pct: 20 };
@@ -117,6 +115,13 @@
     } else if (ap && c.signoff !== ap.name) { c.signoff = ap.name; save(); }
     return c;
   }
+  /* Digital no longer reports: take the old monthly report activity out of their own calendar */
+  function dropOldCalendarTask() {
+    if (!on() || isGuest() || cloud.me.function_key !== 'digital' || cloud.viewing !== cloud.me.name || !Array.isArray(state.calendar)) return;
+    const n = state.calendar.length;
+    state.calendar = state.calendar.filter(a => !(a.mlr && a.id === CAL_ID));
+    if (state.calendar.length !== n) { save(); if (ui.view === 'calendar' || ui.view === 'tasks') renderView(); }
+  }
   /* once every SBU of mine is sent for the month, the activity's days this month are done */
   function syncCalendarDone() {
     const c = ensureCalendarTask();
@@ -134,17 +139,18 @@
   }
 
   /* ---------- the form ---------- */
-  /* Brand Custodians report offline campaigns only; [name, months it keeps working] as in the Google ROMI system */
+  /* Brand Custodians report offline and digital campaigns; [name, months it keeps working] as in the Google ROMI system */
   const OFF_CHANNELS = [['Dealer / retailer meet', 1], ['Trade promotion', 1], ['Activation / BTL / health camp', 1], ['Events & activations', 3],
     ['OOH (billboard, signage)', 1], ['ATL (TV, print, radio)', 3], ['Gift & printing / POSM', 2], ['Partnership / corporate tie-up', 6],
     ['Networking / referral programme', 3], ['Outlet / branch launch (marketing part)', 12], ['CRM / SMS / WhatsApp / email', 1],
-    ['Research & consultancy', 6], ['Digital campaigns (brand-run)', 1], ['Other', 1]];
+    ['Research & consultancy', 6], ['Digital campaigns (brand-run)', 1],
+    ['Digital paid ads / boosting', 1], ['Social media organic content', 1], ['Influencer', 1], ['Website, SEO & e-commerce', 1], ['Other', 1]];
   const KINDS = ['Campaign', 'Always-on (every month)', 'Event & networking', 'Partnership', 'Trade promotion', 'Brand asset / launch', 'Other'];
   const METHODS = {
     zones: { label: 'Zone-wise sales: the MMS compares zones that had marketing activity with zones that had none (recommended)', value: '' },
-    source: { label: 'We record where each customer came from (offline marketing)', value: 'Sales from customers brought by offline marketing (BDT)' },
+    source: { label: 'We record where each customer came from (offline and digital marketing)', value: 'Sales from customers brought by marketing, without PR (BDT)' },
     share: { label: 'Strategic Planning gave us the marketing share %', value: 'Marketing share of sales (%)' },
-    baseline: { label: 'We estimate what sales would have been without offline marketing', value: 'Expected sales without offline marketing (BDT)' },
+    baseline: { label: 'We estimate what sales would have been without marketing', value: 'Expected sales without marketing (BDT)' },
     traced: { label: 'Only the revenue traced to our campaigns', value: '' }
   };
   M.channels = OFF_CHANNELS.map(c => c[0]); M.kinds = KINDS;
@@ -172,10 +178,10 @@
   function draftKey(month) { return 'mms_mlr_draft:' + cloud.me.enroll + ':' + month; }
   function emptyLine() { return { activity: '', kind: '', channel: '', spend: '', effort: '', months: '', revenue: '', how: '', evidence: '', zones: '', ref: '', reg: '', note: '', budget: '', spentBefore: '' }; }
   const opt = (list, v, ph) => `<option value="">${esc(ph)}</option>` + list.map(o => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('');
-  /* Digital / PR: one table row per activity */
+  /* PR: one table row per activity */
   function lineRow(sbuIdx, i, l) {
     return `<tr data-line="${i}">
-      <td><input type="text" class="mlr-in" data-k="activity" value="${esc(l.activity)}" placeholder="e.g. Meta lead ads, December" maxlength="200"></td>
+      <td><input type="text" class="mlr-in" data-k="activity" value="${esc(l.activity)}" placeholder="e.g. Newspaper feature on the new product" maxlength="200"></td>
       <td><select class="mlr-in" data-k="channel">${opt(CHANNELS, l.channel, 'Channel…')}</select></td>
       <td><input type="number" class="mlr-in num" data-k="spend" value="${esc(l.spend)}" min="0" step="1" placeholder="0"></td>
       <td><input type="number" class="mlr-in num" data-k="revenue" value="${esc(l.revenue)}" min="0" step="1" placeholder="0"></td>
@@ -184,7 +190,7 @@
       <td><button type="button" class="icon-btn mlr-del" title="Remove this activity" aria-label="Remove">${icon('trash', 15)}</button></td>
     </tr>`;
   }
-  /* Brand Custodian: one card per offline campaign */
+  /* Brand Custodian: one card per campaign */
   function campCard(i, l, accl) {
     const f = (k, label, input) => `<div class="field" style="margin:0"><label style="font-size:12px">${label}</label>${input}</div>`;
     const n = (k, ph, extra) => `<input type="number" class="mlr-in num" data-k="${k}" value="${esc(l[k] == null ? '' : l[k])}" min="0" step="1" placeholder="${ph}"${extra || ''}>`;
@@ -199,7 +205,7 @@
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr)) auto;gap:8px;align-items:end">
         ${f('activity', 'Campaign / activity', `<input type="text" class="mlr-in" data-k="activity" value="${esc(l.activity)}" placeholder="e.g. Dealer meet, Chattogram" maxlength="200">`)}
         ${f('kind', 'Type', `<select class="mlr-in" data-k="kind">${opt(KINDS, l.kind, 'Type…')}</select>`)}
-        ${f('channel', 'Channel (offline)', `<select class="mlr-in" data-k="channel">${opt(OFF_CHANNELS.map(c => c[0]), l.channel, 'Channel…')}</select>`)}
+        ${f('channel', 'Channel', `<select class="mlr-in" data-k="channel">${opt(OFF_CHANNELS.map(c => c[0]), l.channel, 'Channel…')}</select>`)}
         <button type="button" class="icon-btn mlr-del" title="Remove this campaign" aria-label="Remove">${icon('trash', 15)}</button>
       </div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:8px">
@@ -284,7 +290,7 @@
         <div class="field" style="margin:0"><label>New customers (optional)</label><input type="number" class="mlr-top" data-k="new_customers" min="0" step="1" value="${v('new_customers')}"></div>
       </div>
       ${regMode ? '' : `<div class="callout warning" style="margin-top:10px">${icon('alert', 18)}<div><b>${esc(sbuLabel(it.sbu))} has no Demarcation Register yet.</b> Set it up first (Brand → Demarcation Register), then register your campaigns and offers. They come into this form by themselves.</div></div>`}
-      <div class="field" style="margin-top:10px;${regMode ? '' : 'display:none'}"><label>How offline marketing's part of the sales is found</label>
+      <div class="field" style="margin-top:10px;${regMode ? '' : 'display:none'}"><label>How marketing's part of the sales is found</label>
         ${accl ? `<input type="radio" class="mlr-method" name="mlrm_${idx}" value="zones" checked style="display:none"><div class="small muted">Zone comparison: the zones come from your Demarcation Register. Zones with a campaign or offer are compared with zones without.</div>`
           : Object.keys(METHODS).map(k => `<label class="check-field" style="display:flex;margin:4px 0"><input type="radio" class="mlr-method" name="mlrm_${idx}" value="${k}"${m === k ? ' checked' : ''}><span>${esc(METHODS[k].label)}</span></label>`).join('')}
         ${accl ? `<div class="small mlr-zhead" style="margin-top:6px"></div><details class="mlr-zdet" style="margin-top:4px"><summary class="small" style="cursor:pointer">Zone sales: open to check</summary>${zoneBlock(it)}</details>` : zoneBlock(it)}
@@ -292,7 +298,7 @@
           <input type="number" class="mlr-top" data-k="method_value" min="0" step="0.01" value="${v('method_value')}"></div>
       </div>
       <h4 style="margin:14px 0 0;${regMode ? '' : 'display:none'}">Campaigns, commissions and offers valid this month</h4>
-      <p class="small muted" style="margin:2px 0 0;${regMode ? '' : 'display:none'}">${regMode ? 'These come from your Campaign Register and your Commission / Trade Offer / Offer register. They cannot be changed here: enter the expense of each one for the month (0 if none). Something missing? Register it there first.' : 'Only offline work — Digital and PR report their own. Cost (spend + staff effort) is spread over the months it keeps working.'}</p>
+      <p class="small muted" style="margin:2px 0 0;${regMode ? '' : 'display:none'}">${regMode ? 'These come from your Campaign Register and your Commission / Trade Offer / Offer register. They cannot be changed here: enter the expense of each one for the month (0 if none). Something missing? Register it there first.' : 'Your offline and digital work. Leave PR out: PR reports its own. Cost (spend + staff effort) is spread over the months it keeps working.'}</p>
       <div class="mlr-camps">${lines.map((l, i) => l.reg ? regRow(i, l) : campCard(i, l, accl)).join('')}</div>
       ${regMode && !lines.length ? '<p class="small muted">Nothing is valid this month. Marketing Led Revenue will be worked out from zone sales alone.</p>' : ''}
       ${run.length ? `<div class="small" style="margin-top:10px"><b>Still running from earlier months</b> (their monthly cost counts this month):
@@ -420,7 +426,7 @@
     const zs = it.zones && it.zones.length ? it.zones : (ro ? [] : [emptyZone()]);
     const intro = ro ? `Zones are the lowest level of your Demarcation Register. A zone counts as having activity when a campaign or offer valid this month (or still working) is registered for it: it is ticked for you. The MMS compares zones with activity against zones without.` + (ac ? ' Type or upload (CSV) each zone\'s sales this month and its sales in the same month last year (SPLY).' : ' Enter the sales of each zone and its baseline (the same month last year, or the average of the last 6 months).') : ac ? `ACCL zones are the sales areas, with the two trade-offer territory groups kept apart. The baseline is the <b>same month last year (SPLY)</b>. A zone counts as having activity when a campaign below is ticked for it (this month or still working from an earlier month): you do not tick it here. The MMS compares zones with activity against zones without; you do not estimate anything.
         <button type="button" class="btn sm mlr-zload" style="margin-left:6px">Load ACCL sales for ${esc(monthLabel(M.formMonth || reportMonth()))}</button>`
-      : `List your zones (the same zones all year; together they must add up to the SBU's total sales). Tick <b>Activity here</b> for a zone with any offline campaign this month <i>or still working from an earlier month</i>. Leave it unticked for zones with none. The MMS compares the two groups; you do not estimate anything.`;
+      : `List your zones (the same zones all year; together they must add up to the SBU's total sales). Tick <b>Activity here</b> for a zone with any campaign this month <i>or still working from an earlier month</i>. Leave it unticked for zones with none. The MMS compares the two groups; you do not estimate anything.`;
     return `<div class="mlr-zones" style="margin:8px 0 0 26px;${it.method === 'zones' ? '' : 'display:none'}">
       <p class="small muted" style="margin:0 0 6px">${intro}</p>
       ${ro ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 8px"><label class="btn sm" style="cursor:pointer">${icon('plus', 14)}<span>Upload zone sales (CSV)</span><input type="file" class="mlr-zcsv" accept=".csv,text/csv" style="display:none"></label><button type="button" class="btn sm mlr-zcsvt">${icon('download', 14)}<span>Download CSV template</span></button></div>` : ''}
@@ -556,7 +562,7 @@
       <b>B. Traced leads not in A:</b> ${fmtBDT(t)} BDT<br>
       <b>Marketing Led Revenue = A + B = ${fmtBDT(num(rc.r) + t)} BDT</b></div>`;
   }
-  /* The Offline gate calculation (the database repeats it on submit) */
+  /* The Brand calculation (the database repeats it on submit) */
   function calcOffline(it) {
     const sales = num(it.total_sales), gp = num(it.gp_pct) / 100, mv = num(it.method_value), credit = num((M.settings || {}).credit_pct || 60);
     const traced = it.lines.reduce((a, l) => a + num(l.revenue), 0);
@@ -578,7 +584,7 @@
     const zoneLine = !zc ? '' : !zc.zs.length ? 'Add your zones and their sales.'
       : zc.mode === 'zones' ? `Zone comparison (reliability ${zc.grade}): zones with no activity grew <b>${pctS((zc.growth - 1) * 100)}</b>, so the ${zc.actives} active zone(s) were expected to sell ${fmtBDT(zc.expected)}; they sold ${fmtBDT(zc.measuredActual)}. Lift = <b>${fmtBDT(zc.lift)}</b>${zc.lift < 0 ? ' (negative: counted as 0)' : ''}`
       : `No zone free of activity to compare with, so ${splyOn(it.sbu) ? 'the same month last year' : 'the earlier 6-month run-rate'} × ${zc.growth.toFixed(2)} is used (reliability C): expected ${fmtBDT(zc.expected)}, sold ${fmtBDT(zc.measuredActual)}. Lift = <b>${fmtBDT(zc.lift)}</b>${zc.lift < 0 ? ' (negative: counted as 0)' : ''}`;
-    const estLine = !m ? 'Choose how you know offline marketing\'s part of the sales.'
+    const estLine = !m ? 'Choose how you know marketing\'s part of the sales.'
       : m === 'zones' ? zoneLine
       : m === 'source' ? `Estimate: ${fmtBDT(num(it.method_value))} × ${c.credit}% credit = <b>${fmtBDT(c.est)}</b>`
       : m === 'share' ? `Estimate: ${fmtBDT(c.sales)} × ${num(it.method_value)}% = <b>${fmtBDT(c.est)}</b>`
@@ -587,7 +593,7 @@
     const tone = c.verdict === 'Profitable' ? 'success' : c.verdict === 'Break-even' || c.verdict === 'No marketing cost' ? 'neutral' : 'warning';
     return `<div class="small" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:4px 18px">
       <div>${estLine}</div><div>Revenue traced to campaigns: <b>${fmtBDT(c.traced)}</b></div>
-      <div style="font-size:14px">Offline gate Marketing Led Revenue (the larger): <b>${fmtBDT(c.revenue)} BDT</b></div>
+      <div style="font-size:14px">Brand Marketing Led Revenue (the larger): <b>${fmtBDT(c.revenue)} BDT</b></div>
       <div>Share of total sales: <b>${c.sales > 0 ? pctS(c.revenue / c.sales * 100) : '—'}</b></div>
       <div>Cost this month: ${fmtBDT(c.costNew)} new${c.carried ? ' + ' + fmtBDT(c.carried) + ' still running' : ''} = <b>${fmtBDT(c.cost)}</b></div>
       <div>Gross profit from it: ${fmtBDT(c.revenue)} × ${pctS(c.gp * 100)} = <b>${fmtBDT(c.profit)}</b></div>
@@ -743,7 +749,7 @@
       if (it.total_sales === '' || num(it.total_sales) < 0) return nm + ': enter the SBU’s total sales for the month.';
       if (it.gp_pct === '' || num(it.gp_pct) < 0 || num(it.gp_pct) > 100) return nm + ': enter gross profit % (0–100).';
       if (it.new_customers !== '' && it.new_customers != null && (num(it.new_customers) < 0 || num(it.new_customers) !== Math.round(num(it.new_customers)))) return nm + ': new customers must be a whole number, 0 or more.';
-      if (!it.method) return nm + ': choose how you know offline marketing’s part of the sales.';
+      if (!it.method) return nm + ': choose how you know marketing’s part of the sales.';
       if (it.method === 'zones') {
         const zc = zoneCalc(it), names = zc.zs.map(z => z.zone.toLowerCase());
         if (!zc.zs.length) return nm + ': add your zones and their sales.';
@@ -772,7 +778,7 @@
     opts = opts || {};
     if (!on() || isGuest()) return;
     const gate = myGate();
-    if (!gate) { toast('Only Brand, Digital and PR submit Marketing Led Revenue.', 'warning'); return; }
+    if (!gate) { toast('Only Brand and PR submit Marketing Led Revenue. Your figure is the sum of your SBUs.', 'warning'); return; }
     try { await loadBase(); } catch (e) { toast('Could not load Marketing Led Revenue: ' + errMsg(e), 'danger'); return; }
     let month = reportMonth(), items = [], prev = opts.prev || null;
     if (prev) {
@@ -834,8 +840,8 @@
       <div class="modal-body" style="overflow:auto;max-height:calc(92vh - 150px)">
         ${prev && prev.decision_note ? `<div class="callout warning mb-12">${icon('alert', 18)}<div><b>${esc(nameOfEnroll(prev.signoff_enroll))} asked:</b> ${esc(prev.decision_note)}</div></div>` : ''}
         ${late ? `<div class="callout warning mb-12">${icon('clock', 18)}<div>The window was the 1st–5th. You can still send it; it will be marked late.</div></div>` : ''}
-        ${gate === 'offline' ? `<p class="muted small">For each SBU enter the month's <b>total sales</b>, <b>gross profit %</b> and, if you have it, <b>new customers</b>. Your registered campaigns, commissions, trade offers and offers that are valid this month are listed for you: you cannot change them here, only enter what each one cost this month. The MMS works out the Offline gate Marketing Led Revenue and the ROMI as you type. Your supervisor approves it; only approved figures count in the KPI.</p>` :
-        `<p class="muted small">List each marketing activity of ${esc(monthLabel(month))} with what it cost and the sales it brought, how you traced those sales and a link to the evidence. Only sales your gate brought: ${gate === 'offline' ? 'leave out PR and digital sales (they report their own).' : gate === 'digital' ? 'sales traced to digital work only.' : 'sales traced to PR work only.'} Your supervisor approves it; only approved figures count in the KPI.</p>`}
+        ${gate === 'offline' ? `<p class="muted small">For each SBU enter the month's <b>total sales</b>, <b>gross profit %</b> and, if you have it, <b>new customers</b>. Your registered campaigns, commissions, trade offers and offers that are valid this month are listed for you: you cannot change them here, only enter what each one cost this month. Digital campaigns belong here too; only PR is reported separately. The MMS works out the Brand Marketing Led Revenue and the ROMI as you type. Your supervisor approves it; only approved figures count in the KPI.</p>` :
+        `<p class="muted small">List each marketing activity of ${esc(monthLabel(month))} with what it cost and the sales it brought, how you traced those sales and a link to the evidence. Only sales traced to PR work. Your supervisor approves it; only approved figures count in the KPI.</p>`}
         ${done.length ? `<p class="small">${icon('check', 14)} Already sent: ${done.map(x => esc(sbuLabel(x.sbu)) + ' (' + esc(x.submitter || '') + ', ' + esc((DECISIONS[x.status] || {}).label || x.status) + ')').join(' · ')}</p>` : ''}
         ${gate === 'pr' && !prev ? `<div class="field"><label>SBUs in this submission</label><div class="check-grid" id="mlrPick">${openAll.map(s => `<label class="check-field"><input type="checkbox" value="${esc(s)}"${items.some(i => i.sbu === s) ? ' checked' : ''}><span>${esc(sbuLabel(s))}</span></label>`).join('')}</div>
           <small class="hint">Tick each SBU you report now. Every SBU needs a PR report each month — tick “No marketing-led revenue” where there was none.</small></div>` : ''}
@@ -964,7 +970,7 @@
     });
   }
 
-  /* The Offline gate calculation as saved, for the report view */
+  /* The Brand calculation as saved, for the report view */
   function offlineView(x) {
     if (x.method === 'recruit') {
       const z = (x.zones || [])[0] || {};
@@ -1013,7 +1019,7 @@
         <div class="stat-grid">${f.gate === 'offline' ? (() => {
           const cs = rows.map(x => { const c = calcOffline({ sbu: x.sbu, total_sales: x.total_sales, gp_pct: x.gp_pct, method: x.method, method_value: x.method_value, lines: x.lines || [], zones: x.zones || [], season_idx: x.season_idx }); return { cost: c.cost, profit: num(x.revenue) * c.gp }; });
           const cost = cs.reduce((a, c) => a + c.cost, 0), profit = cs.reduce((a, c) => a + c.profit, 0);
-          return statCard('Offline gate revenue', fmtBDT(tot) + ' BDT', rows.length + ' SBU(s), calculated') + statCard('Cost this month', fmtBDT(cost) + ' BDT', 'campaign cost spread over the months it works')
+          return statCard('Brand revenue', fmtBDT(tot) + ' BDT', rows.length + ' SBU(s), calculated') + statCard('Cost this month', fmtBDT(cost) + ' BDT', 'campaign cost spread over the months it works')
             + statCard('ROMI', cost > 0 ? pctS((profit - cost) / cost * 100) : '—', 'gross profit vs this month\'s cost');
         })() : statCard('Revenue', fmtBDT(tot) + ' BDT', rows.length + ' SBU(s)') + statCard('Activity spend', fmtBDT(sp) + ' BDT', sp > 0 ? (tot / sp).toFixed(1) + '× revenue per taka' : '')}</div>
         ${f.decision_note ? `<p class="small mt-12"><b>Comment:</b> ${esc(f.decision_note)}</p>` : ''}
@@ -1053,7 +1059,7 @@
     const month = M.month, gate = myGate(), rm = reportMonth();
     const canSeeFigures = M.status.some(x => x.revenue != null);
     const head = pageHead('Performance', 'Marketing Led Revenue',
-      'Each brand\'s marketing-led revenue = Offline gate (Brand Custodians) + Digital gate + PR, reported per SBU by the 5th of the next month and signed off by the supervisor. Every employee\'s Marketing-Led Revenue KPI comes from these approved figures.',
+      'Each brand\'s marketing-led revenue = Brand (offline and digital together, by the Brand Custodians) + PR, reported per SBU by the 5th of the next month and signed off by the supervisor. Every employee\'s Marketing-Led Revenue KPI comes from these approved figures.',
       `<select id="mlrMonth" class="btn">${monthOptions().map(m => `<option value="${m}"${m === month ? ' selected' : ''}>${esc(monthLabel(m))}</option>`).join('')}</select>
        ${gate && month === rm ? `<button type="button" class="btn primary" data-action="mlr-open">${icon('send', 15)}<span>Submit ${esc(GATES[gate].label)}</span></button>` : ''}
        <a class="btn" href="${ROMI_SHEET}" target="_blank" rel="noopener">${icon('external', 15)}<span>Detailed ROMI sheet</span></a>`);
@@ -1072,9 +1078,9 @@
     const grand = M.status.filter(x => x.status === 'approved' && x.revenue != null).reduce((a, x) => a + +x.revenue, 0);
     const grid = `<div class="card mt-16"><div class="card-head"><div><h3>Who has reported — ${esc(monthLabel(month))}</h3>
         <p class="card-sub">${all} of ${need} reports sent, ${appr} approved. ${lateExempt(month) ? 'First month: reports are not marked late.' : 'Due ' + esc(deadlineLabel(month)) + '.'} ${canSeeFigures ? 'Click a report to see its activities and evidence.' : 'Figures are shown to the reporting team, approvers, Strategic Planning and management.'}</p></div></div>
-      <div class="table-wrap flat"><table class="data-table"><thead><tr><th>SBU</th><th>Offline gate (Brand)</th><th>Digital gate</th><th>PR</th>${canSeeFigures ? '<th class="num">Approved total</th>' : ''}</tr></thead>
-      <tbody>${sbus.map(s => `<tr><td><b>${esc(s.label)}</b></td>${cell(s.sbu, 'offline')}${cell(s.sbu, 'digital')}${cell(s.sbu, 'pr')}${canSeeFigures ? `<td class="num">${fmtBDT(sbuTotal(s.sbu))}</td>` : ''}</tr>`).join('')}
-      ${canSeeFigures ? `<tr><td><b>All SBUs</b></td><td colspan="3"></td><td class="num"><b>${fmtBDT(grand)}</b></td></tr>` : ''}</tbody></table></div></div>`;
+      <div class="table-wrap flat"><table class="data-table"><thead><tr><th>SBU</th><th>Brand (offline + digital)</th><th>PR</th>${canSeeFigures ? '<th class="num">Approved total</th>' : ''}</tr></thead>
+      <tbody>${sbus.map(s => `<tr><td><b>${esc(s.label)}</b></td>${cell(s.sbu, 'offline')}${cell(s.sbu, 'pr')}${canSeeFigures ? `<td class="num">${fmtBDT(sbuTotal(s.sbu))}</td>` : ''}</tr>`).join('')}
+      ${canSeeFigures ? `<tr><td><b>All SBUs</b></td><td colspan="2"></td><td class="num"><b>${fmtBDT(grand)}</b></td></tr>` : ''}</tbody></table></div></div>`;
     /* KPI */
     const mineK = M.kpi.find(k => k.enroll === cloud.me.enroll);
     const kpiRows = M.kpi.map(k => `<tr><td><div class="cell-title">${esc(k.name)}</div><div class="cell-sub">${esc(FN_KEYS[k.function_key] || k.function_key)}</div></td>
@@ -1083,17 +1089,17 @@
       <td class="num">${k.target_crore != null ? (+k.target_crore).toFixed(2) + ' Cr' : '—'}</td>
       <td class="num">${k.achievement != null ? badge(k.achievement + '%', k.achievement >= 80 ? 'success' : k.achievement >= 50 ? 'warning' : 'danger') : '—'}</td></tr>`).join('');
     const kpi = `<div class="card mt-16"><div class="card-head"><div><h3>Marketing-Led Revenue KPI — ${esc(monthLabel(month))}</h3>
-        <p class="card-sub">Brand: the full total of their brands. Digital and PR: only their own gate's revenue for their SBUs. Every other function: the full total of the SBUs they are responsible for. Approved figures only; “waiting” is sent but not yet approved.</p></div></div>
+        <p class="card-sub">Brand: the full total of their brands (Brand + PR). PR: only the PR revenue of their SBUs. Digital and every other function: the full total of the SBUs they are responsible for. Approved figures only; “waiting” is sent but not yet approved.</p></div></div>
       ${M.kpi.length ? `<div class="table-wrap flat"><table class="data-table"><thead><tr><th>Person</th><th>Counts</th><th class="num">Achieved (BDT)</th><th class="num">Waiting</th><th class="num">Target</th><th class="num">Achievement</th></tr></thead><tbody>${kpiRows}</tbody></table></div>`
         : emptyState('target', 'No KPI to show', 'You have no Marketing-Led Revenue KPI, or no SBU is mapped to you yet.')}</div>`;
     const stats = mineK ? `<div class="stat-grid mt-16">${statCard('My Marketing-Led Revenue', fmtBDT(mineK.actual) + ' BDT', mineK.basis)}${statCard('Target', mineK.target_crore != null ? (+mineK.target_crore).toFixed(2) + ' Cr' : '—', monthLabel(month))}${statCard('Achievement', mineK.achievement != null ? mineK.achievement + '%' : '—', +mineK.waiting ? fmtBDT(mineK.waiting) + ' BDT waiting for sign-off' : 'approved figures', mineK.achievement >= 80 ? 'success' : mineK.achievement >= 50 ? 'warning' : 'danger')}</div>` : '';
-    /* Offline gate ROMI (cost spread over the months each campaign keeps working) */
+    /* Brand ROMI (cost spread over the months each campaign keeps working) */
     const calc = M.calcFor === month ? M.calc : [];
     const tone = v => v === 'Profitable' ? 'success' : v === 'Break-even' || v === 'No marketing cost' || v === 'No report yet' ? 'neutral' : 'warning';
     const methodShort = { zones: 'Zone comparison', source: 'Customer source', share: 'Share from SP', baseline: 'Without marketing', traced: 'Traced only', direct: 'Direct entry', recruit: 'Recruitment' };
-    const romiCard = calc.length ? `<div class="card mt-16"><div class="card-head"><div><h3>Offline gate ROMI — ${esc(monthLabel(month))}</h3>
-        <p class="card-sub">Worked out from the Brand Custodians' inputs: revenue = the larger of the method's estimate and the revenue traced to campaigns; cost = this month's share of every offline campaign still running (spend + staff effort ÷ months it keeps working); ROMI = (revenue × gross profit % − cost) ÷ cost. “Profitable” needs ${fmtBDT((M.settings || {}).profit_bar_pct == null ? 20 : M.settings.profit_bar_pct)}% or more.</p></div></div>
-      <div class="table-wrap flat"><table class="data-table"><thead><tr><th>SBU</th><th>Method</th><th class="num">Total sales</th><th class="num">Estimate</th><th class="num">Traced</th><th class="num">Offline revenue</th><th class="num">Cost this month</th><th class="num">Gross profit</th><th class="num">ROMI</th><th>Verdict</th><th>ROMI sheet</th></tr></thead><tbody>
+    const romiCard = calc.length ? `<div class="card mt-16"><div class="card-head"><div><h3>Brand ROMI — ${esc(monthLabel(month))}</h3>
+        <p class="card-sub">Worked out from the Brand Custodians' inputs: revenue = the larger of the method's estimate and the revenue traced to campaigns; cost = this month's share of every campaign still running (spend + staff effort ÷ months it keeps working); ROMI = (revenue × gross profit % − cost) ÷ cost. “Profitable” needs ${fmtBDT((M.settings || {}).profit_bar_pct == null ? 20 : M.settings.profit_bar_pct)}% or more.</p></div></div>
+      <div class="table-wrap flat"><table class="data-table"><thead><tr><th>SBU</th><th>Method</th><th class="num">Total sales</th><th class="num">Estimate</th><th class="num">Traced</th><th class="num">Brand revenue</th><th class="num">Cost this month</th><th class="num">Gross profit</th><th class="num">ROMI</th><th>Verdict</th><th>ROMI sheet</th></tr></thead><tbody>
       ${calc.map(c => `<tr${c.report_id ? '' : ' class="muted"'}><td><b>${esc(c.label)}</b><div class="cell-sub">${c.status ? esc((DECISIONS[c.status] || {}).label || c.status) + (c.submitter ? ' · ' + esc(c.submitter) : '') : 'not reported'}</div></td>
         <td class="small">${esc(methodShort[c.method] || '—')}${c.zone_grade ? ' (' + esc(c.zone_grade) + ')' : ''}</td><td class="num">${fmtBDT(c.total_sales)}</td><td class="num">${fmtBDT(c.est_revenue)}</td><td class="num">${fmtBDT(c.traced_revenue)}</td>
         <td class="num"><b>${fmtBDT(c.revenue)}</b></td><td class="num">${fmtBDT(c.cost_month)}${+c.cost_carried ? `<div class="cell-sub">${fmtBDT(c.cost_carried)} from earlier campaigns</div>` : ''}</td>
@@ -1112,7 +1118,7 @@
   async function editCoverage() {
     const people = cloud.roster.filter(e => e.active !== false).sort((a, b) => (a.function_key || '').localeCompare(b.function_key || '') || a.name.localeCompare(b.name));
     openFormModal({
-      title: 'Who covers which SBU', subtitle: 'Pick a person, then tick their SBUs. Brand and Digital can submit only for SBUs ticked here; PR covers every SBU.',
+      title: 'Who covers which SBU', subtitle: 'Pick a person, then tick their SBUs. Brand Custodians report only the SBUs ticked here; PR reports every SBU. Everyone else, Digital included, gets the sum of their SBUs.',
       fields: [{ name: 'enroll', label: 'Person', type: 'select', full: true, required: true, options: [{ value: '', label: 'Choose…' }].concat(people.map(e => ({ value: e.enroll, label: e.name + ' — ' + (FN_KEYS[e.function_key] || '') }))) },
         { name: 'sbus', label: 'SBUs', type: 'checks', full: true, options: M.sbus.map(s => ({ name: s.sbu, label: s.label })) }],
       values: {}, submitLabel: 'Save coverage',
@@ -1136,7 +1142,7 @@
   function editSettings() {
     const st = M.settings || { credit_pct: 60, profit_bar_pct: 20 };
     openFormModal({
-      title: 'Calculation settings', subtitle: 'Used for the Offline gate (Brand Custodians), the same as the Google ROMI system\'s Settings tab.',
+      title: 'Calculation settings', subtitle: 'Used for the Brand report (Brand Custodians), the same as the Google ROMI system\'s Settings tab.',
       fields: [{ name: 'credit_pct', label: 'Credit for sales from marketing customers (%) — “customer source” method', type: 'number', required: true, full: true },
         { name: 'profit_bar_pct', label: 'ROMI needed to call a result “Profitable” (%)', type: 'number', required: true, full: true }],
       values: { credit_pct: st.credit_pct, profit_bar_pct: st.profit_bar_pct }, submitLabel: 'Save settings',
@@ -1224,6 +1230,7 @@
   };
   window.mlrStart = async function () {
     if (!on() || isGuest()) return;
+    dropOldCalendarTask();
     try { await loadBase(); await loadMonth(reportMonth()); } catch (e) { return; }
     syncCalendarDone();
     if (!myGate() || M.shownPopup) return;

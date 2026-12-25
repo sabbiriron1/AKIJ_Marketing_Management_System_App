@@ -1003,7 +1003,7 @@
     { k: ['request access', 'need access', 'get access'], a: 'Access follows your role. Tell me what you need and I\'ll send an access request to the System Admin.', act: () => startReport('I need access', { category: 'Access / permission' }) },
     { k: ['delete activity', 'remove task', 'delete task', 'edit task', 'edit activity', 'change task'], a: 'Open the activity in the <b>Calendar</b> (or <b>My Tasks</b>) and use the ✏️ edit or 🗑 delete button on its row.', v: 'calendar' },
     { k: ['recurring', 'repeat task', 'weekly task', 'monthly task', 'frequency'], a: 'When you add an activity, choose its <b>frequency</b>: one-time, daily, weekly (pick the weekdays) or monthly. Tasks never land on Friday, Saturday or a public holiday — they shift to the next working day.', v: 'calendar' },
-    { k: ['mlr due', 'marketing led revenue due', 'submit mlr', 'romi report', 'revenue report due', 'when is mlr'], a: 'Marketing Led Revenue is reported <b>per SBU each month on the 1st–5th</b> for the previous month, then signed off by your supervisor. Brand (offline gate), Digital and PR report.', v: 'mlr' },
+    { k: ['mlr due', 'marketing led revenue due', 'submit mlr', 'romi report', 'revenue report due', 'when is mlr'], a: 'Marketing Led Revenue is reported <b>per SBU each month on the 1st–5th</b> for the previous month, then signed off by your supervisor. The Brand Custodians report offline and digital together, and PR reports its own. Digital and the other functions get the sum of the SBUs they are responsible for.', v: 'mlr' },
     { k: ['offline', 'internet', 'works offline', 'save data', 'where is data saved'], a: signedIn() ? 'Your work saves to the company database as you go — the indicator at the top shows the save state.' : 'In local mode your work is saved in this browser. Signed in, it saves to the company database.' },
     { k: ['notification', 'desktop notification', 'alerts'], a: 'Sign-off requests, approvals and assigned tasks appear under the 🔔 bell. Allow desktop notifications to get them even when the tab is in the background.' }
   ];
@@ -3076,7 +3076,7 @@
     const v = Math.round(num(n));
     return v.toLocaleString('en-IN') + ' BDT' + (Math.abs(v) >= 1e7 ? ' (' + (v / 1e7).toFixed(2) + T(' crore', ' কোটি') + ')' : '');
   }
-  const GATE = g => ({ offline: T('offline', 'অফলাইন'), digital: T('digital', 'ডিজিটাল'), pr: 'PR' }[g] || g);
+  const GATE = g => ({ offline: T('Brand', 'ব্র্যান্ড'), pr: 'PR' }[g] || g);
   const STL = s => ({ approved: T('approved', 'অনুমোদিত'), pending: T('pending', 'অপেক্ষমাণ'), revision: T('in revision', 'সংশোধনে'), rejected: T('rejected', 'বাতিল'), missing: T('not submitted', 'জমা হয়নি') }[s] || s);
   function kbReports(q) {
     const t = q.t;
@@ -3138,16 +3138,16 @@
       return ans(head + `<p>${rows.length ? `<b>${rows.length}</b> ${title}:` : T(`None ${title}. 🎉`, `${title} — কোনোটি নেই। 🎉`)}</p>` + (rows.length ? listHtml(items, 12) : '') + `<p class="m-muted">${T('All reports', 'সব রিপোর্ট')}: ${counts}</p>`,
         { pose: stKey === 'missing' || stKey === 'late' ? 'concern' : 'point', chips: moreChip(items, title).concat(chips) });
     }
-    /* ROMI (Offline gate calculation) */
+    /* ROMI (Brand calculation) */
     if (want('romi|return on marketing')) {
       const rows = R.calc.filter(isOne).filter(x => x.romi != null && x.status !== 'rejected');
       if (!rows.length && !anyFig) return hiddenFigs();
-      if (!rows.length) return ans(head + T('<p>No ROMI worked out for this period yet (ROMI comes from approved or pending Offline reports).</p>', '<p>এই সময়ের জন্য এখনো কোনো ROMI হিসাব নেই (অফলাইন রিপোর্ট থেকে ROMI হয়)।</p>'), { pose: 'concern', chips });
+      if (!rows.length) return ans(head + T('<p>No ROMI worked out for this period yet (ROMI comes from approved or pending Brand reports).</p>', '<p>এই সময়ের জন্য এখনো কোনো ROMI হিসাব নেই (ব্র্যান্ড রিপোর্ট থেকে ROMI হয়)।</p>'), { pose: 'concern', chips });
       const low = want('lowest|worst|least|bottom|poor');
       const list = one ? rows.slice().sort((a, b) => a.month.localeCompare(b.month)) : rows.slice().sort((a, b) => low ? num(a.romi) - num(b.romi) : num(b.romi) - num(a.romi));
       const items = list.map(x => `<b>${escH(x.label || x.sbu)}</b>${months.length > 1 ? ' · ' + escH(MLABEL(ym(x.month))) : ''} — ROMI <b>${Math.round(num(x.romi))}%</b> · ${escH(x.verdict || '')} <span class="m-muted">(${T('revenue', 'রাজস্ব')} ${money(x.revenue)}, ${T('cost', 'খরচ')} ${money(x.cost_month)}${x.status !== 'approved' ? ' · ' + escH(STL(x.status)) : ''})</span>`);
       const lead = one ? T(`ROMI month by month:`, 'মাস অনুযায়ী ROMI:') : low ? T('Lowest ROMI first:', 'সবচেয়ে কম ROMI আগে:') : T('Highest ROMI first:', 'সবচেয়ে বেশি ROMI আগে:');
-      return ans(head + `<p>${lead}</p>` + listHtml(items, 10) + `<p class="m-muted">${T('ROMI = (gross profit − marketing cost) ÷ cost, from the Offline gate.', 'ROMI = (মোট লাভ − মার্কেটিং খরচ) ÷ খরচ, অফলাইন গেট থেকে।')}</p>`, { pose: 'point', chips: moreChip(items, 'ROMI').concat(chips) });
+      return ans(head + `<p>${lead}</p>` + listHtml(items, 10) + `<p class="m-muted">${T('ROMI = (gross profit − marketing cost) ÷ cost, from the Brand reports.', 'ROMI = (মোট লাভ − মার্কেটিং খরচ) ÷ খরচ, ব্র্যান্ড রিপোর্ট থেকে।')}</p>`, { pose: 'point', chips: moreChip(items, 'ROMI').concat(chips) });
     }
     /* revenue and spend totals */
     if (!anyFig) return hiddenFigs();

@@ -13181,7 +13181,7 @@ const ARCH_MLR_LAYERS = {
 };
 function archMlrSvg() {
   const L = ARCH_MLR_LAYERS, { box, flow, out } = archSysKit(L);
-  const ppl = [['Brand Custodians', 'report the Offline gate'], ['Digital team', 'report the Digital gate'], ['PR and Media team', 'report PR revenue'], ['Supervisors', 'approve or send back'], ['System Admin', 'coverage and settings']];
+  const ppl = [['Brand Custodians', 'report offline and digital'], ['PR and Media team', 'report PR revenue'], ['Supervisors', 'approve or send back'], ['Digital team', 'gets its brands\' sum'], ['System Admin', 'coverage and settings']];
   let people = '';
   ppl.forEach((p, i) => {
     const y = 70 + i * 78;
@@ -13196,7 +13196,7 @@ function archMlrSvg() {
   const app = `<g class="arch-sys-app" style="--c:${L.app.c}" data-action="arch-sys-view" data-view="flow" data-sys="mlr" role="button" tabindex="0" aria-label="See how a month's report moves through Marketing Led Revenue"><title>Tap to see how a month's report moves</title><rect x="280" y="56" width="282" height="390" rx="18"/>
     <text x="421" y="82" text-anchor="middle" class="s1">Marketing Led Revenue</text><text x="421" y="100" text-anchor="middle" class="s2">a page inside the MMS web app</text>${modHtml}<text x="421" y="437" text-anchor="middle" class="s4">Tap to see how it works ›</text></g>`;
   const lines = (x, y, arr, cls) => arr.map((t, i) => `<text x="${x}" y="${y + i * 18}" text-anchor="middle" class="${cls}">${esc(t)}</text>`).join('');
-  const rep = box(660, 56, 230, 142, 'db', 'Monthly reports', '', lines(775, 108, ['One per SBU, gate and month,', 'with activities and evidence links'], 's2') + lines(775, 156, ['Figures seen by the reporting team,', 'approvers, SP and management'], 's3'));
+  const rep = box(660, 56, 230, 142, 'db', 'Monthly reports', '', lines(775, 108, ['Brand and PR, per SBU and month,', 'with activities and evidence links'], 's2') + lines(775, 156, ['Figures seen by the reporting team,', 'approvers, SP and management'], 's3'));
   const reg = box(660, 226, 230, 104, 'db', 'Registers and set-up', '', lines(775, 278, ['Zones, campaigns, trade offers,', 'SBU coverage, monthly targets'], 's2'));
   const so = box(660, 358, 230, 88, 'live', 'Sign-off and notifications', '', lines(775, 410, ['The supervisor is notified; the', 'decision goes back to the sender'], 's2'));
   flow('M562 127 C 610 127, 610 127, 660 127', 'db', 2);
@@ -13212,10 +13212,10 @@ function archMlrSvg() {
   /* the formula */
   const pill = (x, w, layer, t1, t2) => box(x, 500, w, 58, layer, t1, t2);
   const op = (x, t) => `<text x="${x}" y="536" text-anchor="middle" style="font-size:22px;font-weight:700;fill:var(--text-2)">${t}</text>`;
-  const formula = pill(16, 190, 'gate', 'Offline gate', 'Brand Custodians') + op(226, '+') + pill(246, 190, 'gate', 'Digital gate', 'Digital Management') + op(456, '+') + pill(476, 190, 'gate', 'PR', 'PR and Media') + op(686, '=') +
+  const formula = pill(16, 380, 'gate', 'Brand', 'Brand Custodians: offline and digital together') + op(421, '+') + pill(446, 215, 'gate', 'PR', 'PR and Media') + op(684, '=') +
     pill(706, 220, 'app', 'Marketing Led Revenue', 'approved figures only') + op(946, '÷') + pill(966, 198, 'data', 'Monthly target', 'gives the KPI %');
   const col = (x, t) => `<text x="${x}" y="24" text-anchor="middle" class="arch-col">${esc(t)}</text>`;
-  return `<svg class="arch-sys" viewBox="0 0 1180 572" role="img" aria-label="Marketing Led Revenue system architecture: Brand Custodians, Digital and PR report each SBU's revenue; supervisors sign it off; reports are stored under access rules; approved figures feed each person's revenue KPI, the management view and the Google ROMI sheet. Marketing Led Revenue is Offline plus Digital plus PR.">
+  return `<svg class="arch-sys" viewBox="0 0 1180 572" role="img" aria-label="Marketing Led Revenue system architecture: Brand Custodians report offline and digital revenue and PR reports its own, for each SBU; supervisors sign it off; reports are stored under access rules; approved figures feed each person's revenue KPI, the management view and the Google ROMI sheet. Marketing Led Revenue is Brand plus PR.">
     ${out()}${people}${app}${rep}${reg}${so}${kpi}${mg}${gs}${formula}
     ${col(105, 'Who works on it')}${col(421, 'The page')}${col(775, 'Database (Supabase)')}${col(1065, 'Where it goes')}
     <text x="16" y="486" class="arch-col">How the figure adds up</text>
@@ -13223,33 +13223,33 @@ function archMlrSvg() {
 }
 const ARCH_MLR_FLOW = {
   nodes: [
-    { id: 'brand', t: 'Brand Custodians', s: 'Offline gate', c: '#d97706', col: 1, row: 1 },
-    { id: 'dig', t: 'Digital team', s: 'Digital gate', c: '#2563eb', col: 1, row: 2 },
-    { id: 'pr', t: 'PR and Media team', s: 'PR revenue', c: '#db2777', col: 1, row: 3 },
+    { id: 'brand', t: 'Brand Custodians', s: 'offline and digital', c: '#d97706', col: 1, row: 1 },
+    { id: 'pr', t: 'PR and Media team', s: 'PR revenue', c: '#db2777', col: 1, row: 2 },
     { id: 'admin', t: 'System Admin', s: 'sets it up', c: '#7a879b', col: 1, row: 4 },
     { id: 'reg', t: 'Brand registers', s: 'zones, campaigns, offers', c: '', col: 2, row: 1 },
     { id: 'form', t: 'Monthly report', s: 'one entry per SBU', c: '', col: 2, row: 2 },
     { id: 'cal', t: 'Calendar reminder', s: '1st to 5th of the month', c: '', col: 2, row: 3 },
     { id: 'cov', t: 'Coverage, settings', s: 'who covers which SBU', c: '', col: 2, row: 4 },
-    { id: 'calc', t: 'Offline calculation', s: 'revenue, cost and ROMI', c: '', col: 3, row: 1 },
+    { id: 'calc', t: 'Brand calculation', s: 'revenue, cost and ROMI', c: '', col: 3, row: 1 },
     { id: 'so', t: 'Sign-off', s: 'approve · revise · reject', c: '', col: 3, row: 2 },
-    { id: 'sum', t: 'Approved revenue', s: 'Offline + Digital + PR', c: '', col: 3, row: 3 },
+    { id: 'sum', t: 'Approved revenue', s: 'Brand + PR', c: '', col: 3, row: 3 },
     { id: 'gs', t: 'Google ROMI sheet', s: 'refreshed every hour', c: '', col: 3, row: 4 },
     { id: 'sup', t: 'Supervisor', s: 'checks and decides', c: '#0891b2', col: 4, row: 1 },
     { id: 'mg', t: 'Management', s: 'sees every SBU', c: '#7c3aed', col: 4, row: 2 },
-    { id: 'kpi', t: 'Revenue KPI', s: 'approved against target', c: '', col: 4, row: 3 }
+    { id: 'kpi', t: 'Revenue KPI', s: 'approved against target', c: '', col: 4, row: 3 },
+    { id: 'dig', t: 'Digital team', s: 'sum of their brands', c: '#2563eb', col: 4, row: 4 }
   ],
   steps: [
     { c: '#7a879b', who: 'System Admin', t: 'Set up', d: 'The System Admin keeps the list of who covers which SBU, the credit % and the ROMI needed to call a result profitable. Coverage decides who may report an SBU and whose KPI it counts for.', paths: [['admin', 'cov'], ['cov', 'form']] },
-    { c: '#d97706', who: 'Brand Custodians', t: 'Keep the registers', d: 'Each brand keeps its zones, campaigns and trade offers in the Brand registers. The monthly report takes them from there, so only the expense of each has to be added.', paths: [['brand', 'reg'], ['reg', 'form']] },
+    { c: '#d97706', who: 'Brand Custodians', t: 'Keep the registers', d: 'Each brand keeps its zones, campaigns (offline and digital) and trade offers in the Brand registers. The monthly report takes them from there, so only the expense of each has to be added.', paths: [['brand', 'reg'], ['reg', 'form']] },
     { c: '#65a30d', who: 'The MMS', t: 'Remind', d: 'A Marketing Led Revenue activity sits in each reporter\u2019s calendar for the 1st to the 5th, and the report opens by itself at sign-in while an SBU is still open.', paths: [['cal', 'form']] },
-    { c: '#2563eb', who: 'Brand, Digital and PR', t: 'Report by the 5th', d: 'Each gate reports last month\u2019s revenue for every SBU it covers, with how it was traced and an evidence link. Later reports are accepted but marked late.', paths: [['brand', 'form'], ['dig', 'form'], ['pr', 'form']] },
-    { c: '#ea580c', who: 'The MMS', t: 'Work out the Offline gate', d: 'The chosen method (such as the zone comparison) gives an estimate. Offline revenue is the larger of that estimate and the revenue traced to campaigns; ROMI = (revenue × gross profit % − cost) ÷ cost. A direct entry is taken as given, without a ROMI.', paths: [['form', 'calc']] },
+    { c: '#2563eb', who: 'Brand and PR', t: 'Report by the 5th', d: 'Brand Custodians report their SBUs\u2019 offline and digital marketing together. PR reports PR revenue for every SBU, with how it was traced and an evidence link. Later reports are accepted but marked late.', paths: [['brand', 'form'], ['pr', 'form']] },
+    { c: '#ea580c', who: 'The MMS', t: 'Work out Brand revenue', d: 'The chosen method (such as the zone comparison) gives an estimate. Brand revenue is the larger of that estimate and the revenue traced to campaigns; ROMI = (revenue × gross profit % − cost) ÷ cost. A direct entry is taken as given, without a ROMI.', paths: [['form', 'calc']] },
     { c: '#0891b2', who: 'Supervisor', t: 'Sign off', d: 'The reporter\u2019s supervisor is notified, opens the report with its evidence, and approves it, asks for a revision or rejects it.', paths: [['form', 'so'], ['calc', 'so'], ['sup', 'so']] },
     { c: '#dc2626', who: 'The reporter', t: 'Revise', d: 'A report sent back opens again with the supervisor\u2019s note. The reporter corrects it and sends the same SBUs again; the supervisor sees what changed.', paths: [['so', 'form']] },
-    { c: '#059669', who: 'The MMS', t: 'Add up', d: 'Only approved reports count. An SBU\u2019s Marketing Led Revenue is its Offline gate plus its Digital gate plus PR.', paths: [['so', 'sum']] },
-    { c: '#4f46e5', who: 'Every employee', t: 'Fill the KPI', d: 'Digital and PR count their own gate for their SBUs. Brand and every other function count the full total of the SBUs they cover. The sum is compared with the person\u2019s monthly target.', paths: [['sum', 'kpi']] },
-    { c: '#7c3aed', who: 'Management', t: 'See and decide', d: 'The Marketing Led Revenue page shows leadership and Strategic Planning who has reported, each SBU\u2019s approved total and the Offline ROMI.', paths: [['sum', 'mg']] },
+    { c: '#059669', who: 'The MMS', t: 'Add up', d: 'Only approved reports count. An SBU\u2019s Marketing Led Revenue is its Brand revenue (offline and digital together) plus PR.', paths: [['so', 'sum']] },
+    { c: '#4f46e5', who: 'Every employee', t: 'Fill the KPI', d: 'Brand, Digital and every other function count the full total of the SBUs they are responsible for. PR counts PR revenue only. The sum is compared with the person\u2019s monthly target.', paths: [['sum', 'kpi'], ['kpi', 'dig']] },
+    { c: '#7c3aed', who: 'Management', t: 'See and decide', d: 'The Marketing Led Revenue page shows leadership and Strategic Planning who has reported, each SBU\u2019s approved total and the Brand ROMI.', paths: [['sum', 'mg']] },
     { c: '#db2777', who: 'Google ROMI sheet', t: 'Feed the sheet', d: 'The detailed ROMI sheet reads the reports from the MMS every hour with a secret key. It only reads; nothing is written back.', paths: [['sum', 'gs']] }
   ]
 };

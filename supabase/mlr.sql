@@ -1,19 +1,21 @@
 -- =====================================================================
 -- Marketing Led Revenue (ROMI) — run after schema.sql. Safe to re-run.
 --
--- A brand's Marketing Led Revenue for a month is the sum of three gates:
---   offline — the Brand Custodians (Brand / Portfolio Management)
---   digital — Digital Management
+-- A brand's Marketing Led Revenue for a month is the sum of two reports:
+--   offline — the Brand Custodians (Brand / Portfolio Management): offline AND digital marketing together.
+--             'offline' is only the stored key, kept from the first version; people see "Brand".
 --   pr      — PR & Media Management
--- Digital and PR enter the revenue their own gate traced. The Brand Custodians do
+-- Digital Management does not report: each member gets the sum of the SBUs they are responsible for.
+-- ('digital' stays an allowed value in the table, but nothing writes, shows or counts it any more.)
+-- PR enters the revenue it traced. The Brand Custodians do
 -- not type a revenue figure: they enter the SBU's sales, gross profit %, how they
--- know marketing's part, and their offline campaigns; the Offline gate revenue is
+-- know marketing's part, and their offline and digital campaigns; the Brand revenue is
 -- calculated (as in the Google ROMI system):
---   estimate = source:   sales from customers brought by offline marketing × credit % (setting, 60%)
+--   estimate = source:   sales from customers brought by marketing × credit % (setting, 60%)
 --              share:    total sales × marketing share % (given by Strategic Planning)
---              baseline: total sales − expected sales without offline marketing (not below 0)
+--              baseline: total sales − expected sales without marketing (not below 0)
 --              traced:   0 (only campaign-traced revenue counts)
---   Offline gate revenue = the larger of the estimate and the revenue traced to the campaigns.
+--   Brand revenue = the larger of the estimate and the revenue traced to the campaigns.
 -- Each campaign's cost (spend + staff effort) is spread over the months it keeps
 -- working; ROMI = (revenue × gross profit % − this month's cost) ÷ this month's cost.
 -- Each gate reports once per SBU per month, on the 1st–5th of the next month
@@ -33,9 +35,9 @@
 -- Custodians, the approver of those custodians, and the System Admin — nobody else.
 --
 -- Each person's Marketing-Led Revenue KPI (*-F01) for the month:
---   Brand            — the full total (all three gates) of the SBUs they cover
---   Digital, PR      — only their own gate's revenue for the SBUs they cover
---   everyone else    — the full total of the SBUs they cover
+--   Brand            — the full total (Brand + PR) of the SBUs they cover
+--   PR               — only the PR revenue of the SBUs they cover
+--   everyone else, Digital included — the full total of the SBUs they cover
 -- Revenue figures are visible to the gate's own function, the approver and the
 -- submitter's supervisor, Strategic Planning, leadership and the System Admin.
 -- Supporting staff see their own total through mlr_kpi(), not the reports.
@@ -75,7 +77,7 @@ create table if not exists public.mlr_reports (
   signoff_id      text references public.signoff_events(id) on delete set null,
   status          text not null default 'pending' check (status in ('pending','approved','revision','rejected')),
   no_revenue      boolean not null default false,
-  total_sales     numeric(16,2) check (total_sales >= 0),   -- offline gate: the SBU's total sales
+  total_sales     numeric(16,2) check (total_sales >= 0),   -- Brand: the SBU's total sales
   gp_pct          numeric(6,2) check (gp_pct between 0 and 100),
   revenue         numeric(16,2) not null default 0 check (revenue >= 0),
   spend           numeric(16,2) not null default 0 check (spend >= 0),
@@ -90,7 +92,7 @@ create table if not exists public.mlr_reports (
 );
 create index if not exists mlr_reports_batch on public.mlr_reports (batch_id);
 create index if not exists mlr_reports_signoff on public.mlr_reports (signoff_id);
--- Offline gate (Brand Custodian) inputs and the calculation's results
+-- Brand Custodian inputs and the calculation's results
 alter table public.mlr_reports add column if not exists method         text check (method in ('source','share','baseline','traced'));
 alter table public.mlr_reports add column if not exists method_value   numeric(16,2);   -- sourced sales / share % / expected sales
 alter table public.mlr_reports add column if not exists credit_pct     numeric(6,2);    -- the credit % used (source method)
@@ -129,7 +131,7 @@ revoke all on app.mlr_export_key from public, anon, authenticated;
 -- ---------------------------------------------------------------- helpers
 create or replace function app.mlr_gate_of(p_fn text) returns text
 language sql immutable as $$
-  select case p_fn when 'brand' then 'offline' when 'digital' then 'digital' when 'pr' then 'pr' end
+  select case p_fn when 'brand' then 'offline' when 'pr' then 'pr' end
 $$;
 create or replace function app.mlr_fn_of_gate(p_gate text) returns text
 language sql immutable as $$
@@ -137,7 +139,7 @@ language sql immutable as $$
 $$;
 create or replace function app.mlr_gate_label(p_gate text) returns text
 language sql immutable as $$
-  select case p_gate when 'offline' then 'Offline gate' when 'digital' then 'Digital gate' when 'pr' then 'PR' end
+  select case p_gate when 'offline' then 'Brand (offline + digital)' when 'pr' then 'PR' end
 $$;
 -- the month being reported now (last month, Dhaka time)
 create or replace function app.mlr_report_month() returns date
@@ -325,9 +327,9 @@ create policy mlr_settings_read  on public.mlr_settings for select to authentica
 create policy mlr_settings_admin on public.mlr_settings for update to authenticated using (app.my_role() = 'admin') with check (app.my_role() = 'admin');
 
 -- ---------------------------------------------------------------- submit
--- p_items: [{ sbu, no_revenue, notes, lines: [{ activity, channel, spend, revenue, how, evidence }] }]   (digital, pr)
+-- p_items: [{ sbu, no_revenue, notes, lines: [{ activity, channel, spend, revenue, how, evidence }] }]   (pr)
 --          [{ sbu, total_sales, gp_pct, method, method_value, new_customers, romi_link, notes,
---             lines: [{ activity, kind, channel, spend, effort, months, revenue, how, evidence }] }]   (offline)
+--             lines: [{ activity, kind, channel, spend, effort, months, revenue, how, evidence }] }]   (offline = Brand)
 -- p_prev:  the sign-off item that was sent back for revision (resubmission), or null.
 drop function if exists public.mlr_submit(date, jsonb, text);
 create or replace function public.mlr_submit(p_month date, p_items jsonb, p_prev text default null)
@@ -352,7 +354,7 @@ declare
   v_zdup integer; v_zblank integer; v_zbadact integer; v_si numeric; v_growth numeric; v_lift numeric; v_zmode text; v_zgrade text;
 begin
   if v_me.enroll is null or v_me.enroll like 'guest:%' then raise exception 'Only registered employees can submit'; end if;
-  if v_gate is null then raise exception 'Only Brand, Digital and PR submit Marketing Led Revenue'; end if;
+  if v_gate is null then raise exception 'Only Brand and PR submit Marketing Led Revenue'; end if;
   if p_items is null or jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 then
     raise exception 'Add at least one SBU';
   end if;
@@ -436,8 +438,8 @@ begin
           end if;
         elsif v_lsp + v_eff <= 0 then raise exception '%: enter the amount spent, or the staff effort value, for “%”', v_sbu, ln->>'activity'; end if;
         if coalesce(trim(ln->>'channel'), '') = '' then raise exception '%: choose the channel for “%”', v_sbu, ln->>'activity'; end if;
-        if trim(ln->>'channel') in ('Digital paid ads / boosting', 'Social media organic content', 'Influencer', 'Website, SEO & e-commerce', 'PR & media coverage') then
-          raise exception '%: “%” is a digital or PR channel — Digital and PR report those themselves', v_sbu, ln->>'activity';
+        if trim(ln->>'channel') = 'PR & media coverage' then
+          raise exception '%: “%” is a PR channel — PR reports that itself', v_sbu, ln->>'activity';
         end if;
       end if;
       if v_lrev > 0 and coalesce(trim(ln->>'how'), '') = '' then
@@ -520,8 +522,8 @@ begin
         begin v_mval := nullif(trim(it->>'method_value'), '')::numeric;
         exception when others then raise exception '%: the figure for the method must be a number', v_sbu; end;
         if v_mval is null or v_mval < 0 then
-          raise exception '%: enter %', v_sbu, case v_method when 'source' then 'the sales from customers brought by offline marketing'
-            when 'share' then 'the marketing share %% given by Strategic Planning' else 'the expected sales without offline marketing' end;
+          raise exception '%: enter %', v_sbu, case v_method when 'source' then 'the sales from customers brought by marketing'
+            when 'share' then 'the marketing share %% given by Strategic Planning' else 'the expected sales without marketing' end;
         end if;
       end if;
       v_traced := v_rev;
@@ -645,7 +647,7 @@ returns table (sbu text, label text, sort integer, gate text, status text, submi
                submitted_at timestamptz, late boolean, batch_id text, signoff_id text, revenue numeric, spend numeric,
                approver text, covered_by_me boolean)
 language sql stable security definer set search_path = public, app as $$
-  with g(gate) as (values ('offline'), ('digital'), ('pr')),
+  with g(gate) as (values ('offline'), ('pr')),
   need as (
     select s.sbu, s.label, s.sort, g.gate from public.mlr_sbus s cross join g
     where s.active and (g.gate = 'pr' or exists (select 1 from public.mlr_cover c join public.employees e on e.enroll = c.enroll
@@ -674,7 +676,7 @@ returns table (enroll text, name text, function_key text, basis text, sbus text[
 language sql stable security definer set search_path = public, app as $$
   with ppl as (
     select e.enroll, e.name, e.function_key,
-           case e.function_key when 'digital' then 'digital' when 'pr' then 'pr' else 'all' end as gate_rule
+           case e.function_key when 'pr' then 'pr' else 'all' end as gate_rule
     from public.employees e
     where e.active and app.can_see_perf(e.enroll)
       and (exists (select 1 from public.mlr_cover c where c.enroll = e.enroll)
@@ -685,12 +687,12 @@ language sql stable security definer set search_path = public, app as $$
            coalesce(sum(r.revenue) filter (where r.status in ('pending','revision')), 0) as waiting
     from ppl p
     join public.mlr_cover c on c.enroll = p.enroll
-    join public.mlr_reports r on r.sbu = c.sbu and r.month = p_month
+    join public.mlr_reports r on r.sbu = c.sbu and r.month = p_month and r.gate in ('offline','pr')
                              and (p.gate_rule = 'all' or r.gate = p.gate_rule)
     group by p.enroll)
   select p.enroll, p.name, p.function_key,
-         case p.gate_rule when 'digital' then 'Digital gate of their SBUs' when 'pr' then 'PR revenue of their SBUs'
-              else case when p.function_key = 'brand' then 'Their brands (offline + digital + PR)' else 'Their SBUs (offline + digital + PR)' end end,
+         case p.gate_rule when 'pr' then 'PR revenue of their SBUs'
+              else case when p.function_key = 'brand' then 'Their brands (Brand + PR)' else 'Their SBUs (Brand + PR)' end end,
          coalesce((select array_agg(c.sbu order by s.sort) from public.mlr_cover c join public.mlr_sbus s on s.sbu = c.sbu where c.enroll = p.enroll), '{}'),
          coalesce(x.actual, 0), coalesce(x.waiting, 0), t.target_crore,
          case when t.target_crore > 0 then round(coalesce(x.actual, 0) / (t.target_crore * 10000000) * 100, 1) end
@@ -715,7 +717,7 @@ begin
   return v_n;
 end $$;
 
--- ---------------------------------------------------------------- Offline gate ROMI for a month
+-- ---------------------------------------------------------------- Brand ROMI for a month
 -- One row per SBU with an Offline report this month or a campaign from an
 -- earlier month still running. Campaign cost (spend + staff effort) is spread
 -- evenly over the months it keeps working; rejected reports are left out.
