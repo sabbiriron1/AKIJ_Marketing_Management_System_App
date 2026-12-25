@@ -1,12 +1,13 @@
 -- =====================================================================
 -- Marketing Led Revenue: Digital is part of Brand (decision of 23 December 2026).
--- Run after mlr.sql. Safe to re-run.
+-- Run after mlr.sql and kpi_revenue.sql (with its private seed file). Safe to re-run.
 --
 -- The Brand Custodians report offline and digital marketing together, so Digital
 -- Management has no report of its own. Each member gets the sum (Brand + PR) of the
--- SBUs they are responsible for, and a target that is the sum of the Brand
--- Custodians' targets for those SBUs. A custodian with one target for several SBUs
--- has it split equally between them.
+-- SBUs they are responsible for, and the same target as in My KPIs: for each
+-- SBU, the target of the person(s) who enter its revenue there, added up (decision of
+-- 25 December 2026; the first version added every Brand Custodian's target).
+-- If those targets change in My KPIs, run this file again.
 --
 -- Akij Automobiles (Aolong Tyres) and Benzol Lubricants are also Digital's, but have
 -- no Brand Custodian and are not in mlr_sbus, so they are left out: nobody reports them.
@@ -16,6 +17,7 @@ do $$
 declare
   m record;
   v_sbus text[];
+  v_bad  text;
 begin
   if exists (select 1 from public.mlr_reports where gate = 'digital') then
     raise exception 'Some Digital reports were already sent. Nothing was changed: decide first what happens to them.';
@@ -39,13 +41,22 @@ begin
 
     delete from public.mlr_targets where enroll = m.enroll;
     insert into public.mlr_targets (enroll, month, target_crore)
-    select m.enroll, b.month, round(sum(b.part), 2)
-    from (select c.sbu, t.month, t.target_crore / count(*) over (partition by t.enroll, t.month) as part
-            from public.mlr_targets t
-            join public.employees e on e.enroll = t.enroll and e.active and e.function_key = 'brand'
-            join public.mlr_cover c on c.enroll = t.enroll) b
-    where b.sbu = any (v_sbus)
-    group by b.month;
+    select m.enroll, mo.month, round(sum(k.target), 2)
+    from (select distinct t.month from public.mlr_targets t
+            join public.employees e on e.enroll = t.enroll and e.active and e.function_key = 'brand') mo
+    cross join lateral app.kpi_revenue_sbu(mo.month) k
+    -- Agro Feed has a different name in each list
+    where case k.sbu when 'AAFL' then 'AKIJ Agro Feed Ltd.' else k.sbu end = any (v_sbus) and k.target > 0
+    group by mo.month
+    having count(*) = cardinality(v_sbus);
+
+    select string_agg(to_char(x.month, 'Mon YYYY'), ', ' order by x.month) into v_bad
+    from (select distinct t.month from public.mlr_targets t
+            join public.employees e on e.enroll = t.enroll and e.active and e.function_key = 'brand') x
+    where not exists (select 1 from public.mlr_targets t where t.enroll = m.enroll and t.month = x.month);
+    if v_bad is not null then
+      raise exception 'My KPIs has no revenue target for every SBU of % in: %. Nothing was changed.', m.enroll, v_bad;
+    end if;
   end loop;
 end $$;
 
