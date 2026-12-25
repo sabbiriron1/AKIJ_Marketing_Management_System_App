@@ -196,7 +196,12 @@ begin
       array['Colleague', 'Rates the employee', 'refuse', $q$select public.kpi_assessment_save('<<E>>', '<<M>>', '{"quality":5,"ownership":5,"collaboration":5,"communication":5,"initiative":5}'::jsonb, null)::text$q$],
       -- an outsider
       array['Outsider', 'Reports a KPI', 'refuse', $q$select public.kpi_report_save('<<M>>', <<ENTRY>>)::text$q$],
-      array['Outsider', 'Reads KPI reports (how many they can see)', 'info', $q$select count(*)::text from public.kpi_reports$q$],
+      array['Outsider', 'Reads KPI reports', 'eq:0', $q$select count(*)::text from public.kpi_reports$q$],
+      array['Outsider', 'Reads KPIs', 'eq:0', $q$select count(*)::text from public.kpi_defs$q$],
+      array['Outsider', 'Reads targets', 'eq:0', $q$select count(*)::text from public.kpi_targets$q$],
+      array['Outsider', 'Reads approval requests', 'eq:0', $q$select count(*)::text from public.kpi_approvals$q$],
+      array['Outsider', 'Reads supervisor ratings', 'eq:0', $q$select count(*)::text from public.kpi_assessments$q$],
+      array['Outsider', 'Reads the revenue roles', 'eq:0', $q$select count(*)::text from public.kpi_revenue_roles$q$],
       array['Outsider', 'Approves the employee''s request', 'eq:0', $q$select public.kpi_approval_decide(array['<<AID>>'], 'approved', null)::text$q$],
       -- the supervisor
       array['Supervisor', 'Reads the employee''s report', 'eq:1', $q$select count(*)::text from public.kpi_reports where enroll = '<<E>>'$q$],

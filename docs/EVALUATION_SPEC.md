@@ -248,3 +248,7 @@ Not moved from the sheet: the manager check picked from a list of people's own c
 ### First reporting month (added 25 December 2026)
 
 KPIs and targets start in December 2026, so nothing can be reported or sent for approval for an earlier month, by anyone, the System Admin included. The role test had shown that November 2026 was "the open month" until 27 December and accepted a report with no target. The first month is kept in `kpi_settings.first_month`; file: `supabase/kpi_first_month.sql`. Until 27 December the form shows December with a note saying when it opens.
+
+### KPI data is hidden from guests (added 25 December 2026)
+
+A company email address that is not on the team list signs in as a read-only guest with leadership access, so it could read every KPI report, target, approval request and rating. Now a guest reads none of them, nor the revenue roles and SBU mapping. People on the team list with oversight, leadership or admin access still read everything. The other MMS screens are unchanged. File: `supabase/kpi_hide_from_guests.sql`; the role test checks it with six "Outsider" steps.
