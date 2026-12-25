@@ -1963,8 +1963,11 @@
     const txt = String(raw).trim();
     if (!MEET_VERB.test(txt) || !MEET_NOUN.test(txt)) return null;
     let body = txt.replace(MEET_VERB, '');
-    const d = { title: '', date: '', time: '', hours: null, link: '', agenda: '', fns: [], people: [], who: '' };
+    const d = { title: '', date: '', time: '', hours: null, mode: '', link: '', room: '', place: '', agenda: '', fns: [], people: [], who: '' };
     const lk = /https?:\/\/\S+/i.exec(body); if (lk) { d.link = lk[0]; body = body.replace(lk[0], ' '); }
+    const md = /\b(offline|in[- ]person|face[- ]to[- ]face|online|virtual)\b/i.exec(body);
+    if (md) { d.mode = /online|virtual/i.test(md[1]) ? 'online' : 'offline'; body = body.replace(md[0], ' '); }
+    else if (d.link || /\b(zoom|google meet|gmeet|video call)\b/i.test(body)) d.mode = 'online';
     const w = /\bwith\s+(.+?)(?=\s+(?:on|at|for|from|tomorrow|today|next|this|coming|about|regarding|to discuss)\b|[.,;]?$)/i.exec(body);
     if (w) { d.who = w[1].trim(); body = body.replace(w[0], ' '); }
     const ab = /\b(?:about|regarding|to discuss|on the topic of)\s+(.+?)(?=\s+(?:on|at|for|tomorrow|today|next|this|coming)\b|$)/i.exec(body);
@@ -2019,7 +2022,11 @@
     }
     if (!d.time) { f.step = 'time'; return say('<p>What time does it start?</p>', { pose: 'listen', hold: 0, chips: ['10:00', '11:00', '12:00', '14:30', '15:00', '16:00'].map(x => ({ label: MEET.fmtTime(x), run: () => { d.time = x; meetNext(); } })) }); }
     if (d.hours == null) { f.step = 'hours'; return say('<p>How long will it run?</p>', { pose: 'listen', hold: 0, chips: [[.5, '30 min'], [1, '1 hour'], [1.5, '1½ hours'], [2, '2 hours']].map(x => ({ label: x[1], run: () => { d.hours = x[0]; meetNext(); } })) }); }
-    if (!d.link) { f.step = 'link'; return say('<p>Please paste the <b>meeting link</b>: a Google Meet (<i>https://meet.google.com/…</i>) or Zoom (<i>https://…zoom.us/j/…</i>) link.</p><p class="m-muted">Create the meeting in Google Meet or Zoom first, then copy its link here.</p>', { pose: 'listen', hold: 0 }); }
+    if (!d.mode && d.link) d.mode = 'online';
+    if (!d.mode) { f.step = 'mode'; return say('<p>Is it <b>online</b> or <b>offline</b>?</p>', { pose: 'listen', hold: 0, chips: [['online', '🎥 Online'], ['offline', '📍 Offline']].map(x => ({ label: x[1], run: () => { d.mode = x[0]; meetNext(); } })) }); }
+    if (d.mode === 'offline' && !d.room) { f.step = 'room'; return say('<p>Which <b>meeting room</b>?</p>', { pose: 'listen', hold: 0 }); }
+    if (d.mode === 'offline' && !d.place) { f.step = 'place'; return say('<p>And the <b>place</b>? e.g. the building and floor.</p>', { pose: 'listen', hold: 0 }); }
+    if (d.mode !== 'offline' && !d.link) { f.step = 'link'; return say('<p>Please paste the <b>meeting link</b>: a Google Meet (<i>https://meet.google.com/…</i>) or Zoom (<i>https://…zoom.us/j/…</i>) link.</p><p class="m-muted">Create the meeting in Google Meet or Zoom first, then copy its link here.</p>', { pose: 'listen', hold: 0 }); }
     if (MEET.signedIn() && !d.fns.length && !d.people.length) {
       f.step = 'who';
       return say(`<p>Who should be in the meeting? Type <b>names</b> and/or <b>functions</b>, separated by commas, e.g. <i>Brand, Creative, Rahim</i>.</p>${d.unknown && d.unknown.length ? `<p class="m-muted">I couldn't find: ${escH(d.unknown.join(', '))}.</p>` : ''}`,
@@ -2030,7 +2037,7 @@
     say(`<p>Here's the meeting — shall I ${n ? 'send the invites' : 'add it'}?</p><ul>
       <li><b>${escH(d.title)}</b>${d.agenda && d.agenda.trim().toLowerCase() !== d.title.trim().toLowerCase() ? ' — ' + escH(d.agenda) : ''}</li>
       <li>${escH(dayName(d.date))}, ${escH(fmtD(d.date))} · ${escH(MEET.fmtTime(d.time))}, ${escH(d.hours)}h${workingDay(d.date) ? '' : ' <span class="m-muted">(not a working day)</span>'}</li>
-      <li>🔗 ${escH(d.link)}</li>
+      <li>${d.mode === 'offline' ? '📍 ' + escH(MEET.whereText(d)) : '🔗 ' + escH(d.link)}</li>
       ${n ? `<li>👥 ${inviteeSummary(d)}: <b>${plural(n, 'person', 'people')}</b></li>` : MEET.signedIn() ? '' : '<li class="m-muted">Not signed in: it goes into this browser\'s calendar only.</li>'}</ul>`,
       { pose: 'think', hold: 0, chips: [{ label: n ? '📨 Send invites' : '➕ Add it', cls: 'solid', run: saveMeeting },
         { label: '👥 Change people', run: () => { d.fns = []; d.people = []; meetNext(); } }, { label: '🕒 Change time', run: () => { d.date = ''; d.time = ''; meetNext(); } },
@@ -2042,6 +2049,8 @@
     if (f.step === 'date') { const ds = parseDateQ(t); if (!ds) return say('I didn\'t catch the date. Try <i>tomorrow</i>, <i>next Sunday</i> or <i>24 Dec</i>.', { hold: 0 }); if (ds < today()) return say('That date has passed. Which day?', { hold: 0 }); d.date = ds; const tm = /\b(?:at\s+)?(\d{1,2}(?:[:.]\d{2})?\s*(?:am|pm)?)\b/i.exec(v.replace(/\b\d{1,2}(?:st|nd|rd|th)?\s+[a-z]{3}/i, '')); if (tm && /[:.]|am|pm/i.test(tm[1])) d.time = MEET.normTime(tm[1]) || d.time; return meetNext(); }
     if (f.step === 'time') { const tm = MEET.normTime(v.replace(/^at\s+/i, '')); if (!tm) return say('What time? e.g. <i>11am</i>, <i>2:30 pm</i> or <i>15:00</i>.', { hold: 0 }); d.time = tm; return meetNext(); }
     if (f.step === 'hours') { const m = /(\d+(?:\.\d+)?)\s*(min|minute|minutes|m)?\b/i.exec(v); let hv = m ? parseFloat(m[1]) : /half/.test(t) ? .5 : NaN; if (m && m[2]) hv = hv / 60; if (!(hv > 0 && hv <= 12)) return say('How long? e.g. <i>1 hour</i>, <i>90 min</i> or <i>0.5</i>.', { hold: 0 }); d.hours = Math.round(hv * 4) / 4 || .25; return meetNext(); }
+    if (f.step === 'mode') { if (/\b(offline|in person|face to face|office|room)\b/i.test(v)) d.mode = 'offline'; else if (/\b(online|virtual|zoom|meet)\b|https?:/i.test(v)) { d.mode = 'online'; const u = (/https?:\/\/\S+/i.exec(v) || [''])[0]; if (MEET.validLink(u)) d.link = u; } else return say('Please type <i>online</i> or <i>offline</i>.', { hold: 0 }); return meetNext(); }
+    if (f.step === 'room' || f.step === 'place') { if (!v) return say('Please type the ' + (f.step === 'room' ? 'meeting room' : 'place') + '. 🙂', { hold: 0 }); d[f.step] = v.slice(0, f.step === 'room' ? 120 : 200); return meetNext(); }
     if (f.step === 'link') { const lk = (/https?:\/\/\S+/i.exec(v) || [''])[0].replace(/[).,;]+$/, ''); if (!MEET.validLink(lk)) return say('That doesn\'t look like a Google Meet or Zoom link. 🤔 It should start with <i>https://meet.google.com/</i> or <i>https://…zoom.us/</i>. Please paste it again.', { pose: 'concern', hold: 0 }); d.link = lk; return meetNext(); }
     if (f.step === 'who') {
       const a = parseAttendees(v);
@@ -2058,7 +2067,7 @@
   async function saveMeeting() {
     const f = S.flow; if (!f || f.name !== 'meet') return; S.flow = null;
     const d = f.data;
-    const r = await MEET.create({ title: d.title, date: d.date, time: d.time, hours: d.hours, link: d.link, agenda: d.agenda, fns: d.fns, people: d.people });
+    const r = await MEET.create({ title: d.title, date: d.date, time: d.time, hours: d.hours, mode: d.mode, link: d.link, room: d.room, place: d.place, agenda: d.agenda, fns: d.fns, people: d.people });
     if (!r.ok) { S.flow = f; return say('I couldn\'t set it up: ' + escH(r.error || 'unknown error'), { pose: 'concern', chips: [{ label: 'Try again', run: saveMeeting }, { label: '📋 Open the form', run: () => { S.flow = null; MEET.open(d); } }] }); }
     pose('happy', 3000);
     say(r.count ? `📨 Invites sent to <b>${plural(r.count, 'person', 'people')}</b> for <b>${escH(d.title)}</b>, ${escH(fmtD(d.date))} at ${escH(MEET.fmtTime(d.time))}. It's in your calendar too, and theirs. I'll let you know as people reply.` : `✅ <b>${escH(d.title)}</b> is in your calendar for ${escH(fmtD(d.date))} at ${escH(MEET.fmtTime(d.time))}.`,
@@ -2069,7 +2078,7 @@
     const td = today(), list = MEET.meetings().filter(m => m.date >= td && !m.cancelled).slice(0, 8);
     const pend = MEET.pending();
     if (!list.length) return say('You have no upcoming meetings. 📭', { pose: 'happy', chips: [{ label: '🎥 Call a meeting', run: () => startMeeting({}) }] });
-    const rows = list.map(m => `<li><b>${escH(dayName(m.date).slice(0, 3))} ${escH(fmtD(m.date))}, ${escH(MEET.fmtTime(m.time))}</b> — ${escH(m.title)}${m.myStatus === 'invited' ? ' <span class="m-muted">(not answered)</span>' : m.mine ? ' <span class="m-muted">(you organised)</span>' : ''}${m.link ? ` · <a href="${escH(m.link)}" target="_blank" rel="noopener">Join</a>` : ''}</li>`);
+    const rows = list.map(m => `<li><b>${escH(dayName(m.date).slice(0, 3))} ${escH(fmtD(m.date))}, ${escH(MEET.fmtTime(m.time))}</b> — ${escH(m.title)}${m.myStatus === 'invited' ? ' <span class="m-muted">(not answered)</span>' : m.mine ? ' <span class="m-muted">(you organised)</span>' : ''}${m.link ? ` · <a href="${escH(m.link)}" target="_blank" rel="noopener">Join</a>` : m.mode === 'offline' ? ' · 📍 ' + escH(MEET.whereText(m)) : ''}</li>`);
     const chips = pend.slice(0, 2).reduce((a, x) => a.concat([{ label: '✅ Accept “' + x.title.slice(0, 24) + '”', run: () => MEET.respond(x.id, 'accepted') }, { label: '❌ Decline', run: () => MEET.respond(x.id, 'declined') }]), []);
     return ans(`<p>🎥 Your upcoming meetings:</p><ul>${rows.join('')}</ul>${pend.length ? `<p>${plural(pend.length, 'invite')} waiting for your reply.</p>` : ''}`,
       { pose: 'talk', chips: chips.concat([{ label: '📋 Meetings page', run: () => go('meetings') }, { label: '🎥 Call a meeting', run: () => startMeeting({}) }]) });
@@ -2923,7 +2932,7 @@
     const ib = a.ib;
     if (meetOn()) {
       const mt = MEET.meetings().filter(m => m.date === ds && !m.cancelled && m.myStatus !== 'declined');
-      if (mt.length) rows.push('🎥 Meetings today: ' + mt.map(m => `<b>${escH(MEET.fmtTime(m.time))}</b> ${escH(m.title)}${m.link ? ` (<a href="${escH(m.link)}" target="_blank" rel="noopener">join</a>)` : ''}`).join(', '));
+      if (mt.length) rows.push('🎥 Meetings today: ' + mt.map(m => `<b>${escH(MEET.fmtTime(m.time))}</b> ${escH(m.title)}${m.link ? ` (<a href="${escH(m.link)}" target="_blank" rel="noopener">join</a>)` : m.mode === 'offline' ? ' (📍 ' + escH(MEET.whereText(m)) + ')' : ''}`).join(', '));
       if (ib.meet) { rows.push(`📩 <b>${plural(ib.meet, 'meeting invite')}</b> waiting for your reply`); chips.push({ label: '🎥 My meetings', run: showMeetings }); }
     }
     if (ib.evid) { rows.push(`📎 <b>${plural(ib.evid, 'request')}</b> to add evidence to done work`); chips.push({ label: '📎 Add evidence', run: showMyEvRequests, cls: 'solid' }); }

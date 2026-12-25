@@ -201,9 +201,9 @@ Brand Custodians (offline gate), Digital and PR report each month's marketing-le
 
 ## Meetings
 
-Anyone signed in can call a meeting (Planning → Meetings, the bell's Meetings tab, or by asking MAYA "call a meeting") with whole functions and/or individual people. Every meeting needs a Google Meet or Zoom link. Each invited person is notified and the meeting goes straight into their calendar with its time and a Join link; they accept or decline (declining takes it off their calendar), and the organiser can cancel it for everyone.
+Anyone signed in can call a meeting (Planning → Meetings, the bell's Meetings tab, or by asking MAYA "call a meeting") with whole functions and/or individual people. An online meeting needs a Google Meet or Zoom link; an offline one needs its meeting room and place. Each invited person is notified and the meeting goes straight into their calendar with its time and a Join link; they accept or decline (declining takes it off their calendar), and the organiser can cancel it for everyone.
 
-1. SQL Editor: run `supabase/meetings.sql` (safe to re-run). It adds the `meeting_invites` table, its rules, the `meeting_respond` and `meeting_cancel` functions and live notifications.
+1. SQL Editor: run `supabase/meetings.sql` (safe to re-run; run it again to add offline meetings to an older database). It adds the `meeting_invites` table, its rules, the `meeting_respond` and `meeting_cancel` functions and live notifications.
 2. Deploy the site with `meetings.js` next to `index.html` (the page loads it).
 
 ## Evidence requests (MAYA team performance)

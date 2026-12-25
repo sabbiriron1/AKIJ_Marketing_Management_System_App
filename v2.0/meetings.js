@@ -4,7 +4,7 @@
    people. Built on the task-order mechanism: one row per invited person in
    public.meeting_invites (supabase/meetings.sql), live notifications through
    the bell, and the meeting lands in each person's own calendar with its
-   time and Google Meet / Zoom link. Invitees accept or decline; the organiser
+   time and its Google Meet / Zoom link (online) or room and place (offline). Invitees accept or decline; the organiser
    can cancel. Without sign-in, a meeting goes into this browser's calendar only.
    ========================================================================= */
 (function () {
@@ -17,6 +17,7 @@
   const ownCal = () => !on() || cloud.viewing === cloud.me.name;
   const LINK_RE = /^https:\/\/(meet\.google\.com\/|([a-z0-9-]+\.)*zoom\.us\/)\S+$/i;
   const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+  const ALL = 'ALL';
   function validLink(s) { return LINK_RE.test(String(s || '').trim()); }
   function linkKind(s) { return /zoom\.us/i.test(s) ? 'Zoom' : 'Google Meet'; }
   function normTime(s) {
@@ -29,6 +30,8 @@
   }
   function fmtTime(t) { if (!t) return ''; const [h, m] = t.split(':').map(Number); return ((h % 12) || 12) + ':' + String(m).padStart(2, '0') + (h < 12 ? ' am' : ' pm'); }
   function endTime(t, hours) { if (!t) return ''; const [h, m] = t.split(':').map(Number); const e = h * 60 + m + Math.round((Number(hours) || 1) * 60); return String(Math.floor(e / 60) % 24).padStart(2, '0') + ':' + String(e % 60).padStart(2, '0'); }
+  function whereText(m) { return [m.room, m.place].filter(Boolean).join(', '); }
+  function modeOf(m) { return m.mode === 'offline' ? 'offline' : 'online'; }
   function joinBtn(link, small) { return link ? `<a class="btn ${small ? 'sm ' : ''}primary" href="${esc(link)}" target="_blank" rel="noopener">${icon('send', 14)}<span>Join ${esc(linkKind(link))}</span></a>` : ''; }
 
   /* ---------- people you can invite ---------- */
@@ -51,8 +54,8 @@
       id: uid('cal'), createdOn: todayISO(), timeline: 'single', date: m.date, endDate: '', frequency: 'once', weekdays: [],
       monthlyMode: 'day', lastDays: '', period: '', activity: m.title, objective: '', details: m.agenda || '', evidence: '',
       owner: on() ? cloud.me.name : ((state.profile && state.profile.name) || ''), signoff: '', status: 'not_started',
-      category: 'Repetitive', hours: Number(m.hours) || 1, statusOverrides: {},
-      meetingId: m.meetingId, meetLink: m.link, meetTime: m.time, meetOrganizer: m.organizer || '', meetAttendees: m.attendees || []
+      category: 'Innovative', hours: Number(m.hours) || 1, statusOverrides: {},
+      meetingId: m.meetingId, meetMode: modeOf(m), meetLink: m.link || '', meetRoom: m.room || '', meetPlace: m.place || '', meetTime: m.time, meetOrganizer: m.organizer || '', meetAttendees: m.attendees || []
     }, extra || {});
   }
   /* bring this person's calendar in line with their invites: add new ones, drop declined / cancelled ones */
@@ -65,11 +68,13 @@
         const i = cal.findIndex(c => c.meetInviteId === x.id);
         const live = x.status === 'invited' || x.status === 'accepted';
         if (live && i === -1 && x.meet_date >= lo) {
-          cal.push(calItem({ meetingId: x.meeting_id, title: x.title, date: x.meet_date, time: x.meet_time, hours: x.hours, link: x.link, agenda: x.agenda, organizer: nameOfEnroll(x.from_enroll), attendees: x.attendees }, { meetInviteId: x.id, assignedBy: nameOfEnroll(x.from_enroll) }));
+          cal.push(calItem({ meetingId: x.meeting_id, title: x.title, date: x.meet_date, time: x.meet_time, hours: x.hours, mode: x.mode, link: x.link, room: x.room, place: x.place, agenda: x.agenda, organizer: nameOfEnroll(x.from_enroll), attendees: x.attendees }, { meetInviteId: x.id, assignedBy: nameOfEnroll(x.from_enroll) }));
           changed = true;
         } else if (!live && i !== -1 && (cal[i].status || 'not_started') !== 'done') { cal.splice(i, 1); changed = true; }
       }
     });
+    /* meetings count as Innovative work; upcoming ones saved earlier as Repetitive are corrected */
+    cal.forEach(c => { if (c.meetingId && c.category !== 'Innovative' && c.date >= todayISO() && (c.status || 'not_started') !== 'done') { c.category = 'Innovative'; changed = true; } });
     /* meetings I organised and then cancelled */
     const cancelled = {};
     MEET.list.forEach(x => { if (x.from_enroll === me && x.status === 'cancelled') cancelled[x.meeting_id] = true; });
@@ -114,13 +119,13 @@
   function meetings() {
     const me = meEnroll(), by = {};
     if (on()) MEET.list.forEach(x => {
-      const m = by[x.meeting_id] || (by[x.meeting_id] = { id: x.meeting_id, title: x.title, date: x.meet_date, time: x.meet_time, hours: Number(x.hours), link: x.link, agenda: x.agenda, organizer: x.from_enroll, mine: x.from_enroll === me, attendees: x.attendees || [], rows: [] });
+      const m = by[x.meeting_id] || (by[x.meeting_id] = { id: x.meeting_id, title: x.title, date: x.meet_date, time: x.meet_time, hours: Number(x.hours), mode: modeOf(x), link: x.link, room: x.room, place: x.place, agenda: x.agenda, organizer: x.from_enroll, mine: x.from_enroll === me, attendees: x.attendees || [], rows: [] });
       m.rows.push(x);
     });
     /* meetings only in my calendar: organised without sign-in, or by me (rows hold the invitees) */
     (state.calendar || []).forEach(c => {
       if (!c.meetingId || by[c.meetingId]) return;
-      by[c.meetingId] = { id: c.meetingId, title: c.activity, date: c.date, time: c.meetTime, hours: Number(c.hours), link: c.meetLink, agenda: c.details, organizer: me, mine: !c.meetInviteId, attendees: c.meetAttendees || [], rows: [], localOnly: true };
+      by[c.meetingId] = { id: c.meetingId, title: c.activity, date: c.date, time: c.meetTime, hours: Number(c.hours), mode: c.meetMode === 'offline' ? 'offline' : 'online', link: c.meetLink, room: c.meetRoom, place: c.meetPlace, agenda: c.details, organizer: me, mine: !c.meetInviteId, attendees: c.meetAttendees || [], rows: [], localOnly: true };
     });
     return Object.keys(by).map(k => by[k]).map(m => {
       const mineRow = m.rows.find(x => x.to_enroll === me);
@@ -150,9 +155,10 @@
       if (m.mine) act += `<button type="button" class="btn sm danger-hover" data-action="meet-cancel" data-id="${esc(m.id)}">Cancel meeting</button>`;
     }
     return `<tr class="order-row">
-      <td><div class="cell-title">🎥 ${esc(m.title)}</div>
+      <td><div class="cell-title">${m.mode === 'offline' ? '📍' : '🎥'} ${esc(m.title)}</div>
         ${m.agenda ? `<div class="cell-sub">${esc(m.agenda)}</div>` : ''}
         <div class="cell-sub">${m.mine ? 'Organised by you' : 'Organiser: ' + esc(nameOfEnroll(m.organizer))}${m.link ? ` · <a href="${esc(m.link)}" target="_blank" rel="noopener">${esc(m.link)}</a>` : ''}</div>
+        ${m.mode === 'offline' ? `<div class="cell-sub">Room: <b>${esc(m.room)}</b> · Place: <b>${esc(m.place)}</b></div>` : ''}
         ${rsvpHtml(m)}${m.localOnly && !on() ? '<div class="cell-sub">Saved in this browser only — sign in to invite people.</div>' : ''}</td>
       <td class="nowrap"><b>${esc(fmtDate(m.date))}</b><div class="cell-sub">${esc(fmtTime(m.time))}${m.time ? '–' + esc(fmtTime(endTime(m.time, m.hours))) : ''} · ${esc(m.hours)}h</div></td>
       <td>${st[0] ? badge(st[0], st[1]) : ''}</td>
@@ -173,8 +179,9 @@
   };
   /* a line under a calendar activity that is a meeting */
   window.meetLine = function (c) {
-    if (!c || !c.meetLink) return '';
-    return `<div class="cell-sub">🎥 ${esc(fmtTime(c.meetTime))}${c.meetTime ? '–' + esc(fmtTime(endTime(c.meetTime, c.hours))) : ''}${c.meetOrganizer ? ' · organiser ' + esc(c.meetOrganizer) : ''} · <a href="${esc(c.meetLink)}" target="_blank" rel="noopener">Join ${esc(linkKind(c.meetLink))}</a></div>`;
+    if (!c || !(c.meetLink || c.meetMode === 'offline')) return '';
+    const off = c.meetMode === 'offline';
+    return `<div class="cell-sub">${off ? '📍' : '🎥'} ${esc(fmtTime(c.meetTime))}${c.meetTime ? '–' + esc(fmtTime(endTime(c.meetTime, c.hours))) : ''}${c.meetOrganizer ? ' · organiser ' + esc(c.meetOrganizer) : ''} · ${off ? esc(whereText({ room: c.meetRoom, place: c.meetPlace })) : `<a href="${esc(c.meetLink)}" target="_blank" rel="noopener">Join ${esc(linkKind(c.meetLink))}</a>`}</div>`;
   };
 
   /* ---------- the Meetings page ---------- */
@@ -185,7 +192,7 @@
     const tb = (id, label, n) => `<button type="button" class="tab${tab === id ? ' active' : ''}" data-action="meet-tab" data-tab="${id}">${esc(label)}${n ? ' (' + n + ')' : ''}</button>`;
     const list = tab === 'past' ? past : tab === 'cancelled' ? gone : up;
     const waiting = pending().length;
-    return `${pageHead('Home', 'Meetings', 'Call a meeting with whole functions or individual people. Everyone invited is notified, and the meeting goes into their calendar with its Google Meet or Zoom link.',
+    return `${pageHead('Home', 'Meetings', 'Call a meeting with whole functions or individual people. Everyone invited is notified, and the meeting goes into their calendar with its online link, or its room and place.',
       `<button type="button" class="btn primary" data-action="meet-new">${icon('plus', 15)}<span>Call a meeting</span></button>`)}
       ${MEET.missing ? `<div class="access-banner">${icon('shield', 16)}<span>Meetings are not switched on in the database yet. The System Admin needs to run <b>supabase/meetings.sql</b> in Supabase.</span></div>` : ''}
       ${!on() ? `<div class="access-banner">${icon('users', 16)}<span>Not signed in: meetings are saved in this browser's calendar only. Sign in to invite people.</span></div>` : ''}
@@ -204,36 +211,102 @@
       { name: 'date', label: 'Date', type: 'date', required: true },
       { name: 'time', label: 'Start time', type: 'time', required: true },
       { name: 'hours', label: 'Duration (hours)', type: 'number', min: 0.25, max: 12, step: 0.25, required: true },
+      { name: 'mode', label: 'Online or offline', type: 'select', required: true, options: [{ value: 'online', label: 'Online' }, { value: 'offline', label: 'Offline' }] },
+      { name: 'room', label: 'Meeting room', required: true, placeholder: 'e.g. Conference Room 2' },
+      { name: 'place', label: 'Place', required: true, placeholder: 'e.g. Akij House, 5th floor' },
       { name: 'link', label: 'Meeting link (Google Meet or Zoom)', type: 'url', required: true, full: true, placeholder: 'https://meet.google.com/abc-defg-hij  or  https://zoom.us/j/123…', hint: 'Create the meeting in Google Meet or Zoom first, then paste its link here.' },
       { name: 'agenda', label: 'Agenda (optional)', type: 'textarea', rows: 2, full: true }
     ];
     if (on()) fields.push(
-      { name: 'fns', label: 'Whole function(s)', type: 'multi', full: true, placeholder: 'Type a function name, or open the list…',
-        options: fnList().map(k => ({ name: k, label: FN_KEYS[k], sub: people.filter(e => e.function_key === k).length + ' people' })), hint: 'Everyone in a chosen function is invited.' },
-      { name: 'people', label: 'And / or individual people', type: 'multi', full: true, placeholder: 'Type a name, or open the list…',
-        options: people.map(e => ({ name: e.enroll, label: e.name, chip: e.name, sub: e.designation || '', group: FN_KEYS[e.function_key] || e.function_key })), hint: 'Search by name, title or function. Pick as many as you need.' });
+      { name: 'fns', label: 'Function(s)', type: 'multi', full: true, placeholder: 'Choose All Functions, or one or more functions…',
+        options: [{ name: ALL, label: 'All Functions', sub: people.length + ' people' }].concat(fnList().map(k => ({ name: k, label: FN_KEYS[k], sub: people.filter(e => e.function_key === k).length + ' people' }))), hint: 'All Functions selects every employee. Choosing one or more functions shows only their employees below.' },
+      { name: 'people', label: 'Employees to invite', type: 'multi', full: true, placeholder: 'Type a name, or open the list…',
+        options: people.map(e => ({ name: e.enroll, label: e.name, chip: e.name, sub: e.designation || '', group: FN_KEYS[e.function_key] || e.function_key })), hint: 'Only the employees ticked here are invited.' });
+    /* functions handed over by MAYA mean the whole function: show them, with their people ticked */
     const fnsV = {}, ppV = {};
-    (pre.fns || []).forEach(k => { fnsV[k] = true; }); (pre.people || []).forEach(k => { ppV[k] = true; });
+    (pre.fns || []).forEach(k => { fnsV[k] = true; }); resolveInvitees(pre.fns, pre.people).forEach(e => { ppV[e.enroll] = true; });
     openFormModal({
       title: 'Call a meeting', size: on() ? 'lg' : '',
       subtitle: on() ? 'Anyone can call a meeting with anyone. Invitees are notified and it goes into their calendar.' : 'Not signed in: the meeting goes into this browser\'s calendar only.',
-      fields, values: { title: pre.title || '', date: pre.date || todayISO(), time: pre.time || '11:00', hours: pre.hours || 1, link: pre.link || '', agenda: pre.agenda || '', fns: fnsV, people: ppV },
+      fields, values: { title: pre.title || '', date: pre.date || todayISO(), time: pre.time || '11:00', hours: pre.hours || 1, mode: modeOf(pre), link: pre.link || '', room: pre.room || '', place: pre.place || '', agenda: pre.agenda || '', fns: fnsV, people: ppV },
       submitLabel: on() ? 'Send invites' : 'Add to my calendar',
       onSubmit(v) {
-        const fns = Object.keys(v.fns || {}).filter(k => v.fns[k]), ids = Object.keys(v.people || {}).filter(k => v.people[k]);
-        const err = check({ title: v.title, date: v.date, time: v.time, hours: v.hours, link: v.link, fns, people: ids });
+        const m = { title: v.title, date: v.date, time: v.time, hours: v.hours, mode: v.mode, link: v.link, room: v.room, place: v.place, agenda: v.agenda, fns: [], people: Object.keys(v.people || {}).filter(k => v.people[k]) };
+        const err = check(m);
         if (err) { toast(err, 'warning'); return false; }
-        create({ title: v.title, date: v.date, time: v.time, hours: v.hours, link: v.link, agenda: v.agenda, fns, people: ids });
+        create(m);
       }
     });
+    const form = document.getElementById('modalForm');
+    wireMode(form, fields);
+    if (on()) wirePeople(form, people);
+  }
+  /* Online asks for the link; Offline asks for the room and the place */
+  function wireMode(form, fields) {
+    const sel = form.elements.namedItem('mode');
+    const sync = () => {
+      const off = sel.value === 'offline';
+      [['link', !off], ['room', off], ['place', off]].forEach(([n, show]) => {
+        form.elements.namedItem(n).closest('.field').style.display = show ? '' : 'none';
+        fields.find(f => f.name === n).required = show;
+      });
+    };
+    sel.addEventListener('change', sync);
+    sync();
+  }
+  /* The function box narrows the employee list; All Functions ticks everybody */
+  function wirePeople(form, people) {
+    const fnBox = form.querySelector('[data-multi="f_fns"]'), ppBox = form.querySelector('[data-multi="f_people"]');
+    const F = multiReg.f_fns, P = multiReg.f_people;
+    const cb = (n, k) => form.elements.namedItem(n + '__' + k);
+    const fnOf = {}; people.forEach(e => { fnOf[e.enroll] = e.function_key; });
+    const bar = document.createElement('div');
+    bar.className = 'cell-sub';
+    bar.style.cssText = 'display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px';
+    ppBox.after(bar);
+    let wasAll = false;
+    const picked = () => fnList().filter(k => cb('fns', k).checked);
+    const shown = () => { const f = picked(); return people.filter(e => !f.length || f.indexOf(e.function_key) !== -1); };
+    P.max = 12;
+    P.show = o => { const f = picked(); return !f.length || f.indexOf(fnOf[o.name]) !== -1; };
+    const paint = () => {
+      const n = people.filter(e => cb('people', e.enroll).checked).length, s = shown(), left = s.filter(e => !cb('people', e.enroll).checked).length;
+      bar.innerHTML = `<span><b>${n}</b> ${n === 1 ? 'person' : 'people'} will be invited</span>` +
+        (picked().length && left ? `<button type="button" class="btn sm" data-pick-shown>Select all ${s.length} in the chosen function${picked().length > 1 ? 's' : ''}</button>` : '');
+    };
+    fnBox.addEventListener('multi-change', () => {
+      const all = cb('fns', ALL);
+      if (all.checked && !wasAll) {            /* All Functions just ticked: everybody, and no narrower choice */
+        fnList().forEach(k => { cb('fns', k).checked = false; });
+        people.forEach(e => { cb('people', e.enroll).checked = true; });
+      } else if (wasAll && (!all.checked || picked().length)) {   /* it was taken off, or a function was chosen instead */
+        all.checked = false;
+        people.forEach(e => { cb('people', e.enroll).checked = false; });
+      }
+      wasAll = all.checked;
+      F.redraw(); P.redraw(); paint();
+    });
+    ppBox.addEventListener('multi-change', () => {
+      if (wasAll && people.some(e => !cb('people', e.enroll).checked)) { wasAll = cb('fns', ALL).checked = false; F.redraw(); }
+      paint();
+    });
+    bar.addEventListener('click', e => {
+      if (!e.target.closest('[data-pick-shown]')) return;
+      shown().forEach(x => { cb('people', x.enroll).checked = true; });
+      P.redraw(); paint();
+    });
+    P.redraw(); paint();
   }
   function check(m) {
     if (!m.title || String(m.title).trim().length < 2) return 'Give the meeting a title.';
     if (!m.date) return 'Choose the date.';
     if (!normTime(m.time)) return 'Choose the start time.';
     const h = Number(m.hours); if (!(h > 0 && h <= 12)) return 'Duration must be between 15 minutes and 12 hours.';
-    if (!validLink(m.link)) return 'Paste a Google Meet (https://meet.google.com/…) or Zoom (https://…zoom.us/…) link.';
-    if (on() && !resolveInvitees(m.fns, m.people).length) return 'Choose at least one function or person to invite.';
+    if (modeOf(m) === 'offline') {
+      if (!String(m.room || '').trim()) return 'Enter the meeting room.';
+      if (!String(m.place || '').trim()) return 'Enter the place.';
+    } else if (!validLink(m.link)) return 'Paste a Google Meet (https://meet.google.com/…) or Zoom (https://…zoom.us/…) link.';
+    if (on() && !resolveInvitees(m.fns, m.people).length) return 'Choose at least one employee to invite.';
     return '';
   }
   /* create a meeting: invite rows for everyone + an entry in my own calendar.
@@ -241,14 +314,16 @@
   async function create(m) {
     const err = check(m);
     if (err) return { ok: false, error: err };
-    const meetingId = uid('meet'), time = normTime(m.time), hours = Math.round(Number(m.hours) * 4) / 4, link = String(m.link).trim(), title = String(m.title).trim().slice(0, 200);
+    const meetingId = uid('meet'), time = normTime(m.time), hours = Math.round(Number(m.hours) * 4) / 4, mode = modeOf(m), off = mode === 'offline', title = String(m.title).trim().slice(0, 200);
+    const link = off ? '' : String(m.link).trim(), room = off ? String(m.room).trim().slice(0, 120) : '', place = off ? String(m.place).trim().slice(0, 200) : '';
     const invitees = resolveInvitees(m.fns, m.people);
     const names = invitees.map(e => e.name);
     if (on()) {
-      const rows = invitees.map(e => ({ meeting_id: meetingId, from_enroll: cloud.me.enroll, to_enroll: e.enroll, title, link, meet_date: m.date, meet_time: time, hours, agenda: m.agenda || null, attendees: names }));
+      const where = off ? { mode, link: null, room, place } : { link };   /* the database fills in mode 'online' */
+      const rows = invitees.map(e => Object.assign({ meeting_id: meetingId, from_enroll: cloud.me.enroll, to_enroll: e.enroll, title, meet_date: m.date, meet_time: time, hours, agenda: m.agenda || null, attendees: names }, where));
       let r;
       try { r = await cloud.sb.from('meeting_invites').insert(rows).select('id'); } catch (e) { r = { error: e }; }
-      if (r.error) { const msg = /meeting_invites|does not exist|schema cache/i.test(r.error.message || '') ? 'Meetings are not switched on yet: the System Admin needs to run supabase/meetings.sql.' : 'Could not send the invites: ' + (r.error.message || r.error); toast(msg, 'danger'); return { ok: false, error: msg }; }
+      if (r.error) { const msg = off && /'(mode|room|place)' column|column .*(mode|room|place)/i.test(r.error.message || '') ? 'Offline meetings are not switched on yet: the System Admin needs to run supabase/meetings.sql again.' : /does not exist|schema cache/i.test(r.error.message || '') ? 'Meetings are not switched on yet: the System Admin needs to run supabase/meetings.sql.' : 'Could not send the invites: ' + (r.error.message || r.error); toast(msg, 'danger'); return { ok: false, error: msg }; }
     }
     /* my own calendar: if I'm looking at someone else's, open mine first */
     if (on() && cloud.viewing !== cloud.me.name && typeof cloudOpenCalendar === 'function') {
@@ -256,7 +331,7 @@
       await cloudOpenCalendar(cloud.me.name);
     }
     state.calendar = state.calendar || [];
-    state.calendar.push(calItem({ meetingId, title, date: m.date, time, hours, link, agenda: m.agenda, organizer: on() ? cloud.me.name : '', attendees: names }));
+    state.calendar.push(calItem({ meetingId, title, date: m.date, time, hours, mode, link, room, place, agenda: m.agenda, organizer: on() ? cloud.me.name : '', attendees: names }));
     save();
     toast(on() ? 'Meeting invite sent to ' + (invitees.length > 1 ? invitees.length + ' people' : invitees[0].name) + '.' : 'Meeting added to your calendar.', 'success');
     const d = parseLocalDate(m.date); if (d) ui.calMonth = { year: d.getFullYear(), month: d.getMonth() };
@@ -305,6 +380,6 @@
     }
   }, true);
 
-  Object.assign(MEET, { create, open: callForm, validLink, normTime, fmtTime, check, load, meetings, pending, respond, cancel, invitable, resolveInvitees, signedIn: () => !!on() });
+  Object.assign(MEET, { whereText, create, open: callForm, validLink, normTime, fmtTime, check, load, meetings, pending, respond, cancel, invitable, resolveInvitees, signedIn: () => !!on() });
   if (typeof buildNav === 'function' && document.getElementById('nav') && document.getElementById('nav').children.length) buildNav();
 })();

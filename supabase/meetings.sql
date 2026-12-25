@@ -2,7 +2,7 @@
 -- Meetings (meetings.js). Anyone signed in can call a meeting with anyone:
 -- whole functions and/or individual people. Like task orders, there is one
 -- row per invited person; the rows of one meeting share a meeting_id.
--- Every meeting carries a Google Meet or Zoom link. The invite goes straight
+-- An online meeting carries a Google Meet or Zoom link; an offline one its room and place. The invite goes straight
 -- into the invited person's calendar; they accept or decline it, and the
 -- organiser can cancel it for everyone.
 -- Run after schema.sql. Safe to run more than once.
@@ -13,7 +13,7 @@ create table if not exists public.meeting_invites (
   from_enroll   text not null references public.employees(enroll),
   to_enroll     text not null references public.employees(enroll) on delete cascade,
   title         text not null check (char_length(trim(title)) between 2 and 200),
-  link          text not null check (link ~* '^https://(meet\.google\.com/|([a-z0-9-]+\.)*zoom\.us/)'),
+  link          text check (link ~* '^https://(meet\.google\.com/|([a-z0-9-]+\.)*zoom\.us/)'),
   meet_date     date not null,
   meet_time     text not null check (meet_time ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'),
   hours         numeric not null default 1 check (hours > 0 and hours <= 12),
@@ -24,6 +24,19 @@ create table if not exists public.meeting_invites (
   responded_at  timestamptz,
   unique (meeting_id, to_enroll)
 );
+-- Online or offline (added later, so existing databases get the columns too).
+-- Meetings saved before this are online: they all have a link.
+alter table public.meeting_invites add column if not exists mode  text not null default 'online';
+alter table public.meeting_invites add column if not exists room  text;
+alter table public.meeting_invites add column if not exists place text;
+alter table public.meeting_invites alter column link drop not null;
+alter table public.meeting_invites drop constraint if exists meeting_invites_where;
+alter table public.meeting_invites add constraint meeting_invites_where check (
+  (mode = 'online' and link is not null)
+  or (mode = 'offline' and link is null
+      and char_length(trim(coalesce(room, '')))  between 1 and 120
+      and char_length(trim(coalesce(place, ''))) between 1 and 200));
+
 create index if not exists meeting_invites_to   on public.meeting_invites (to_enroll, status);
 create index if not exists meeting_invites_from on public.meeting_invites (from_enroll);
 create index if not exists meeting_invites_mid  on public.meeting_invites (meeting_id);
@@ -81,6 +94,9 @@ begin
     alter publication supabase_realtime add table public.meeting_invites;
   end if;
 end $$;
+
+-- the web API picks up the new columns at once
+notify pgrst, 'reload schema';
 
 -- Check: the two rules are in place
 select policyname, cmd from pg_policies where tablename = 'meeting_invites' order by policyname;

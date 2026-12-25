@@ -7100,13 +7100,14 @@ function initMultis(form) {
       else { list.style.top = ''; list.style.bottom = (window.innerHeight - r.top + 4) + 'px'; }
     };
     const drawChips = () => {
-      const on = reg.opts.filter(isOn);
-      chips.innerHTML = on.map(o => `<span class="multi-chip">${esc(o.chip || o.label)}<button type="button" data-rm="${esc(o.name)}" aria-label="Remove ${esc(o.chip || o.label)}">×</button></span>`).join('') +
+      const on = reg.opts.filter(isOn), few = reg.max && on.length > reg.max ? on.slice(0, reg.max) : on;
+      chips.innerHTML = few.map(o => `<span class="multi-chip">${esc(o.chip || o.label)}<button type="button" data-rm="${esc(o.name)}" aria-label="Remove ${esc(o.chip || o.label)}">×</button></span>`).join('') +
+        (few.length < on.length ? `<span class="multi-chip" style="padding-right:10px">+${on.length - few.length} more</span>` : '') +
         (on.length > 1 ? `<button type="button" class="multi-clear" data-clear="1">Clear all</button>` : '');
     };
     const draw = () => {
       const q = inp.value.trim().toLowerCase();
-      items = reg.opts.filter(o => !q || (o.label + ' ' + (o.group || '') + ' ' + (o.sub || '')).toLowerCase().indexOf(q) !== -1);
+      items = reg.opts.filter(o => !reg.show || reg.show(o)).filter(o => !q || (o.label + ' ' + (o.group || '') + ' ' + (o.sub || '')).toLowerCase().indexOf(q) !== -1);
       if (idx >= items.length) idx = Math.max(0, items.length - 1);
       let html = '', group = null;
       items.forEach((o, i) => {
@@ -7121,7 +7122,10 @@ function initMultis(form) {
       if (a) { a.scrollIntoView({ block: 'nearest' }); inp.setAttribute('aria-activedescendant', a.id); }
     };
     const close = () => { list.hidden = true; inp.setAttribute('aria-expanded', 'false'); };
-    const toggle = i => { const o = items[i]; if (!o || !boxes[o.name]) return; boxes[o.name].checked = !boxes[o.name].checked; idx = i; drawChips(); draw(); };
+    /* a form can narrow the list (reg.show), cap the tags (reg.max), listen for 'multi-change' and redraw */
+    const changed = () => { drawChips(); box.dispatchEvent(new CustomEvent('multi-change')); };
+    reg.redraw = () => { drawChips(); if (!list.hidden) draw(); };
+    const toggle = i => { const o = items[i]; if (!o || !boxes[o.name]) return; boxes[o.name].checked = !boxes[o.name].checked; idx = i; changed(); draw(); };
     /* opens on click, typing or ↓, not on focus, so the window's first-field focus does not cover the boxes below */
     inp.addEventListener('mousedown', () => { if (list.hidden) { idx = 0; setTimeout(draw, 0); } });
     inp.addEventListener('input', () => { idx = 0; draw(); });
@@ -7130,7 +7134,7 @@ function initMultis(form) {
       else if (e.key === 'ArrowUp') { e.preventDefault(); idx = Math.max(0, idx - 1); draw(); }
       else if (e.key === 'Enter') { e.preventDefault(); if (!list.hidden) toggle(idx); }
       else if (e.key === 'Escape') { if (!list.hidden) { e.stopPropagation(); close(); } }
-      else if (e.key === 'Backspace' && !inp.value) { const on = reg.opts.filter(isOn).pop(); if (on) { boxes[on.name].checked = false; drawChips(); if (!list.hidden) draw(); } }
+      else if (e.key === 'Backspace' && !inp.value) { const on = reg.opts.filter(isOn).pop(); if (on) { boxes[on.name].checked = false; changed(); if (!list.hidden) draw(); } }
     });
     inp.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== inp) { inp.value = ''; close(); } }, 150));
     tog.addEventListener('mousedown', e => { e.preventDefault(); if (!list.hidden) { close(); return; } inp.focus(); draw(); });
@@ -7139,7 +7143,7 @@ function initMultis(form) {
       const rm = e.target.closest('[data-rm]');
       if (rm && boxes[rm.dataset.rm]) boxes[rm.dataset.rm].checked = false;
       if (e.target.closest('[data-clear]')) Object.values(boxes).forEach(c => { c.checked = false; });
-      drawChips(); if (!list.hidden) draw();
+      changed(); if (!list.hidden) draw();
     });
     const body = box.closest('.modal-body');
     if (body) body.addEventListener('scroll', () => { if (!list.hidden) place(); }, { passive: true });
@@ -11208,7 +11212,7 @@ function openCalendarDay(ds) {
     const curStatus = calStatusOn(c, ds);
     const col = calColor(c);
     return `<tr>
-      <td><div class="day-act-wrap"><span class="day-act-color" style="background:${col.border}"></span><div><div class="cell-title">${c.category === 'Innovative' ? '✦ ' : ''}${esc(c.activity)} ${objectiveBadge(c.objective)}</div>${c.period ? `<div class="cell-sub">${esc(c.period)}</div>` : ''}${c.details ? `<div class="cell-sub">${esc(c.details)}</div>` : ''}${c.kpi ? `<div class="cell-sub">KPI: ${esc(c.kpi)}</div>` : ''}${c.evidence ? `<div class="cell-sub">Evidence: ${linkify(c.evidence)}</div>` : c.noEvidence ? '<div class="cell-sub">No evidence needed</div>' : ''}${c.assignedBy && !c.meetLink ? `<div class="cell-sub">Assigned by ${esc(c.assignedBy)}</div>` : ''}${window.meetLine ? window.meetLine(c) : ''}</div></div></td>
+      <td><div class="day-act-wrap"><span class="day-act-color" style="background:${col.border}"></span><div><div class="cell-title">${c.category === 'Innovative' ? '✦ ' : ''}${esc(c.activity)} ${objectiveBadge(c.objective)}</div>${c.period ? `<div class="cell-sub">${esc(c.period)}</div>` : ''}${c.details ? `<div class="cell-sub">${esc(c.details)}</div>` : ''}${c.kpi ? `<div class="cell-sub">KPI: ${esc(c.kpi)}</div>` : ''}${c.evidence ? `<div class="cell-sub">Evidence: ${linkify(c.evidence)}</div>` : c.noEvidence ? '<div class="cell-sub">No evidence needed</div>' : ''}${c.assignedBy && !c.meetingId ? `<div class="cell-sub">Assigned by ${esc(c.assignedBy)}</div>` : ''}${window.meetLine ? window.meetLine(c) : ''}</div></div></td>
       <td class="nowrap">${categoryBadge(c)}</td>
       <td>${esc(frequencyTitle(c))}</td>
       <td class="nowrap">${c.hours != null ? esc(c.hours) + 'h' : '—'}</td>
@@ -11312,7 +11316,7 @@ function renderCalendar() {
         return `<div class="cal-undated-item" data-action="edit-calendar" data-id="${esc(c.id)}" title="Click to edit / assign a date">
           <span class="day-act-color" style="background:${col.border}"></span>
           <span class="badge ${periodTone(c.period)}">${esc(c.period || 'Cycle')}</span>
-          <span class="activity">${c.meetLink ? '🎥 ' : ''}${esc(c.activity)}</span>
+          <span class="activity">${c.meetMode === 'offline' ? '📍 ' : c.meetLink ? '🎥 ' : ''}${esc(c.activity)}</span>
           ${badge(st.label, st.tone)}
           ${icon('edit', 14)}
         </div>`;
@@ -11354,7 +11358,7 @@ function renderCalendar() {
       <td class="nowrap">${badge(frequencyTitle(c), freq.tone)}</td>
       <td class="nowrap">${c.hours != null ? esc(c.hours) + 'h' : '—'}</td>
       <td class="nowrap">${badge(c.period || 'General', periodTone(c.period))}</td>
-      <td><div class="day-act-wrap"><span class="day-act-color" style="background:${col.border}"></span><div><div class="cell-title">${c.category === 'Innovative' ? '✦ ' : ''}${esc(c.activity)}</div>${c.details ? `<div class="cell-sub">${esc(truncate(c.details, 90))}</div>` : ''}${c.assignedBy && !c.meetLink ? `<div class="cell-sub">Assigned by ${esc(c.assignedBy)}</div>` : ''}${window.meetLine ? window.meetLine(c) : ''}</div></div></td>
+      <td><div class="day-act-wrap"><span class="day-act-color" style="background:${col.border}"></span><div><div class="cell-title">${c.category === 'Innovative' ? '✦ ' : ''}${esc(c.activity)}</div>${c.details ? `<div class="cell-sub">${esc(truncate(c.details, 90))}</div>` : ''}${c.assignedBy && !c.meetingId ? `<div class="cell-sub">Assigned by ${esc(c.assignedBy)}</div>` : ''}${window.meetLine ? window.meetLine(c) : ''}</div></div></td>
       <td class="nowrap">${categoryBadge(c)}</td>
       <td>${objectiveBadge(c.objective) || '<span class="muted">—</span>'}</td>
       <td>${esc(c.owner || '—')}</td>
@@ -11515,7 +11519,7 @@ function renderTasks() {
       const col = calColor(c);
       const freq = FREQUENCY[c.frequency || 'once'] || { label: c.frequency || 'One-time', tone: 'neutral' };
       return `<tr>
-        <td><div class="day-act-wrap"><span class="day-act-color" style="background:${col.border}"></span><div class="cell-title">${c.category === 'Innovative' ? '✦ ' : ''}${c.meetLink ? '🎥 ' : ''}${esc(c.activity)}</div>${window.meetLine ? window.meetLine(c) : ''}</div></td>
+        <td><div class="day-act-wrap"><span class="day-act-color" style="background:${col.border}"></span><div class="cell-title">${c.category === 'Innovative' ? '✦ ' : ''}${c.meetMode === 'offline' ? '📍 ' : c.meetLink ? '🎥 ' : ''}${esc(c.activity)}</div>${window.meetLine ? window.meetLine(c) : ''}</div></td>
         <td class="nowrap">${badge(frequencyTitle(c), freq.tone)}</td>
         <td class="nowrap">${c.hours != null ? esc(c.hours) + 'h' : '—'}</td>
         <td>${esc(c.owner || '—')}</td>
@@ -13786,9 +13790,9 @@ const NAV = [
   { section: 'Home', items: [
     { view: 'architecture', label: 'System Architecture', icon: 'sparkle' },
     { view: 'dashboard', label: 'Control Tower', icon: 'dashboard' },
+    { view: 'cbdo', label: 'Office of the CBDO', icon: 'shield' },
     { view: 'org', label: 'People Management', icon: 'org' },
     { view: 'people', label: 'People Scorecard', icon: 'users' },
-    { view: 'cbdo', label: 'Office of the CBDO', icon: 'shield' },
     { view: 'myfn', label: 'My Function', icon: 'target' },
     { view: 'tasks', label: 'My Tasks', icon: 'check' },
     { view: 'calendar', label: 'Calendar', icon: 'calendar' },
