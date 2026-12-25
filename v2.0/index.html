@@ -12946,16 +12946,20 @@ const ARCH_LAYERS = {
   host: { c: '#7c3aed', label: 'Hosting and publishing' },
   data: { c: '#0891b2', label: 'Business figures' }
 };
-function archSystemSvg() {
-  const L = ARCH_LAYERS;
+/* boxes and moving links shared by the system diagrams; L = the layer colours */
+function archSysKit(L) {
+  let links = '', dots = '', n = 0;
   const box = (x, y, w, h, layer, t1, t2, extra) => `<g class="arch-sys-box" style="--c:${L[layer].c}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="14"/>
     <text x="${x + w / 2}" y="${y + (extra ? 28 : t2 ? h / 2 - 3 : h / 2 + 5)}" text-anchor="middle" class="s1">${esc(t1)}</text>${t2 ? `<text x="${x + w / 2}" y="${y + h / 2 + 15}" text-anchor="middle" class="s2">${esc(t2)}</text>` : ''}${extra || ''}</g>`;
-  let links = '', dots = '', n = 0;
   const flow = (d, layer, dur) => {
     const c = L[layer].c;
     links += `<path class="arch-sys-link" style="stroke:${c}" d="${d}"/>`;
     dots += `<circle r="4.2" style="fill:${c}"><animateMotion dur="${dur || 2.6}s" begin="-${(n++ * 0.45).toFixed(2)}s" repeatCount="indefinite" path="${d}"/></circle>`;
   };
+  return { box, flow, out: () => links + dots };
+}
+function archSystemSvg() {
+  const L = ARCH_LAYERS, { box, flow, out } = archSysKit(L);
   /* people -> app */
   const ppl = [['Employees', 'own calendar and tasks'], ['Team leads', 'assign and sign off'], ['Strategic Planning', 'runs and audits it'], ['CBDO and leadership', 'see every team'], ['System Admin', 'people and access']];
   let people = '';
@@ -12993,7 +12997,7 @@ function archSystemSvg() {
   flow('M1118 98 C 1118 150, 640 150, 562 170', 'host', 3.4);
   const col = (x, t) => `<text x="${x}" y="24" text-anchor="middle" class="arch-col">${esc(t)}</text>`;
   return `<svg class="arch-sys" viewBox="0 0 1180 460" role="img" aria-label="MMS system architecture: people use the web app; it signs them in, reads and writes the database under access rules, and receives live updates; it is published from GitHub through Vercel">
-    ${links}${dots}${people}${app}${auth}${db}${live}${notify}${figs}${gh}${vc}
+    ${out()}${people}${app}${auth}${db}${live}${notify}${figs}${gh}${vc}
     ${col(105, 'Who uses it')}${col(421, 'The app')}${col(775, 'Cloud (Supabase)')}${col(1065, 'Around it')}
   </svg>`;
 }
@@ -13093,8 +13097,8 @@ function archFlowRoutes(f) {
   });
   return { P, links };
 }
-function archFlowSvg() {
-  const f = archFlow(), R = archFlowRoutes(f);
+function archFlowSvg(sys) {
+  const f = sys === 'mlr' ? ARCH_MLR_FLOW : archFlow(), R = archFlowRoutes(f);
   let links = '', dots = '', nodes = '';
   R.links.forEach(l => {
     const c = archColor(f.steps[l.i].c);
@@ -13107,12 +13111,12 @@ function archFlowSvg() {
       <text x="${q.x}" y="${q.y - 3}" text-anchor="middle" class="s1">${esc(n.t)}</text><text x="${q.x}" y="${q.y + 15}" text-anchor="middle" class="s2">${esc(n.s || '')}</text></g>`;
   });
   const said = f.steps.map(st => (st.who ? st.who + ': ' : '') + st.t).join('; ');
-  return `<svg class="arch-flow" viewBox="0 0 1010 490" role="img" aria-label="How work moves through the MMS web app. ${esc(said)}">${links}${dots}${nodes}</svg>`;
+  return `<svg class="arch-flow" data-sys="${sys === 'mlr' ? 'mlr' : 'mms'}" viewBox="0 0 1010 490" role="img" aria-label="How work moves through ${sys === 'mlr' ? 'Marketing Led Revenue' : 'the MMS web app'}. ${esc(said)}">${links}${dots}${nodes}</svg>`;
 }
 function archFlowApply() {
   const svg = $('.arch-flow');
   if (!svg) return;
-  const f = archFlow(), sel = ARCH.flowSel || null, all = !sel;
+  const f = archFlowNow(), sel = ARCH.flowSel || null, all = !sel;
   $$('.arch-flow-link, .arch-flow-dot', svg).forEach(e => {
     const on = all || sel.steps.has(+e.dataset.step);
     e.classList.toggle('dim', !on);
@@ -13160,34 +13164,123 @@ function archFlowNode(k) {
   if (cur && cur.node === k) ARCH.flowSel = null;
   else {
     const steps = new Set();
-    archFlow().steps.forEach((st, i) => { if ((st.paths || []).some(pr => pr.includes(k))) steps.add(i); });
+    archFlowNow().steps.forEach((st, i) => { if ((st.paths || []).some(pr => pr.includes(k))) steps.add(i); });
     ARCH.flowSel = { steps, node: k };
   }
   archFlowApply();
 }
-function archSystemPop(view) {
+/* ---- Marketing Led Revenue: the same two pictures (how it is built, how a month's report moves) ---- */
+const ARCH_MLR_LAYERS = {
+  people: { c: '#7a879b', label: 'People' },
+  app: { c: '#2563eb', label: 'The Marketing Led Revenue page' },
+  db: { c: '#059669', label: 'Database and access rules' },
+  live: { c: '#db2777', label: 'Sign-off and notifications' },
+  data: { c: '#0891b2', label: 'Where the figures go' },
+  gate: { c: '#d97706', label: 'The formula' }
+};
+function archMlrSvg() {
+  const L = ARCH_MLR_LAYERS, { box, flow, out } = archSysKit(L);
+  const ppl = [['Brand Custodians', 'report the Offline gate'], ['Digital team', 'report the Digital gate'], ['PR and Media team', 'report PR revenue'], ['Supervisors', 'approve or send back'], ['System Admin', 'coverage and settings']];
+  let people = '';
+  ppl.forEach((p, i) => {
+    const y = 70 + i * 78;
+    people += box(16, y, 178, 54, 'people', p[0], p[1]);
+    flow(`M194 ${y + 27} C 240 ${y + 27}, 240 ${290}, 280 ${290}`, 'people', 3);
+  });
+  const mods = ['Reminder', 'Monthly report', 'Zone comparison', 'ROMI calculation', 'Brand registers', 'Sign-off', 'Status by SBU', 'Revenue KPI table', 'SBU coverage', 'Settings'];
+  const modHtml = mods.map((m, i) => {
+    const x = 298 + (i % 2) * 128, y = 112 + Math.floor(i / 2) * 64;
+    return `<g class="arch-sys-mod"><rect x="${x}" y="${y}" width="120" height="50" rx="10"/><text x="${x + 60}" y="${y + 30}" text-anchor="middle">${esc(m)}</text></g>`;
+  }).join('');
+  const app = `<g class="arch-sys-app" style="--c:${L.app.c}" data-action="arch-sys-view" data-view="flow" data-sys="mlr" role="button" tabindex="0" aria-label="See how a month's report moves through Marketing Led Revenue"><title>Tap to see how a month's report moves</title><rect x="280" y="56" width="282" height="390" rx="18"/>
+    <text x="421" y="82" text-anchor="middle" class="s1">Marketing Led Revenue</text><text x="421" y="100" text-anchor="middle" class="s2">a page inside the MMS web app</text>${modHtml}<text x="421" y="437" text-anchor="middle" class="s4">Tap to see how it works ›</text></g>`;
+  const lines = (x, y, arr, cls) => arr.map((t, i) => `<text x="${x}" y="${y + i * 18}" text-anchor="middle" class="${cls}">${esc(t)}</text>`).join('');
+  const rep = box(660, 56, 230, 142, 'db', 'Monthly reports', '', lines(775, 108, ['One per SBU, gate and month,', 'with activities and evidence links'], 's2') + lines(775, 156, ['Figures seen by the reporting team,', 'approvers, SP and management'], 's3'));
+  const reg = box(660, 226, 230, 104, 'db', 'Registers and set-up', '', lines(775, 278, ['Zones, campaigns, trade offers,', 'SBU coverage, monthly targets'], 's2'));
+  const so = box(660, 358, 230, 88, 'live', 'Sign-off and notifications', '', lines(775, 410, ['The supervisor is notified; the', 'decision goes back to the sender'], 's2'));
+  flow('M562 127 C 610 127, 610 127, 660 127', 'db', 2);
+  flow('M660 278 C 610 278, 610 278, 562 278', 'db', 2.2);
+  flow('M562 390 C 610 390, 610 390, 660 390', 'live', 2);
+  flow('M660 414 C 610 414, 610 414, 562 414', 'live', 2);
+  const kpi = box(966, 56, 198, 88, 'data', 'Revenue KPI', '', lines(1065, 108, ['each person\'s approved', 'revenue against target'], 's2'));
+  const mg = box(966, 176, 198, 88, 'data', 'Management view', '', lines(1065, 228, ['status, totals and ROMI', 'of every SBU'], 's2'));
+  const gs = box(966, 296, 198, 88, 'data', 'Google ROMI sheet', '', lines(1065, 348, ['reads the reports each hour', 'with a secret key'], 's2'));
+  flow('M890 100 L 966 100', 'data', 1.6);
+  flow('M890 127 C 930 127, 926 220, 966 220', 'data', 2);
+  flow('M890 160 C 926 160, 926 340, 966 340', 'data', 2.4);
+  /* the formula */
+  const pill = (x, w, layer, t1, t2) => box(x, 500, w, 58, layer, t1, t2);
+  const op = (x, t) => `<text x="${x}" y="536" text-anchor="middle" style="font-size:22px;font-weight:700;fill:var(--text-2)">${t}</text>`;
+  const formula = pill(16, 190, 'gate', 'Offline gate', 'Brand Custodians') + op(226, '+') + pill(246, 190, 'gate', 'Digital gate', 'Digital Management') + op(456, '+') + pill(476, 190, 'gate', 'PR', 'PR and Media') + op(686, '=') +
+    pill(706, 220, 'app', 'Marketing Led Revenue', 'approved figures only') + op(946, '÷') + pill(966, 198, 'data', 'Monthly target', 'gives the KPI %');
+  const col = (x, t) => `<text x="${x}" y="24" text-anchor="middle" class="arch-col">${esc(t)}</text>`;
+  return `<svg class="arch-sys" viewBox="0 0 1180 572" role="img" aria-label="Marketing Led Revenue system architecture: Brand Custodians, Digital and PR report each SBU's revenue; supervisors sign it off; reports are stored under access rules; approved figures feed each person's revenue KPI, the management view and the Google ROMI sheet. Marketing Led Revenue is Offline plus Digital plus PR.">
+    ${out()}${people}${app}${rep}${reg}${so}${kpi}${mg}${gs}${formula}
+    ${col(105, 'Who works on it')}${col(421, 'The page')}${col(775, 'Database (Supabase)')}${col(1065, 'Where it goes')}
+    <text x="16" y="486" class="arch-col">How the figure adds up</text>
+  </svg>`;
+}
+const ARCH_MLR_FLOW = {
+  nodes: [
+    { id: 'brand', t: 'Brand Custodians', s: 'Offline gate', c: '#d97706', col: 1, row: 1 },
+    { id: 'dig', t: 'Digital team', s: 'Digital gate', c: '#2563eb', col: 1, row: 2 },
+    { id: 'pr', t: 'PR and Media team', s: 'PR revenue', c: '#db2777', col: 1, row: 3 },
+    { id: 'admin', t: 'System Admin', s: 'sets it up', c: '#7a879b', col: 1, row: 4 },
+    { id: 'reg', t: 'Brand registers', s: 'zones, campaigns, offers', c: '', col: 2, row: 1 },
+    { id: 'form', t: 'Monthly report', s: 'one entry per SBU', c: '', col: 2, row: 2 },
+    { id: 'cal', t: 'Calendar reminder', s: '1st to 5th of the month', c: '', col: 2, row: 3 },
+    { id: 'cov', t: 'Coverage, settings', s: 'who covers which SBU', c: '', col: 2, row: 4 },
+    { id: 'calc', t: 'Offline calculation', s: 'revenue, cost and ROMI', c: '', col: 3, row: 1 },
+    { id: 'so', t: 'Sign-off', s: 'approve · revise · reject', c: '', col: 3, row: 2 },
+    { id: 'sum', t: 'Approved revenue', s: 'Offline + Digital + PR', c: '', col: 3, row: 3 },
+    { id: 'gs', t: 'Google ROMI sheet', s: 'refreshed every hour', c: '', col: 3, row: 4 },
+    { id: 'sup', t: 'Supervisor', s: 'checks and decides', c: '#0891b2', col: 4, row: 1 },
+    { id: 'mg', t: 'Management', s: 'sees every SBU', c: '#7c3aed', col: 4, row: 2 },
+    { id: 'kpi', t: 'Revenue KPI', s: 'approved against target', c: '', col: 4, row: 3 }
+  ],
+  steps: [
+    { c: '#7a879b', who: 'System Admin', t: 'Set up', d: 'The System Admin keeps the list of who covers which SBU, the credit % and the ROMI needed to call a result profitable. Coverage decides who may report an SBU and whose KPI it counts for.', paths: [['admin', 'cov'], ['cov', 'form']] },
+    { c: '#d97706', who: 'Brand Custodians', t: 'Keep the registers', d: 'Each brand keeps its zones, campaigns and trade offers in the Brand registers. The monthly report takes them from there, so only the expense of each has to be added.', paths: [['brand', 'reg'], ['reg', 'form']] },
+    { c: '#65a30d', who: 'The MMS', t: 'Remind', d: 'A Marketing Led Revenue activity sits in each reporter\u2019s calendar for the 1st to the 5th, and the report opens by itself at sign-in while an SBU is still open.', paths: [['cal', 'form']] },
+    { c: '#2563eb', who: 'Brand, Digital and PR', t: 'Report by the 5th', d: 'Each gate reports last month\u2019s revenue for every SBU it covers, with how it was traced and an evidence link. Later reports are accepted but marked late.', paths: [['brand', 'form'], ['dig', 'form'], ['pr', 'form']] },
+    { c: '#ea580c', who: 'The MMS', t: 'Work out the Offline gate', d: 'The chosen method (such as the zone comparison) gives an estimate. Offline revenue is the larger of that estimate and the revenue traced to campaigns; ROMI = (revenue × gross profit % − cost) ÷ cost. A direct entry is taken as given, without a ROMI.', paths: [['form', 'calc']] },
+    { c: '#0891b2', who: 'Supervisor', t: 'Sign off', d: 'The reporter\u2019s supervisor is notified, opens the report with its evidence, and approves it, asks for a revision or rejects it.', paths: [['form', 'so'], ['calc', 'so'], ['sup', 'so']] },
+    { c: '#dc2626', who: 'The reporter', t: 'Revise', d: 'A report sent back opens again with the supervisor\u2019s note. The reporter corrects it and sends the same SBUs again; the supervisor sees what changed.', paths: [['so', 'form']] },
+    { c: '#059669', who: 'The MMS', t: 'Add up', d: 'Only approved reports count. An SBU\u2019s Marketing Led Revenue is its Offline gate plus its Digital gate plus PR.', paths: [['so', 'sum']] },
+    { c: '#4f46e5', who: 'Every employee', t: 'Fill the KPI', d: 'Digital and PR count their own gate for their SBUs. Brand and every other function count the full total of the SBUs they cover. The sum is compared with the person\u2019s monthly target.', paths: [['sum', 'kpi']] },
+    { c: '#7c3aed', who: 'Management', t: 'See and decide', d: 'The Marketing Led Revenue page shows leadership and Strategic Planning who has reported, each SBU\u2019s approved total and the Offline ROMI.', paths: [['sum', 'mg']] },
+    { c: '#db2777', who: 'Google ROMI sheet', t: 'Feed the sheet', d: 'The detailed ROMI sheet reads the reports from the MMS every hour with a secret key. It only reads; nothing is written back.', paths: [['sum', 'gs']] }
+  ]
+};
+/* the flow of the pop-up that is open: the MMS's own, or Marketing Led Revenue's */
+function archFlowNow() { const s = $('.arch-flow'); return s && s.dataset.sys === 'mlr' ? ARCH_MLR_FLOW : archFlow(); }
+const ARCH_SYSTEMS = {
+  mms: { title: 'MMS system architecture', sub: 'How the Marketing Management System itself is built and how the work moves through it', layers: ARCH_LAYERS, svg: archSystemSvg, flow: archFlow, inside: 'Inside the MMS web app', move: 'how the work moves, live' },
+  mlr: { title: 'System Architecture of Marketing Led Revenue', sub: 'How Marketing Led Revenue is built and how a month\'s report becomes everyone\'s revenue KPI', layers: ARCH_MLR_LAYERS, svg: archMlrSvg, flow: () => ARCH_MLR_FLOW, inside: 'Inside Marketing Led Revenue', move: 'how a month\'s report moves, live' }
+};
+function archSystemPop(view, sys) {
   const root = $('#modalRoot');
   if (!root) return;
   ARCH.flowSel = null;
-  const L = ARCH_LAYERS;
+  const key = sys === 'mlr' ? 'mlr' : 'mms', S = ARCH_SYSTEMS[key], L = S.layers;
   const legend = Object.keys(L).map(k => `<span class="arch-sys-key"><i style="background:${L[k].c}"></i>${esc(L[k].label)}</span>`).join('');
   const chips = `<button type="button" class="arch-flow-chip all" style="--c:#475569" data-action="arch-flow-step" data-step="all" aria-pressed="true">All processes</button>` +
-    archFlow().steps.map((st, i) => `<button type="button" class="arch-flow-chip" style="--c:${archColor(st.c)}" data-action="arch-flow-step" data-step="${i}" aria-pressed="false"><b>${i + 1}</b>${esc(st.t)}</button>`).join('');
+    S.flow().steps.map((st, i) => `<button type="button" class="arch-flow-chip" style="--c:${archColor(st.c)}" data-action="arch-flow-step" data-step="${i}" aria-pressed="false"><b>${i + 1}</b>${esc(st.t)}</button>`).join('');
   root.innerHTML = `
     <div class="modal-overlay" data-modal-overlay>
       <div class="modal arch-sys-pop" role="dialog" aria-modal="true" aria-labelledby="arch-sys-t">
         <div class="modal-head">
-          <div><h2 id="arch-sys-t">MMS system architecture</h2><p>How the Marketing Management System itself is built and how the work moves through it</p></div>
+          <div><h2 id="arch-sys-t">${esc(S.title)}</h2><p>${esc(S.sub)}</p></div>
           <button type="button" class="icon-btn" data-action="close-modal" aria-label="Close">${icon('close', 18)}</button>
         </div>
         <div class="modal-body">
           <div class="arch-sys-legend">${legend}</div>
-          <div class="arch-sys-wrap">${archSystemSvg()}</div>
+          <div class="arch-sys-wrap">${S.svg()}</div>
           <section class="arch-flow-sec" id="arch-flow-sec" aria-labelledby="arch-flow-h">
-            <h3 id="arch-flow-h">Inside the MMS web app <span>how the work moves, live</span></h3>
+            <h3 id="arch-flow-h">${esc(S.inside)} <span>${esc(S.move)}</span></h3>
             <div class="arch-flow-steps">${chips}</div>
             <div class="arch-flow-cap"></div>
-            <div class="arch-sys-wrap">${archFlowSvg()}</div>
+            <div class="arch-sys-wrap">${archFlowSvg(key)}</div>
           </section>
         </div>
         <div class="modal-foot"><button type="button" class="btn" data-action="close-modal">Close</button></div>
@@ -13229,6 +13322,7 @@ function archPick(k) {
         </div>
         <div class="modal-foot">
           <button type="button" class="btn" data-action="close-modal">Close</button>
+          ${k === 'revenue' ? `<button type="button" class="btn" data-action="arch-system" data-sys="mlr">${icon('trophy', 15)}<span>System architecture</span></button>` : ''}
           <button type="button" class="btn primary" data-action="arch-figures" data-key="${k}">${icon('chart', 15)}<span>See the figures</span></button>
         </div>
       </div>
@@ -13243,7 +13337,8 @@ function archOverviewTab() {
   return `
     <div class="callout">${icon('target', 18)}<div><strong>Why this system exists.</strong> Marketing work is only worth doing if it builds revenue, market share or brand equity. In this system every activity, task order and sign-off is tagged to one of these three objectives, so the department can show exactly which work moved which result.</div></div>
     <div class="card arch-stage-card mt-16">${archEngineSvg()}
-      <div class="arch-stage-foot"><button type="button" class="btn sm" data-action="arch-system">${icon('settings', 15)}<span>MMS system architecture</span></button><span class="muted small">How the system itself is built: who uses it, the app, sign-in, the database, live updates and hosting.</span></div></div>
+      <div class="arch-stage-foot"><button type="button" class="btn sm" data-action="arch-system">${icon('settings', 15)}<span>MMS system architecture</span></button><span class="muted small">How the system itself is built: who uses it, the app, sign-in, the database, live updates and hosting.</span></div>
+      <div class="arch-stage-foot"><button type="button" class="btn sm" data-action="arch-system" data-sys="mlr">${icon('trophy', 15)}<span>System Architecture of Marketing Led Revenue</span></button><span class="muted small">How each SBU's revenue is reported, signed off and turned into the revenue KPI.</span></div></div>
     ${live ? `<p class="muted small mt-16">Live from everyone's calendars: ${live.Revenue.all + live['Market Share'].all + live['Brand Equity'].all} activities tagged to an objective${live.untagged ? ', ' + live.untagged + ' not tagged yet' : ''}. Untagged work counts only half in the scorecard's objective linkage. Tap an objective in the diagram for its explanation and its own count.</p>` : ''}`;
 }
 
@@ -13474,13 +13569,17 @@ function archPresent(on) {
 }
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && document.body.classList.contains('arch-present')) { document.body.classList.remove('arch-present'); if (ui.view === 'architecture') renderView(); } });
 document.addEventListener('keydown', e => {
-  if (ui.view !== 'architecture' || document.body.classList.contains('modal-open')) return;
+  if (ui.view !== 'architecture') return;
   const t = e.target;
+  if ((e.key === 'Enter' || e.key === ' ') && t && t.dataset && t.tagName.toLowerCase() === 'g' && (t.dataset.action === 'arch-sys-view' || t.dataset.action === 'arch-flow-node')) {
+    e.preventDefault();
+    if (t.dataset.action === 'arch-sys-view') archSystemPop(t.dataset.view, t.dataset.sys); else archFlowNode(t.dataset.node);
+    return;
+  }
+  if (document.body.classList.contains('modal-open')) return;
   if (t && (t.isContentEditable || /^(input|textarea|select)$/i.test(t.tagName) && t.type !== 'range')) return;
   if ((e.key === 'Enter' || e.key === ' ') && t && t.dataset && t.dataset.action === 'arch-pick' && t.tagName.toLowerCase() === 'g') { e.preventDefault(); archPick(t.dataset.key); return; }
   if ((e.key === 'Enter' || e.key === ' ') && t && t.dataset && t.dataset.action === 'arch-system' && t.tagName.toLowerCase() === 'g') { e.preventDefault(); archSystemPop(); return; }
-  if ((e.key === 'Enter' || e.key === ' ') && t && t.dataset && t.dataset.action === 'arch-sys-view' && t.tagName.toLowerCase() === 'g') { e.preventDefault(); archSystemPop(t.dataset.view); return; }
-  if ((e.key === 'Enter' || e.key === ' ') && t && t.dataset && t.dataset.action === 'arch-flow-node' && t.tagName.toLowerCase() === 'g') { e.preventDefault(); archFlowNode(t.dataset.node); return; }
   if (e.key === 'Escape' && document.body.classList.contains('arch-present')) { archPresent(false); return; }
   if (!document.body.classList.contains('arch-present') || (t && t.type === 'range')) return;
   if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
@@ -14548,8 +14647,8 @@ function handleAction(action, id, el) {
     case 'toggle-sidebar': $('#app').classList.toggle('sidebar-open'); return;
     case 'goto': goto(el.dataset.view); return;
     case 'arch-pick': archPick(el.dataset.key); return;
-    case 'arch-system': archSystemPop(); return;
-    case 'arch-sys-view': archSystemPop(el.dataset.view); return;
+    case 'arch-system': archSystemPop('', el.dataset.sys); return;
+    case 'arch-sys-view': archSystemPop(el.dataset.view, el.dataset.sys); return;
     case 'arch-flow-step': archFlowStep(el.dataset.step); return;
     case 'arch-flow-node': archFlowNode(el.dataset.node); return;
     case 'arch-figures':
