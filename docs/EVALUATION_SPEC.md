@@ -232,3 +232,19 @@ The first release is complete when:
 With KPI reports kept in the MMS, the System Admin can, without the Google Sheet: correct or delete a saved report (Admin → KPI Responses), set any person's KPIs, weights, monthly targets and revenue SBUs (Admin → Employee KPIs), and change who types, pairs, reviews and copies each SBU's revenue (Marketing-Led Revenue roles, on the KPI Responses page). A KPI removed from a person is switched off, not deleted, so old reports stay. File: `supabase/kpi_admin.sql`.
 
 Not moved from the sheet: the manager check picked from a list of people's own checks is kept as a plain field; the sheet's Summary, Calendar and Form tabs; and old (demo) reports.
+
+### Decisions taken on 25 December 2026
+
+- **Percent KPIs.** Typing `4` or `4%` both mean 4%. This is how the form already reads them.
+- **Calibration: build it in the app.** After a month is locked, Strategic Planning sees every team's supervisor ratings side by side and can change a rating with a written reason. Each change is logged. Not built yet.
+- **Freeze scores at lock.** When Strategic Planning locks a month, each person's score for that month is stored and shown from then on; reopening the month lets it be worked out again. Not built yet.
+- **Public holidays.** The System Admin keeps a holiday list in the app, and the 3-working-day deadlines skip those days as well as the weekend. Not built yet.
+- **Overdue reminders.** An approval or revision past its deadline gets a draft-email button addressed to whoever must act. Nothing is sent automatically. Not built yet.
+
+### Role test
+
+`supabase/tests/kpi_role_test.sql` acts as an ordinary employee, their supervisor, a colleague, a Strategic Planning member, a System Admin, an outsider and the revenue roles, by setting the signed-in email inside the database. It covers the reporting window, the past-month lock, approvals, ratings, the month lock, the revenue roll-up and the admin functions, then rolls everything back.
+
+### First reporting month (added 25 December 2026)
+
+KPIs and targets start in December 2026, so nothing can be reported or sent for approval for an earlier month, by anyone, the System Admin included. The role test had shown that November 2026 was "the open month" until 27 December and accepted a report with no target. The first month is kept in `kpi_settings.first_month`; file: `supabase/kpi_first_month.sql`. Until 27 December the form shows December with a note saying when it opens.

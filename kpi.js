@@ -18,7 +18,7 @@
     lock: { month: '', rows: null, busy: false, err: '' },  /* Strategic Planning: every report in a month, to lock or reopen */
     deleg: { rows: null, emps: null, busy: false, err: '' }, /* this approver's delegate, and the people to choose from */
     rev: { rows: null },                                    /* this person's reports sent back for correction (all months) */
-    cfg: { yearStart: 1, lockPrev: false, source: 'sheet', hasSource: false, openDay: 27, hasDay: false, loaded: false, setup: false, saving: false },   /* KPI settings: set by the System Admin */
+    cfg: { yearStart: 1, lockPrev: false, source: 'sheet', hasSource: false, openDay: 27, hasDay: false, firstMonth: '', loaded: false, setup: false, saving: false },   /* KPI settings: set by the System Admin */
     ts: { mode: 'month', key: '', fn: '', busy: false, err: '', rows: null, months: [] },   /* team scores: everyone this person may see */
     ms: { month: '', busy: false, err: '', loaded: false, appr: [], assess: null, team: [], cal: null, setup: false }, /* the full monthly score */
     adm: { rows: null, kpis: [], open: [], checks: [], busy: false, err: '', month: '', fn: '', emp: '', status: '', type: '', q: '' }
@@ -249,6 +249,7 @@
       const row = !r.error && r.data && r.data[0];
       K.cfg.setup = !row;   /* kpi_settings.sql has not been run yet: January start, nothing locked */
       if (row) { K.cfg.yearStart = +row.year_start || 1; K.cfg.lockPrev = !!row.lock_previous_month; K.cfg.hasSource = 'source' in row; K.cfg.source = row.source === 'mms' ? 'mms' : 'sheet'; K.cfg.hasDay = 'report_open_day' in row; K.cfg.openDay = +row.report_open_day || 27; }
+      K.cfg.firstMonth = row && row.first_month ? String(row.first_month).slice(0, 7) : '';   /* nothing is reported for a month before this one */
       K.cfg.loaded = true;
       refresh('kpi'); refresh('admin');
     });
@@ -259,15 +260,18 @@
   /* Reporting window: a month opens for reporting on the set day of that month and stays open until the day before the same
      day of the next month (27 Dec to 26 Jan for December). Without the setting, the month is the calendar month, as before. */
   const openMonth = () => { const t = todayDhaka(), cur = t.slice(0, 7); return !K.cfg.hasDay || +t.slice(8, 10) >= K.cfg.openDay ? cur : M.add(cur, -1); };
-  const monthClosed = m => !!m && K.cfg.lockPrev && !isSysAdmin() && m < openMonth();
+  const beforeStart = m => !!m && !!K.cfg.firstMonth && m < K.cfg.firstMonth;   /* before KPIs began: closed to everyone */
+  const monthClosed = m => beforeStart(m) || (!!m && K.cfg.lockPrev && !isSysAdmin() && m < openMonth());
   const monthNotOpen = m => !!m && K.cfg.hasDay && !isSysAdmin() && m > openMonth();
   /* the months this person may report now, out of the ones the source offers */
-  const reportMonths = list => { list = list || [];
+  const reportMonths = list => { list = (list || []).filter(x => !beforeStart(x.key));
     if (!K.cfg.hasDay || isSysAdmin()) return list;
     const o = openMonth(), ok = list.filter(x => x.key === o || (!K.cfg.lockPrev && x.key === M.add(o, -1)));
-    return ok.length ? ok : list.filter(x => x.key <= o).slice(0, 1); };
+    /* before the very first month opens, show that month: it cannot be sent yet, and the note above the form says when it opens */
+    return ok.length ? ok : beforeStart(o) ? list.filter(x => x.key === K.cfg.firstMonth) : list.filter(x => x.key <= o).slice(0, 1); };
   const openNote = () => { const cur = todayDhaka().slice(0, 7), o = openMonth();
-    return K.cfg.hasDay && o < cur ? 'Reporting for ' + mLabel(cur) + ' opens on ' + K.cfg.openDay + ' ' + mLabel(cur) + '. Until then, ' + mLabel(o) + ' is the month open for reporting.' : ''; };
+    if (!K.cfg.hasDay || o >= cur) return '';
+    return 'Reporting for ' + mLabel(cur) + ' opens on ' + K.cfg.openDay + ' ' + mLabel(cur) + '. ' + (beforeStart(o) ? 'KPI reporting starts with ' + mLabel(K.cfg.firstMonth) + ', so nothing can be reported until then.' : 'Until then, ' + mLabel(o) + ' is the month open for reporting.'); };
   const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   function cfgCard() {
     if (!isSysAdmin()) return '';
