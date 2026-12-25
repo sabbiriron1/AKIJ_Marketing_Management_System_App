@@ -1069,7 +1069,8 @@
     });
   }
   function captureSet() {
-    const S = K.set; if (!S.enroll || !$('#kpimSet')) return;
+    /* only when the cards on screen belong to the person being kept: after a switch they still show the previous person */
+    const S = K.set, box = $('#kpimSet'); if (!S.enroll || !box || box.dataset.enroll !== S.enroll) return;
     S.draft[S.enroll] = collectSet();
     S.meta[S.enroll] = { wing: ($('#kpimSetWing') || {}).value || '', sbu: ($('#kpimSetSbu') || {}).value || '' };
   }
@@ -1109,7 +1110,7 @@
         <div class="table-wrap flat"><table class="data-table kpim-adm"><thead><tr><th>Code</th><th class="kpim-kcol">KPI</th><th>UoM</th><th class="num">Weight</th>${S.data.months.map(m => `<th class="num">${esc(mLabel(m).replace(/ (\d{2})(\d{2})$/, ' $2'))}</th>`).join('')}</tr></thead><tbody>
         ${sheet.map(k => `<tr><td>${esc(k.code)}</td><td>${esc(k.name)}</td><td>${esc(k.uom)}</td><td class="num">${esc(pctTxt(k.wt))}</td>${S.data.months.map(m => `<td class="num">${esc(k.targets[m] || '—')}</td>`).join('')}</tr>`).join('')}
         </tbody></table></div></div>` : ''}
-      <div id="kpimSet">${rows.map((k, i) => setCard(k, i, S.data.months)).join('')}</div>
+      <div id="kpimSet" data-enroll="${esc(me.enroll)}">${rows.map((k, i) => setCard(k, i, S.data.months)).join('')}</div>
       <button type="button" class="btn" data-action="kpim-set-add">${icon('plus', 14)}<span>Add KPI</span></button>
       <div class="kpim-bar"><span class="${Math.round(total) === 100 ? 'kpim-muted' : 'kpim-req'}">Total weight: <b>${Math.round(total * 10) / 10}%</b>${Math.round(total) === 100 ? ' ✓' : ' – should add up to 100%'}</span>
         <button type="button" class="btn primary" data-action="kpim-set-save"${S.saving ? ' disabled' : ''}>${icon('check', 15)}<span>${S.saving ? (K.cfg.source === 'mms' ? 'Saving…' : 'Saving – about 30 seconds…') : (K.cfg.source === 'mms' ? 'Save KPIs' : 'Save and add to the app')}</span></button></div>`;
