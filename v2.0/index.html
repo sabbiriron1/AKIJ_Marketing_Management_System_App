@@ -1536,6 +1536,7 @@ html, body { overscroll-behavior-y: contain; }
     .access-banner { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; margin-bottom: 14px; border-radius: 10px;
       border: 1px solid color-mix(in srgb, #d97706 35%, transparent); background: color-mix(in srgb, #f59e0b 10%, transparent); font-size: 13px; }
     .access-banner .btn { margin-left: auto; }
+    .user-sup { max-width: 210px; }
     .user-email { min-width: 220px; padding: 6px 9px; font-size: 13px; }
     .save-state.danger { color: #b91c1c; }
     #topbarTitle { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
@@ -14896,6 +14897,7 @@ function handleChange(el) {
   if (change === 'user-email') { cloudUpdateUser(id, { email: el.value.trim().toLowerCase() || null }); return; }
   if (change === 'user-alt-email') { cloudUpdateUser(id, { alt_email: el.value.trim().toLowerCase() || null }); return; }
   if (change === 'user-fn') { cloudUpdateUser(id, { function_key: el.value }); return; }
+  if (change === 'user-sup') { userSetSupervisor(id, el.value); return; }
   if (change === 'user-role') { cloudUpdateUser(id, { role: el.value }); return; }
   if (change === 'user-joined') {
     const v = el.value || null, e = rosterBy('enroll', id);
@@ -29947,6 +29949,7 @@ async function cloudLoadAll() {
   ]);
   [ros, docs, ops].forEach(r => { if (r.error) throw r.error; });
   cloud.roster = ros.data || [];
+  syncSupervisors();
 
   /* fresh state from the built-in reference content, then the shared documents on top */
   const ui = (() => { try { return JSON.parse(localStorage.getItem(CLOUD_UI_KEY) || '{}'); } catch (e) { return {}; } })();
@@ -29989,7 +29992,7 @@ async function cloudOpenCalendar(name) {
   }
   const fresh = !cal;
   state.calendar = cal ? cal : clone((emp && emp.calendar) || []);
-  state.profile = clone(emp ? emp.profile : { name, designation: (e && e.designation) || '' });
+  state.profile = clone(emp ? emp.profile : { name, designation: (e && e.designation) || '', supervisor: (e && e.supervisor) || '' });
   state.settings.userName = name;
   cloud.viewing = name;
   /* a person's JD calendar is stored the first time they (or their lead) save */
@@ -31089,6 +31092,40 @@ function renderAccessBanner(view) {
 }
 
 /* ---- Users & Roles (System Admin) ---- */
+/* The person e reports to, when that name is an active person on the list. The database finds
+   approvers the same way: by name, active people only. */
+function supervisorOf(e) {
+  const k = normName(e && e.supervisor);
+  return k ? cloud.roster.find(x => x.active !== false && x.enroll !== e.enroll && normName(x.name) === k) || null : null;
+}
+/* The team list decides who reports to whom; the job profiles inside the app follow it, so the
+   Calendar's sign-off default and the profile pages show the same supervisor as the approvals. */
+function syncSupervisors() {
+  cloud.roster.forEach(e => {
+    const d = EMPLOYEE_DATA[e.name];
+    if (d && d.profile) d.profile.supervisor = e.supervisor || '';
+    if (state.profile && state.profile.name === e.name) state.profile.supervisor = e.supervisor || '';
+  });
+}
+function supervisorOptions(e) {
+  const list = cloud.roster.filter(x => x.active !== false && (!e || x.enroll !== e.enroll))
+    .slice().sort((a, b) => a.name.localeCompare(b.name)).map(x => ({ value: x.enroll, label: x.name }));
+  const old = e && e.supervisor && !supervisorOf(e) ? [{ value: '?', label: e.supervisor + ' (not an active person)' }] : [];
+  return [{ value: '', label: 'Not set' }].concat(old, list);
+}
+async function userSetSupervisor(enroll, supEnroll) {
+  const e = rosterBy('enroll', enroll);
+  if (!e || supEnroll === '?') { renderView(); return; }
+  const sup = supEnroll ? rosterBy('enroll', supEnroll) : null;
+  /* nobody may end up above their own supervisor: an overdue approval would go round in circles */
+  for (let x = sup, n = 0; x && n < 50; x = supervisorOf(x), n++) {
+    if (x.enroll === enroll) { toast('Not saved: ' + sup.name + ' already reports to ' + e.name + ', directly or through others.', 'warning'); renderView(); return; }
+  }
+  await cloudUpdateUser(enroll, { supervisor: sup ? sup.name : null });
+  if (enroll === cloud.me.enroll) cloud.me.supervisor = e.supervisor;   /* the signed-in person is kept apart from the list */
+  syncSupervisors();
+  perf.key = '';
+}
 function renderUsers() {
   if (!cloudSignedIn()) {
     return `${pageHead('System', 'Users & Roles', 'Who can sign in and what they can do.', '')}
@@ -31104,7 +31141,7 @@ function renderUsers() {
       <div class="table-wrap"><table class="data-table"><thead><tr><th scope="col">When</th><th scope="col">Who</th><th scope="col">Action</th><th scope="col">Table</th><th scope="col">Record</th></tr></thead><tbody>${rows || `<tr><td colspan="5">${emptyState('file', 'No changes yet', '')}</td></tr>`}</tbody></table></div>`;
   }
   const q = String(F('u_q') || '').toLowerCase(), fq = F('u_fn'), rq = F('u_role');
-  const list = cloud.roster.filter(e => (!fq || e.function_key === fq) && (!rq || (rq === 'noemail' ? !e.email : e.role === rq)) &&
+  const list = cloud.roster.filter(e => (!fq || e.function_key === fq) && (!rq || (rq === 'noemail' ? !e.email : rq === 'nosup' ? e.active && !supervisorOf(e) : e.role === rq)) &&
     (!q || [e.name, e.email, e.alt_email, e.enroll, e.designation].join(' ').toLowerCase().includes(q)));
   const withEmail = cloud.roster.filter(e => (e.email || e.alt_email) && e.active).length;
   const roleOpts = Object.keys(ROLE_LABELS).map(k => ({ value: k, label: ROLE_LABELS[k] }));
@@ -31114,6 +31151,7 @@ function renderUsers() {
       <td><input class="input user-email" type="email" value="${esc(e.email || '')}" placeholder="name@akijresource.com" data-change="user-email" data-id="${esc(e.enroll)}" aria-label="Work email for ${esc(e.name)}"></td>
       <td>${inlineSelect('user-fn', e.enroll, fnOpts, e.function_key)}</td>
       <td>${inlineSelect('user-role', e.enroll, roleOpts, e.role)}</td>
+      <td>${inlineSelect('user-sup', e.enroll, supervisorOptions(e), (supervisorOf(e) || {}).enroll || (e.supervisor ? '?' : ''), 'user-sup', `aria-label="Supervisor of ${esc(e.name)}"`)}${supervisorOf(e) || !e.active ? '' : `<div class="cell-sub">${e.supervisor ? 'not an active person: choose another' : 'nobody approves their work yet'}</div>`}</td>
       <td class="nowrap"><input class="input" type="date" value="${esc(e.joined_on || '')}" data-change="user-joined" data-id="${esc(e.enroll)}" aria-label="Start day in the app for ${esc(e.name)}" title="Scorecard counts from this day. Set it later for someone who signed in but was on leave."><div class="cell-sub">${e.joined_on ? 'scored from this day' : 'set at first sign-in'}</div></td>
       <td class="nowrap"><label class="check-field"><input type="checkbox" data-change="user-active" data-id="${esc(e.enroll)}" ${e.active ? 'checked' : ''}${e.enroll === cloud.me.enroll ? ' disabled' : ''}><span>Active</span></label></td>
     </tr>`).join('');
@@ -31126,9 +31164,10 @@ function renderUsers() {
       ${kpiCard('shield', 'green', 'Oversight & admin', cloud.roster.filter(e => e.role === 'oversight' || e.role === 'admin').length, 'Strategic Planning')}
     </div>
     <div class="card mt-16">
-      <div class="toolbar">${searchInput('u_q', 'Search name, email, ID…')}${filterSelect('u_fn', fnOpts, 'All functions')}${filterSelect('u_role', roleOpts.concat([{ value: 'noemail', label: 'No email yet' }]), 'All roles')}</div>
-      <div class="table-wrap flat"><table class="data-table"><thead><tr><th scope="col">Person</th><th scope="col">Company email</th><th scope="col">Function</th><th scope="col">Role</th><th scope="col">Start day</th><th scope="col">Status</th></tr></thead><tbody>${rows || `<tr><td colspan="6">${emptyState('users', 'No one matches', '')}</td></tr>`}</tbody></table></div>
+      <div class="toolbar">${searchInput('u_q', 'Search name, email, ID…')}${filterSelect('u_fn', fnOpts, 'All functions')}${filterSelect('u_role', roleOpts.concat([{ value: 'noemail', label: 'No email yet' }, { value: 'nosup', label: 'No supervisor' }]), 'All roles')}</div>
+      <div class="table-wrap flat"><table class="data-table"><thead><tr><th scope="col">Person</th><th scope="col">Company email</th><th scope="col">Function</th><th scope="col">Role</th><th scope="col">Supervisor</th><th scope="col">Start day</th><th scope="col">Status</th></tr></thead><tbody>${rows || `<tr><td colspan="7">${emptyState('users', 'No one matches', '')}</td></tr>`}</tbody></table></div>
     </div>
+    <div class="callout mt-16">${icon('users', 18)}<div><strong>Supervisor.</strong> Approves the person's KPI reports, leave, movement and revenue reports, rates them each month and can send them tasks. With no supervisor, leave and movement come to the System Admin, and KPI reports to Strategic Planning and the System Admin. A change applies to new requests; those already sent stay with the person who received them. The Organogram is separate and does not change this.</div></div>
     <div class="callout mt-16">${icon('calendar', 18)}<div><strong>Start day.</strong> Set automatically on a person's first sign-in; the People Scorecard counts nothing before it. If someone signed in but then went on leave, move their start day to the day they are back at work — nothing before the new day is due or overdue. Every change is kept in the audit log.</div></div>`;
 }
 async function cloudLoadAudit() {
@@ -31168,13 +31207,15 @@ function cloudAddUserForm() {
       { name: 'email', label: 'Company email', type: 'email', placeholder: 'name@' + (COMPANY_DOMAINS()[0] || 'company.com') },
       { name: 'function_key', label: 'Function', type: 'select', required: true, options: Object.keys(FN_KEYS).concat([CBDO_KEY]).map(k => ({ value: k, label: FN_KEYS[k] })) },
       { name: 'role', label: 'Role', type: 'select', required: true, options: Object.keys(ROLE_LABELS).map(k => ({ value: k, label: ROLE_LABELS[k] })) },
+      { name: 'supervisor', label: 'Supervisor', type: 'select', options: supervisorOptions(null), hint: 'Approves their KPIs, leave and movement.' },
       { name: 'designation', label: 'Designation', type: 'text' }
     ],
-    values: { name: '', enroll: '', email: '', function_key: cloud.me.function_key, role: 'employee', designation: '' },
+    values: { name: '', enroll: '', email: '', function_key: cloud.me.function_key, role: 'employee', supervisor: '', designation: '' },
     submitLabel: 'Add person',
     onSubmit(v) {
       v.email = v.email ? v.email.trim().toLowerCase() : null;
       if (v.email && !isCompanyEmail(v.email)) { toast('Not added: ' + companyHint(), 'warning'); return false; }
+      v.supervisor = (rosterBy('enroll', v.supervisor) || {}).name || null;
       cloud.sb.from('employees').insert(v).select('*').then(r => {
         if (r.error) { toast('Not added: ' + r.error.message, 'danger'); return; }
         cloud.roster.push(r.data[0]);

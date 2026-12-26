@@ -95,14 +95,14 @@
   add('jobs', 'Start here', 'Common jobs: joiner, leaver, transfer', {
     v: 'users', who: 'System Admin',
     p: 'Complete checklists for changes in the team, so nothing is left half done.',
-    fig: [flow([['Users & Roles', '+ Person: name, ID, email, function, role', 'p'], ['Supervisor', 'Recorded in the database', 'a'], ['Organogram', 'Add or fill the position', 'p'], ['Employee KPIs', 'KPIs, weights, monthly targets', 'v'], ['First sign-in', 'Start day is set by itself', 'g']], 'A new joiner, in order.')],
+    fig: [flow([['Users & Roles', '+ Person: name, ID, email, function, role', 'p'], ['Supervisor', 'Choose who approves their work', 'a'], ['Organogram', 'Add or fill the position', 'p'], ['Employee KPIs', 'KPIs, weights, monthly targets', 'v'], ['First sign-in', 'Start day is set by itself', 'g']], 'A new joiner, in order.')],
     steps: ['**Joiner:** Users & Roles → **+ Person**. Then Admin Panel → Organogram → add them or fill the vacant position. Then Employee KPIs → pick them → enter KPIs. For a brand or revenue role, also Marketing Led Revenue → **Edit coverage**.',
-      '**Supervisor:** there is no field for this on screen yet. It is the **supervisor** column of the **employees** table in Supabase, and must hold the supervisor’s full name as in Users & Roles. Until it is filled, leave and movement go to the System Admin, and KPI reports go to Strategic Planning and the System Admin.',
-      '**Leaver:** Users & Roles → untick **Active**. They lose access and their history stays. Then empty their box in the Organogram, and give their SBUs to someone else in **Edit coverage**.',
-      '**Transfer:** change the function (and role if needed), move their box in the Organogram, then review their KPIs.'],
-    ex: ['Faruk joins the Digital team', ['Users & Roles → **+ Person**: Faruk (sample), ID 900001, his company email, function **Digital**, role **Employee**.', 'Organogram: open the vacant box “Digital Executive” and choose Faruk as the system user.', 'Employee KPIs: three KPIs with weights 50, 30 and 20, which add up to 100%.', 'Tell him to open the site and use **Continue with Google** with his company account.']],
+      '**Supervisor:** choose them in **+ Person**, or later in the **Supervisor** column of Users & Roles. Until it is set, leave and movement go to the System Admin, and KPI reports go to Strategic Planning and the System Admin.',
+      '**Leaver:** Users & Roles → untick **Active**. They lose access and their history stays. If they supervised anyone, filter by **No supervisor** and give those people a new one. Then empty their box in the Organogram, and give their SBUs to someone else in **Edit coverage**.',
+      '**Transfer:** change the function and supervisor (and role if needed), move their box in the Organogram, then review their KPIs.'],
+    ex: ['Faruk joins the Digital team', ['Users & Roles → **+ Person**: Faruk (sample), ID 900001, his company email, function **Digital**, role **Employee**, supervisor **Samira**.', 'Organogram: open the vacant box “Digital Executive” and choose Faruk as the system user.', 'Employee KPIs: three KPIs with weights 50, 30 and 20, which add up to 100%.', 'Tell him to open the site and use **Continue with Google** with his company account.']],
     admin: ['Untick **Active** instead of looking for a delete button: scores, approvals and evidence must remain readable.'],
-    fix: [['The new person cannot sign in', 'Check the email spelling in Users & Roles, that **Active** is ticked, and that they use the company account, not a personal Gmail.'], ['A new person’s approvals come to me', 'No supervisor is recorded for them. See the Supervisor step above.']]
+    fix: [['The new person cannot sign in', 'Check the email spelling in Users & Roles, that **Active** is ticked, and that they use the company account, not a personal Gmail.'], ['A new person’s approvals come to me', 'No supervisor is set for them. Set one in Users & Roles → Supervisor.']]
   });
 
   add('arch', 'Home pages', 'System Architecture', {
@@ -135,7 +135,7 @@
     steps: ['Open the page and check **People scored**: people without done work are not scored yet.', 'Look for direct reports with a large gap between done and due.', 'Open the bell to handle sign-offs that wait for the CBDO.'],
     ex: ['Why is the department at 71.5?', ['24 of 30 people are scored. The figure combines their scores.', 'Samira has 9 of 16 activities done: a reminder to her helps more than any setting.']],
     admin: ['The page needs one active person with the function **Office of the CBDO** in Users & Roles.'],
-    fix: [['“No CBDO profile yet”', 'Add the CBDO in Users & Roles with the function Office of the CBDO.'], ['A direct report is missing', 'Their recorded supervisor is not the CBDO. See Common jobs → Supervisor.']]
+    fix: [['“No CBDO profile yet”', 'Add the CBDO in Users & Roles with the function Office of the CBDO.'], ['A direct report is missing', 'Set the CBDO as their supervisor in Users & Roles.']]
   });
 
   add('org', 'Home pages', 'People Management', {
@@ -390,7 +390,7 @@
       ['Undo also works with Ctrl+Z.', 'Drag a box **onto** another to put it under that box, or onto its left or right **edge** to put it beside it. Its team moves with it.', 'Drag a person from this list to add them.'])],
     steps: ['Press **Export** first, so you have a copy.', 'Drag boxes, or press **+ Add** and choose **Position** (a job) or **Unit** (a team).', 'For a person who uses the MMS, choose them under “Person who is a system user”, so their box opens their profile.', 'A vacant job: leave the person empty.'],
     ex: ['Nila moves to Digital', ['Drag Nila’s box onto **Unit: Digital**.', 'In Users & Roles change her function to **Digital**: the chart does not do that for you.']],
-    admin: ['The organogram is a picture of the structure. It does not change roles, functions or who approves whose work.'],
+    admin: ['The organogram is a picture of the structure. It does not change roles, functions or who approves whose work: set the supervisor in Users & Roles.'],
     fix: [['Dropped in the wrong place', 'Press **Undo**.'], ['The whole chart is wrong after an import', 'Import the file you exported before.']]
   });
 
@@ -431,13 +431,13 @@
 
   add('users', 'Admin Panel', 'Users & Roles', {
     v: 'users', who: 'System Admin only',
-    p: 'Who can sign in, with which email, in which function and with which role. The second tab is the audit log.',
-    fig: [screen('Users & Roles', [{ n: 1, tabs: ['People & roles', 'Audit log'] }, { n: 2, bar: ['Search…', 'All functions', 'No email yet', '+Person'] }, { n: 3, table: ['Person', 'Company email', 'Function', 'Role', 'Start day', 'Status'], rows: [['Nila · 900002', 'nila@company', 'Digital', 'Employee', '1 Jan', '{g:Active}'], ['Faruk · 900001', '—', 'Digital', 'Employee', '—', '{g:Active}']] }],
-      ['The audit log shows the latest 200 changes: when, who, what.', 'The **No email yet** filter finds people who cannot sign in.', 'Change a field and it is saved at once. There is no Save button.'])],
-    steps: ['Find the person.', 'Change the email, function, role, start day or Active box.', 'Wait for the confirmation, then ask them to reload the page.'],
+    p: 'Who can sign in, with which email, in which function, with which role and under which supervisor. The second tab is the audit log.',
+    fig: [screen('Users & Roles', [{ n: 1, tabs: ['People & roles', 'Audit log'] }, { n: 2, bar: ['Search…', 'All functions', 'No email yet', '+Person'] }, { n: 3, table: ['Person', 'Company email', 'Function', 'Role', 'Supervisor', 'Start day', 'Status'], rows: [['Nila · 900002', 'nila@company', 'Digital', 'Employee', 'Samira', '1 Jan', '{g:Active}'], ['Faruk · 900001', '—', 'Digital', 'Employee', '{a:Not set}', '—', '{g:Active}']] }],
+      ['The audit log shows the latest 200 changes: when, who, what.', 'The filter **No email yet** finds people who cannot sign in; **No supervisor** finds people whose approvals have nobody to go to.', 'Change a field and it is saved at once. There is no Save button.'])],
+    steps: ['Find the person.', 'Change the email, function, role, supervisor, start day or Active box.', 'Wait for the confirmation, then ask them to reload the page.'],
     ex: ['Back from leave', ['Faruk first signed in on 2 January and then was away until the 14th.', 'Set his **Start day** to 15 January. Nothing before it counts as due or overdue.']],
-    admin: ['An email can belong to one person only, and outside addresses are refused.', 'You cannot switch off your own account.', 'Passwords: people reset their own with **Forgot password?**. You cannot see or set them.'],
-    fix: [['“Not added”', 'The Employee ID or email already exists, or the address is not a company address.'], ['Who changed this?', 'Open Audit log and look for the table and time.']]
+    admin: ['The **Supervisor** approves KPI reports, leave, movement and revenue reports, and gives the monthly rating. A change applies to new requests; those already sent stay with the person who received them.', 'An email can belong to one person only, and outside addresses are refused.', 'You cannot switch off your own account.', 'Passwords: people reset their own with **Forgot password?**. You cannot see or set them.'],
+    fix: [['“Not added”', 'The Employee ID or email already exists, or the address is not a company address.'], ['“…already reports to…”', 'Two people cannot supervise each other, directly or through others. Change the other person’s supervisor first.'], ['Who changed this?', 'Open Audit log and look for the table and time.']]
   });
 
   add('settings', 'Admin Panel', 'Settings', {
