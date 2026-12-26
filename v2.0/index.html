@@ -8971,9 +8971,10 @@ function renderAdminPanel() {
       ${link('settings', 'settings', 'Settings', 'account and appearance')}
       ${link('architecture', 'chart', 'System Architecture', 'objectives and the animated system')}
       ${link('org', 'org', 'People Management', 'the organogram and profiles')}
+      ${window.MANUAL ? link('admin/manual', 'file', 'Admin Manual', 'every section explained, with examples') : ''}
     </div>
-    ${renderTabs('admin', [{ id: 'process', label: 'Process Architecture' }, { id: 'org', label: 'Organogram' }].concat(window.KPIM ? [{ id: 'kpi', label: 'KPI Responses' }, { id: 'kpiset', label: 'Employee KPIs' }] : []).concat(window.TRACKER ? [{ id: 'tracker', label: 'Time Tracker' }] : []), tab)}
-    ${tab === 'tracker' && window.TRACKER ? window.TRACKER.renderAdmin() : tab === 'kpiset' && window.KPIM ? window.KPIM.renderKpiSetup() : tab === 'kpi' && window.KPIM ? window.KPIM.renderAdmin() : tab === 'org' ? renderAdminOrgTab() : renderAdminProcessTab()}`;
+    ${renderTabs('admin', [{ id: 'process', label: 'Process Architecture' }, { id: 'org', label: 'Organogram' }].concat(window.KPIM ? [{ id: 'kpi', label: 'KPI Responses' }, { id: 'kpiset', label: 'Employee KPIs' }] : []).concat(window.TRACKER ? [{ id: 'tracker', label: 'Time Tracker' }] : []).concat(window.MANUAL ? [{ id: 'manual', label: 'Manual' }] : []), tab)}
+    ${tab === 'manual' && window.MANUAL ? window.MANUAL.render() : tab === 'tracker' && window.TRACKER ? window.TRACKER.renderAdmin() : tab === 'kpiset' && window.KPIM ? window.KPIM.renderKpiSetup() : tab === 'kpi' && window.KPIM ? window.KPIM.renderAdmin() : tab === 'org' ? renderAdminOrgTab() : renderAdminProcessTab()}`;
 }
 /* Process Architecture: the system flow (drives the System Architecture animation) and the process register */
 function renderAdminProcessTab() {
@@ -31469,5 +31470,6 @@ if (document.readyState === 'loading') {
   <script src="kpi.js"></script>
   <script src="maya.js"></script>
   <script src="tracker.js"></script>
+  <script src="manual.js"></script>
 </body>
 </html>
