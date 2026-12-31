@@ -146,7 +146,7 @@ create or replace function app.allowed_domains() returns text[]
 language sql immutable as $$ select array[
   'akijresource.com', 'akijcement.com', 'akijessential.com', 'akijair.com',
   'akijagrofeed.com', 'akijlifecare.com', 'akijispat.com', 'akijlogistics.com',
-  'akijmediplex.com', 'akijce.com', 'akijlightengineering.com'
+  'akijmediplex.com', 'akijce.com', 'akijlightengineering.com', 'ibos.io'
 ] $$;
 
 create or replace function app.is_company_email(p text) returns boolean
@@ -255,9 +255,13 @@ language plpgsql security definer set search_path = public, app as $$
 begin
   new.email := nullif(lower(trim(new.email)), '');
   new.alt_email := nullif(lower(trim(new.alt_email)), '');
-  if (new.email is not null and not app.is_company_email(new.email))
-     or (new.alt_email is not null and not app.is_company_email(new.alt_email)) then
-    raise exception 'Only company addresses (%) can be registered', array_to_string(app.allowed_domains(), ', ');
+  -- The System Admin may register any address (no domain restriction);
+  -- everyone else is limited to the allowed company domains.
+  if not coalesce(app.my_role() = 'admin', false) then
+    if (new.email is not null and not app.is_company_email(new.email))
+       or (new.alt_email is not null and not app.is_company_email(new.alt_email)) then
+      raise exception 'Only company addresses (%) can be registered', array_to_string(app.allowed_domains(), ', ');
+    end if;
   end if;
   if new.email is not null and new.email = new.alt_email then
     raise exception 'The two sign-in addresses must be different';

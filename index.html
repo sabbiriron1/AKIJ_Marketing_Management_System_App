@@ -29114,7 +29114,7 @@ const MMS_CLOUD_CONFIG = {
   url: 'https://gvmklvgkkenjppmktxqt.supabase.co',  /* Supabase → Project Settings → API */
   anonKey: 'sb_publishable_al2Fn7MkelJol7A1J2MaWg_-NZI3poF',  /* publishable key — safe in a web page (row-level security protects the data); never put a secret / service_role key here */
   google: true,     /* "Continue with Google" — needs Google switched on in Supabase → Authentication → Providers */
-  allowedDomains: ['akijresource.com', 'akijcement.com', 'akijessential.com', 'akijair.com', 'akijagrofeed.com', 'akijlifecare.com', 'akijispat.com', 'akijlogistics.com', 'akijmediplex.com', 'akijce.com', 'akijlightengineering.com'],  /* AKIJ Resource and sister-company addresses may sign in (the database enforces the same list) */
+  allowedDomains: ['akijresource.com', 'akijcement.com', 'akijessential.com', 'akijair.com', 'akijagrofeed.com', 'akijlifecare.com', 'akijispat.com', 'akijlogistics.com', 'akijmediplex.com', 'akijce.com', 'akijlightengineering.com', 'ibos.io'],  /* AKIJ Resource and sister-company addresses may sign in (the database enforces the same list) */
   microsoft: false  /* true once Microsoft (Azure) sign-in is enabled in Supabase → Authentication → Providers */
 };
 const CLOUD_UI_KEY = 'akij_mms_cloud_ui';
@@ -29226,6 +29226,10 @@ const COMPANY_DOMAINS = () => (MMS_CLOUD_CONFIG.allowedDomains || []).map(d => S
 function isCompanyEmail(em) {
   const m = /^[^@\s]+@([^@\s]+\.[^@\s]+)$/.exec(String(em || '').trim().toLowerCase());
   return !!m && (!COMPANY_DOMAINS().length || COMPANY_DOMAINS().indexOf(m[1]) !== -1);
+}
+/* Any well-formed address, regardless of domain — used where the System Admin may set any email. */
+function isEmailFormat(em) {
+  return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(em || '').trim());
 }
 /* Short wording for the allowed domains: list one or two, otherwise name the group with an example */
 const companyDomainsText = () => { const d = COMPANY_DOMAINS(); return d.length <= 2 ? d.map(x => '@' + x).join(' or ') : 'AKIJ company (e.g. @' + d[0] + ', @' + d[1] + ')'; };
@@ -31078,7 +31082,7 @@ async function cloudUpdateUser(enroll, patch, quiet) {
   for (const k of ['email', 'alt_email']) {
     const v = patch[k];
     if (v === undefined || v === null) continue;
-    if (!isCompanyEmail(v)) { toast('Not saved: ' + companyHint(), 'warning'); renderView(); return; }
+    if (!isEmailFormat(v)) { toast('Not saved: enter a valid email address.', 'warning'); renderView(); return; }
     const other = k === 'email' ? e.alt_email : e.email;
     if (other && other.toLowerCase() === v) { toast('That address is already this person\'s other address.', 'warning'); renderView(); return; }
     const clash = cloud.roster.find(x => x.enroll !== enroll && [x.email, x.alt_email].some(y => y && y.toLowerCase() === v));
@@ -31115,7 +31119,7 @@ function cloudAddUserForm() {
     submitLabel: 'Add person',
     onSubmit(v) {
       v.email = v.email ? v.email.trim().toLowerCase() : null;
-      if (v.email && !isCompanyEmail(v.email)) { toast('Not added: ' + companyHint(), 'warning'); return false; }
+      if (v.email && !isEmailFormat(v.email)) { toast('Not added: enter a valid email address.', 'warning'); return false; }
       const det = {};
       PF_DETAILS.forEach(([k]) => { det[k] = v[k] || ''; delete v[k]; });
       const long = PF_DETAILS.find(([k]) => det[k].length > PF_DETAIL_MAX);
