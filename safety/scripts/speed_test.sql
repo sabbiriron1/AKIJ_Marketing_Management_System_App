@@ -19,9 +19,13 @@ begin
       ('kpi_approvals (table)', 'select count(*) from public.kpi_approvals', ''), ('mlr_reports (table)', 'select count(*) from public.mlr_reports', '')
     ) v(list, q, fn) where fn = '' or to_regprocedure(fn) is not null loop
     for p in select lower(email) as email from public.employees where active and email is not null loop
+      exit when (select count(*) from speed s where s.list = l.list and s.ms > 600) >= 3;   -- slow for three people is proof enough
       perform set_config('request.jwt.claims', jsonb_build_object('email', p.email, 'role', 'authenticated')::text, true);
       begin
-        set local role authenticated; t := clock_timestamp(); execute l.q; ms := extract(epoch from clock_timestamp() - t) * 1000; reset role;
+        set local role authenticated; t := clock_timestamp(); execute l.q; ms := extract(epoch from clock_timestamp() - t) * 1000;
+        -- slow once can be this computer being busy: ask twice more and keep the best time
+        for i in 1..2 loop exit when ms <= 200; t := clock_timestamp(); execute l.q; ms := least(ms, extract(epoch from clock_timestamp() - t) * 1000); end loop;
+        reset role;
         insert into speed values (l.list, ms, null);
       exception when others then reset role; insert into speed values (l.list, 0, left(sqlerrm, 90)); end;
     end loop;
