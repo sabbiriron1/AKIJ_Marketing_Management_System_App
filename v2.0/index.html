@@ -9747,10 +9747,10 @@ function renderAdminPanel() {
       ${link('settings', 'settings', 'Settings', 'account and appearance')}
       ${link('architecture', 'chart', 'System Architecture', 'objectives and the animated system')}
       ${link('org', 'org', 'People Management', 'the organogram and profiles')}
-      ${window.MANUAL ? link('admin/manual', 'file', 'Admin Manual', 'every section explained, with examples') : ''}
+      ${window.MANUAL ? (window.HEALTH ? link('admin/health', 'activity', 'Health', 'is the database well, last backup') : '') + link('admin/manual', 'file', 'Admin Manual', 'every section explained, with examples') : ''}
     </div>
-    ${renderTabs('admin', [{ id: 'process', label: 'Process Architecture' }, { id: 'org', label: 'Organogram' }, { id: 'access', label: 'Brand & SKU Access' }].concat(window.KPIM ? [{ id: 'kpi', label: 'KPI Responses' }, { id: 'kpiset', label: 'Employee KPIs' }] : []).concat(window.REQS && window.REQS.isEditor() ? [{ id: 'req', label: 'Request to submit' }] : []).concat(window.TRACKER ? [{ id: 'tracker', label: 'Time Tracker' }] : []).concat(window.MANUAL ? [{ id: 'manual', label: 'Manual' }] : []), tab)}
-    ${tab === 'manual' && window.MANUAL ? window.MANUAL.render() : tab === 'tracker' && window.TRACKER ? window.TRACKER.renderAdmin() : tab === 'kpiset' && window.KPIM ? window.KPIM.renderKpiSetup() : tab === 'kpi' && window.KPIM ? window.KPIM.renderAdmin() : tab === 'req' && window.REQS ? window.REQS.renderAdmin() : tab === 'org' ? renderAdminOrgTab() : tab === 'access' ? renderAdminAccess() : renderAdminProcessTab()}`;
+    ${renderTabs('admin', [{ id: 'process', label: 'Process Architecture' }, { id: 'org', label: 'Organogram' }, { id: 'access', label: 'Brand & SKU Access' }].concat(window.KPIM ? [{ id: 'kpi', label: 'KPI Responses' }, { id: 'kpiset', label: 'Employee KPIs' }] : []).concat(window.REQS && window.REQS.isEditor() ? [{ id: 'req', label: 'Request to submit' }] : []).concat(window.TRACKER ? [{ id: 'tracker', label: 'Time Tracker' }] : []).concat(window.HEALTH ? [{ id: 'health', label: 'Health' }] : []).concat(window.MANUAL ? [{ id: 'manual', label: 'Manual' }] : []), tab)}
+    ${tab === 'manual' && window.MANUAL ? window.MANUAL.render() : tab === 'health' && window.HEALTH ? window.HEALTH.render() : tab === 'tracker' && window.TRACKER ? window.TRACKER.renderAdmin() : tab === 'kpiset' && window.KPIM ? window.KPIM.renderKpiSetup() : tab === 'kpi' && window.KPIM ? window.KPIM.renderAdmin() : tab === 'req' && window.REQS ? window.REQS.renderAdmin() : tab === 'org' ? renderAdminOrgTab() : tab === 'access' ? renderAdminAccess() : renderAdminProcessTab()}`;
 }
 /* Process Architecture: the system flow (drives the System Architecture animation) and the process register */
 function renderAdminProcessTab() {
@@ -31427,6 +31427,7 @@ if (document.readyState === 'loading') {
   <script src="maya/learn.js"></script>
   <script src="maya.js"></script>
   <script src="tracker.js"></script>
+  <script src="health.js"></script>
   <script src="manual.js"></script>
   <script src="knowmms.js"></script>
 </body>

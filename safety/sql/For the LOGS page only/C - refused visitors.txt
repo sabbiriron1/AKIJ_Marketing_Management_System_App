@@ -1,0 +1,1 @@
+SELECT log_attributes['request.headers.cf_connecting_ip'] AS address, log_attributes['request.cf.country'] AS country, log_attributes['request.cf.asOrganization'] AS company, count(*) AS times FROM logs WHERE source = 'edge_logs' AND log_attributes['response.status_code'] = '401' GROUP BY address, country, company ORDER BY times DESC LIMIT 30

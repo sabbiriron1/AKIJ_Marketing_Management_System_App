@@ -1,0 +1,1 @@
+SELECT toStartOfHour(timestamp) AS hour, count(*) AS timeouts FROM logs WHERE source = 'postgres_logs' AND event_message LIKE '%statement timeout%' GROUP BY hour ORDER BY hour LIMIT 48

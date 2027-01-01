@@ -28,6 +28,7 @@
 !requests.js
 !guides/
 !tracker.js
+!health.js
 !manual.js
 !knowmms.js
 !maya.js

@@ -1,0 +1,1 @@
+SELECT log_attributes['response.status_code'] AS status, log_attributes['request.path'] AS path, count(*) AS times FROM logs WHERE source = 'edge_logs' AND log_attributes['response.status_code'] >= '400' GROUP BY status, path ORDER BY times DESC LIMIT 40
