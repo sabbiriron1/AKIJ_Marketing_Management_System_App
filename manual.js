@@ -82,7 +82,7 @@
     who: 'System Admin',
     p: 'The same few jobs come back every month. This is when to do them.',
     fig: [flow([['Every week', 'New joiners, leavers, problem reports, audit log', 'p'], ['Before day 27', 'Check every person has KPIs and targets', 'a'], ['Day 27', 'Marketing Led Revenue and KPIs of this month open', 'g'], ['Day 28', 'Marketing Led Revenue of Brand and PR is due', 'v'], ['To day 26', 'People report, supervisors approve', 'g'], ['After approval', 'Lock approved KPIs, check Team scores', 'n']], 'The KPI opening day is 27 unless you change it in KPI Responses → KPI settings.')],
-    steps: ['**Weekly:** ask MAYA “open reports”, and look through Users & Roles → Audit log.',
+    steps: ['**Every working day:** run **2 Daily Backup.bat** in the safety folder, then open the **Health** tab. See the chapter Daily backup and safety kit.', '**Weekly:** run **3 Test a Backup.bat**, ask MAYA “open reports”, and look through Users & Roles → Audit log.',
       '**By day 26:** open Employee KPIs. Everyone should have KPIs whose weights add up to 100%.',
       '**Day 27:** send everyone the month’s request from **Request to submit**.',
       '**Day 28:** open Marketing Led Revenue and look at “Who has reported”. Remind anyone still missing.',
@@ -246,6 +246,7 @@
     p: 'One-to-one and group messages between everyone on the team list. Messages arrive at once, with an unread number at the top of every page.',
     fig: [flow([['New chat', 'one person', 'p'], ['Or a group', 'two or more people and a name', 'p'], ['Write', 'Enter sends', 'a'], ['Seen', 'under your last message', 'g']])],
     steps: ['Press the chat button at the top, then **New chat**.', 'Tick one person for a private chat, or more to create a group.', 'In a group, **Members** shows who is in it. The person who runs the group renames it, adds and removes people.'],
+    ex: ['A group for one campaign', ['Nila presses **New chat**, ticks Faruk and Samira, and names the group “Dealer meet”.', 'She pastes the Drive link of the plan and presses Enter. Both see the unread number at the top of their page.', 'Tareq joins the work later, so Nila adds Tareq in **Members**.']],
     admin: ['Only the members of a chat can read it. The System Admin cannot open other people’s chats in MMS.', 'Someone switched off in Users & Roles loses chat at once. Their old messages stay in the chats they were in.', 'Files are shared as links. Nothing is uploaded into chat.'],
     fix: [['The chat button is missing', 'Run supabase/showcause_chat.sql in Supabase.']]
   });
@@ -469,6 +470,30 @@
     fix: [['Someone worked but has 0 hours', 'They did not sign in, or signed in with another account.'], ['The tab shows an error', '**supabase/session_tracker.sql** has not been run in Supabase.']]
   });
 
+  add('health', 'Admin Panel', 'Health tab', {
+    v: 'admin/health', who: 'System Admin only',
+    p: 'Shows whether the database is well: speed, size, waiting approvals, access rules and the last backup. Look here **once every working day**.',
+    fig: [screen('Admin Panel · Health', [{ n: 1, bar: ['+Check now'] }, { n: 2, note: '1 thing to watch · checked at 09:30' }, { n: 3, table: ['Check', 'Now', 'Result', 'What to do'], rows: [['KPI lines waiting for approval', '180', '{a:Watch}', 'SQL file 07 shows who has to approve'], ['Database size', '25 MB of 500 MB', '{g:Good}', 'Nothing'], ['Fast lists installed', 'Yes', '{g:Good}', 'Nothing'], ['Last backup', 'Today, 09:25', '{g:Good}', 'Nothing']] }],
+      ['**Check now** asks the database again.', 'The short answer: everything is well, something to watch, or a problem that needs you.', 'One line for each check. Problems come first, and the last column says what to do.']),
+      grid(['Check', 'Yellow', 'Red'], [['Database size', 'Above 350 MB', 'Above 450 MB'], ['A list takes, on average', 'More than 0.5 seconds', 'More than 1.5 seconds'], ['KPI lines waiting', 'More than 150', 'More than 400'], ['Last backup', 'Older than 3 days', 'Older than 7 days, or none'], ['Tables without access rules', '—', 'Any table']], 'When a line changes colour.')],
+    steps: ['Open Admin Panel → **Health** and press **Check now**.', 'All green: nothing to do.', '**Watch** (yellow): read the last column and do it this week.', '**Problem** (red): do what the last column says today. “SQL file 07” means the file that starts with 07 in the project folder **safety/sql**. Run it in Supabase → **SQL Editor**, never on the Logs page.', 'Press **Check now** again to see that the line has become green.'],
+    ex: ['Many approvals waiting', ['“KPI lines waiting for approval” is yellow with 180 lines.', 'You run SQL file 07. It shows that Tareq has 60 of them, so you remind Tareq.', 'Two days later the line is green.']],
+    admin: ['The speed lines show about the last day, not the whole past.', 'On KPI days look twice, in the morning and in the afternoon. Most people use the MMS then.'],
+    fix: [['“The health check is not installed yet”', 'Run **supabase/health_check.sql** once in the Supabase SQL Editor.'], ['“The check failed”', 'The database may be very busy. Wait a minute and press Check now again. If it fails again, open the guide book in the **safety** folder: “MMS is slow or shows timeout”.'], ['“Slow version found”', 'An older SQL file was run again. Run SQL file **08 FIX - fast lists again**.']]
+  });
+
+  add('backup', 'Admin Panel', 'Daily backup and safety kit', {
+    who: 'The admin who keeps the project folder on their computer',
+    p: 'The free Supabase plan makes **no backups**. You make them yourself with a double-click. The tools are in the **safety** folder of the project, not on this website.',
+    fig: [flow([['Every working day', '2 Daily Backup.bat, then the Health tab', 'g'], ['Every week', '3 Test a Backup.bat', 'p'], ['Every month', 'SQL files 06, 07 and 09', 'p'], ['Before a new feature', 'Drop its SQL file on 5 Speed Test.bat', 'a']], 'The safety routine.'),
+      grid(['File', 'What it does', 'Changes the live MMS'], [['1 First Time Setup', 'Saves the connection and the folder for the second copy', 'No'], ['2 Daily Backup', 'Copies all data and checks the copy', 'No'], ['3 Test a Backup', 'Opens a backup on your computer and counts every table', 'No'], ['4 Get Data Back', 'Makes a file that puts back deleted or old rows', 'Only when you run that file'], ['5 Speed Test', 'Tests speed and new SQL files on a copy', 'No'], ['6 Full Restore', 'Fills a new, empty project from a backup', 'No']]),
+      grid(['Place', 'Keep backups there', 'Why'], [['MMS Backups, in your Windows user folder', 'Yes', 'The first copy. The tool puts it there'], ['A USB disk', 'Yes', 'The second copy. Keep it in a locked place'], ['Another folder on the same disk', 'No', 'If the disk breaks, both copies are lost'], ['GitHub, email or a shared folder', 'No', 'Other people could read the staff data']], 'Where backups belong.')],
+    steps: ['**Once:** run **1 First Time Setup.bat** and type the database password. For the second copy give a folder on a **USB disk**.', '**Every working day:** run **2 Daily Backup.bat** and wait for the green words **BACKUP DONE**. It takes about 2 minutes. Then open the Health tab.', '**Every week:** run **3 Test a Backup.bat**. It must end with **THE BACKUP WORKS**.', '**Every month:** in the Supabase SQL Editor run SQL files **06** (size), **07** (waiting KPI lines) and **09** (access rules).', '**Before a new feature:** make a backup, then drop the new SQL file on **5 Speed Test.bat**. Use the file on the live MMS only if it ends with **PASSED**.'],
+    ex: ['Somebody deleted records by mistake', ['On Tuesday, twelve brand records are missing. Monday’s backup still has them.', 'You run **2 Daily Backup.bat**, then **4 Get Data Back.bat**. You choose Monday’s backup, the table **brands** and choice **1**.', 'You run the file it made in the SQL Editor. The first time it changes nothing and shows the number of rows before and after.', 'The numbers are right, so you change the last word from **rollback** to **commit** and run it again. The records are back.']],
+    admin: ['**Two copies on the same disk count as one.** If the computer breaks, both are lost. The second copy must be on another disk.', 'To change the second folder, run **1 First Time Setup.bat** again, then make a backup and check that it says “Second copy saved in” your USB disk.', 'Backups hold the data of every employee, and the files themselves have no password. Anyone who has the disk can read them.', 'The newest 30 backups are kept, and the first one of every month. In the second folder nothing is removed; clean it yourself.', 'Uploaded guide files are not in the backup.', 'The full book is **GUIDE BOOK.html** in the safety folder. It also has steps for a slow or broken site, and for a lost database.'],
+    fix: [['“password authentication failed”', 'The database password was changed. Run **1 First Time Setup.bat** again. The password can be reset in Supabase → Database → Settings; nobody is signed out of the MMS.'], ['The backup cannot connect', 'The office network may block it. Try a phone hotspot. Also check that the Supabase project is not paused.'], ['“The second copy was not saved”', 'The USB disk is not plugged in, or it has another drive letter. Plug it in and run the backup again, or run the setup again.'], ['“This backup is much smaller than the last one”', 'Check first that no data is missing in the MMS. Old backups are not removed in this case.']]
+  });
+
   add('users', 'Admin Panel', 'Users & Roles', {
     v: 'users', who: 'System Admin only',
     p: 'Who can sign in, with which email, in which function, with which role and under which supervisor. The second tab is the audit log. The **Employee ID (enroll)** is each person’s unique ID: their profile, supervisor, brands and picture are linked to it.',
@@ -497,6 +522,8 @@
     fig: [flow([['One person or everyone?', '', 'p'], ['One person', 'Role, function, Active, email', 'a'], ['Everyone', 'Reload with Ctrl+F5, then check the internet', 'a'], ['Still wrong', 'Note the page, time and exact message', 'r'], ['Technical help', 'With those three facts', 'n']]),
       grid(['Message', 'Usual cause', 'What to do'], [
         ['Not available for your role', 'Access', 'Users & Roles'],
+        ['Everything is slow, or “timeout”', 'The database is busy', 'Health tab, then the guide book in the safety folder'],
+        ['Records are missing', 'Deleted by mistake', 'Daily backup and safety kit: Get Data Back'],
         ['…not switched on yet, run supabase/….sql', 'A database file has not been run', 'Run that file in Supabase → SQL Editor'],
         ['Could not load the sign-in library', 'Internet or office firewall', 'Try another network'],
         ['This month has ended, so its KPIs are locked', 'Month lock', 'Edit it in KPI Responses'],
@@ -513,12 +540,12 @@
         <p class="mn-who">${icon('users', 15)}<span><b>Who:</b> ${f(c.who)}</span></p></div>
       <h3>What it looks like</h3>${c.fig.join('')}
       <h3>How to use it</h3><ol class="mn-list">${c.steps.map(s => `<li>${f(s)}</li>`).join('')}</ol>
-      <div class="mn-ex"><h3>${icon('sparkle', 16)}Example: ${f(c.ex[0])}</h3><ul>${c.ex[1].map(s => `<li>${f(s)}</li>`).join('')}</ul></div>
+      ${c.ex ? `<div class="mn-ex"><h3>${icon('sparkle', 16)}Example: ${f(c.ex[0])}</h3><ul>${c.ex[1].map(s => `<li>${f(s)}</li>`).join('')}</ul></div>` : ''}
       <div class="mn-ad"><h3>${icon('shield', 16)}What the admin should know</h3><ul>${c.admin.map(s => `<li>${f(s)}</li>`).join('')}</ul></div>
       ${c.fix.length ? `<h3>If something goes wrong</h3><dl class="mn-fix">${c.fix.map(x => `<div><dt>${f(x[0])}</dt><dd>${f(x[1])}</dd></div>`).join('')}</dl>` : ''}
     </div>`;
   /* everything a chapter says, for the search box */
-  const plain = c => [c.t, c.g, c.p, c.who].concat(c.steps, c.ex[0], c.ex[1], c.admin, [].concat.apply([], c.fix), c.fig.map(x => x.replace(/<[^>]*>/g, ' '))).join(' ').replace(/\*\*/g, '').toLowerCase();
+  const plain = c => [c.t, c.g, c.p, c.who].concat(c.steps, c.ex || [], c.admin, [].concat.apply([], c.fix), c.fig.map(x => x.replace(/<[^>]*>/g, ' '))).join(' ').replace(/\*\*/g, '').toLowerCase();
   const found = () => { const w = M.q.toLowerCase().split(/\s+/).filter(Boolean); return CH.filter(c => { c.s = c.s || plain(c); return w.every(x => c.s.indexOf(x) !== -1); }); };
   function listHtml() {
     const hit = found(); let g = '';
