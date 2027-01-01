@@ -30314,7 +30314,33 @@ async function sendOrders(people, v) {
   ordersLoad(false);
 }
 
-async function ordersLoad(notify) {
+/* One refresh at a time. A call made while one is running waits for a single new refresh after it
+   (so what you just saved is read back); any more calls share that same one.
+   A refresh that never answers stops blocking after a minute. */
+const ordersRun = { now: null, next: null, notify: false, at: 0 };
+function ordersLoad(notify) {
+  const Q = ordersRun;
+  if (Q.now) {
+    Q.notify = Q.notify || !!notify;
+    if (!Q.next) Q.next = Q.now.then(() => { const n = Q.notify; Q.next = null; Q.notify = false; return ordersLoad(n); });
+    return Q.next;
+  }
+  let timer;
+  Q.at = Date.now();
+  const run = Promise.race([
+    ordersFetch(notify).catch(err => console.warn('Refresh failed; it is tried again.', err)),
+    new Promise(res => { timer = setTimeout(res, 60000); })
+  ]).then(() => { clearTimeout(timer); Q.now = null; });
+  Q.now = run;
+  return run;
+}
+/* a refresh nobody is waiting for: skipped when one is running or has just started */
+function ordersCheck(gap) {
+  if (document.hidden || ordersRun.now || Date.now() - ordersRun.at < gap) return false;
+  ordersLoad(true);
+  return true;
+}
+async function ordersFetch(notify) {
   if (!cloudSignedIn() || isGuest()) return;
   const me = cloud.me.enroll;
   let r, e, lv, mv;
@@ -30382,10 +30408,14 @@ function ordersStart() {
     localStorage.setItem(DESKTOP_KEY + '_hinted', '1');
     setTimeout(() => toast('Tip: open the bell and turn on desktop notifications to get Windows notices for new tasks and sign-offs.', 'info'), 2500);
   }
-  /* backup check, in case the live connection drops */
-  setInterval(() => { if (!document.hidden) ordersLoad(true); }, 20000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) ordersLoad(true); });
-  window.addEventListener('focus', () => ordersLoad(true));
+  /* backup check: every minute while live updates work, every 20 seconds when they do not */
+  setInterval(() => {
+    if (document.hidden || ordersCheck(orders.live ? 58000 : 15000)) return;
+    /* chat has its own live connection, and asks only when that one is down */
+    if (window.CHAT && !ordersRun.now) Promise.resolve(CHAT.tick(true)).then(renderOrdersBell, () => { /* tried again next time */ });
+  }, 20000);
+  document.addEventListener('visibilitychange', () => ordersCheck(5000));
+  window.addEventListener('focus', () => ordersCheck(5000));
   window.addEventListener('online', () => ordersLoad(true));
 }
 /* Live updates: the database pushes every change to your task orders and sign-off items
