@@ -16,7 +16,7 @@ code{font:14px Consolas,monospace;background:#e9eef3;padding:1px 5px;border-radi
 @media print{nav{display:none}.wrap{display:block;padding:0}body{background:#fff;font-size:12pt}h2{break-after:avoid}.card,tr{break-inside:avoid}}
 </style></head><body><div class="wrap">
 <nav aria-label="Contents">
-<b>Start</b><a href="#once">Set up once</a><a href="#routine">Daily, weekly, monthly</a><a href="#rules">Five golden rules</a>
+<b>Start</b><a href="#once">Set up once</a><a href="#second">The second copy</a><a href="#routine">Daily, weekly, monthly</a><a href="#rules">Five golden rules</a>
 <b>When something is wrong</b><a href="#first">First 3 minutes</a><a href="#slow">MMS is slow or shows timeout</a><a href="#down">MMS does not open at all</a><a href="#signin">A person cannot sign in</a><a href="#deleted">Data was deleted or changed</a><a href="#wrongsql">I ran a wrong SQL file</a><a href="#badpush">The site broke after a push</a><a href="#full">The database is getting full</a><a href="#visitor">A stranger in the logs</a><a href="#backupfail">The backup shows an error</a><a href="#lost">Everything is lost</a>
 <b>Before changes</b><a href="#newfeature">Before every new feature</a>
 <b>Reference</b><a href="#tools">The six tools</a><a href="#sql">The SQL files</a><a href="#pages">Which Supabase page?</a><a href="#free">Limits of the Free plan</a><a href="#ask">Asking for help</a></nav>
@@ -29,15 +29,22 @@ code{font:14px Consolas,monospace;background:#e9eef3;padding:1px 5px;border-radi
 <ol>
 <li>Double-click <strong>1 First Time Setup.bat</strong>. Press Enter for the server and the user.</li>
 <li>Type the <strong>database password</strong>. This is not your MMS password and not your Supabase sign-in password. If you do not know it: Supabase &gt; Database &gt; Settings &gt; <em>Reset database password</em>. MMS does not use this password, so nobody is signed out.</li>
-<li>Give a folder for a second copy, for example a USB disk. If this computer breaks, the second copy saves you.</li>
+<li>Give a folder for a second copy on a <strong>USB disk</strong>, for example <code>E:\MMS Backups</code>. See <a href="#second">The second copy</a>.</li>
 <li>Double-click <strong>2 Daily Backup.bat</strong>, then <strong>3 Test a Backup.bat</strong>. Both must end in green.</li>
 <li>In Supabase &gt; SQL Editor, run these two files from the <code>supabase</code> folder once: <code>revenue_speed.sql</code>, then <code>health_check.sql</code>. After that the <strong>Health</strong> tab in the Admin Panel works.</li>
 </ol>
 <div class="card note"><strong>Backup files are private.</strong> They hold the data of all employees. They are kept in <code>C:\Users\(you)\MMS Backups</code>, outside the project, so they never go to GitHub. Do not email them or put them in a shared folder.</div>
 
+<h2 id="second">The second copy</h2>
+<p>The second copy saves you when this computer breaks, is stolen or gets a virus.</p>
+<ul><li><strong>It must be on another disk.</strong> A second folder on <code>C:</code> does not help: if the disk breaks, you lose both copies.</li>
+<li><strong>It must be private.</strong> The files have no password, so anyone who has the disk can read the data of all employees. Keep the USB disk in a locked place. Do not use a folder that other people on this computer can open.</li></ul>
+<h3>To change the folder</h3>
+<ol><li>Plug in the USB disk and make a folder on it.</li><li>Run <strong>1 First Time Setup.bat</strong> again and give the new folder.</li><li>Run <strong>2 Daily Backup.bat</strong>. It must say <em>Second copy saved in</em> and your USB folder.</li><li>Then delete the old second folder yourself. Your first copies in <code>C:\Users\(you)\MMS Backups</code> stay.</li></ol>
+
 <h2 id="routine">Daily, weekly, monthly</h2>
 <div class="tw"><table><tr><th>When</th><th>What to do</th><th>Time</th></tr>
-<tr><td><strong>Every working day</strong></td><td>Run <strong>2 Daily Backup.bat</strong>. Open MMS &gt; Admin Panel &gt; Health &gt; Check now.</td><td>2 minutes</td></tr>
+<tr><td><strong>Every working day</strong></td><td>Run <strong>2 Daily Backup.bat</strong>. Open MMS &gt; Admin Panel &gt; Health &gt; Check now. Green: nothing to do. Yellow: this week. Red: today.</td><td>3 minutes</td></tr>
 <tr><td><strong>Every week</strong></td><td>Run <strong>3 Test a Backup.bat</strong>. A backup that was never tested is only a hope.</td><td>2 minutes</td></tr>
 <tr><td><strong>Every month</strong></td><td>Run SQL files <strong>06</strong> (size), <strong>07</strong> (waiting KPI lines) and <strong>09</strong> (access rules). In Supabase, open your organization &gt; Usage.</td><td>10 minutes</td></tr>
 <tr><td><strong>KPI days</strong> (start of the month)</td><td>Look at Health in the morning and the afternoon. This is when most people use MMS.</td><td>1 minute</td></tr></table></div>
@@ -115,7 +122,7 @@ code{font:14px Consolas,monospace;background:#e9eef3;padding:1px 5px;border-radi
 <tr><td>Tenant or user not found</td><td>The project is paused, or the server name changed. Supabase &gt; Connect &gt; Direct &gt; Session pooler shows the right host and user. Run setup again with them</td></tr>
 <tr><td>server version mismatch</td><td>Supabase has a newer PostgreSQL. Install the newest PostgreSQL on this computer</td></tr>
 <tr><td>This backup is much smaller than the last one</td><td>Stop. Open MMS and check that no data is missing. Old backups are not removed in this case</td></tr>
-<tr><td>The second copy was not saved</td><td>Put the USB disk in, and run the backup again</td></tr></table></div>
+<tr><td>The second copy was not saved</td><td>Put the USB disk in, and run the backup again. If its drive letter changed, run setup again</td></tr></table></div>
 <p>When a backup fails, your older backups stay as they are.</p>
 
 <h2 id="lost">Everything is lost</h2>
