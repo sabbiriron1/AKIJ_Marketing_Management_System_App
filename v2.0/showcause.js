@@ -68,7 +68,7 @@
   /* the negative marks of a person: in a month, or all */
   const marks = (en, month) => D().cases.filter(c => c.enroll === en && has(c) && (!month || c.month === month));
 
-  /* ---------- load: with the bell, every 20 seconds ---------- */
+  /* ---------- load: with the bell (every minute, or every 20 seconds without live updates) ---------- */
   const sig = () => JSON.stringify([D().any, D().seen, D().notices.map(n => n.id + '.' + (n.to || []).length), D().cases.map(c => [c.id, c.status, c.defence, c.decision_note, has(c)])]);
   async function load(notify) {
     if (!on()) return;
@@ -102,7 +102,7 @@
     try {
       X.ch = cloud.sb.channel('showcause-' + me()).on('postgres_changes', { event: '*', schema: 'public', table: 'showcause_cases' }, () => { clearTimeout(t); t = setTimeout(() => load(true).then(renderOrdersBell), 400); });
       X.ch.subscribe();
-    } catch (e) { /* checked every 20 seconds anyway */ }
+    } catch (e) { /* checked with the bell anyway */ }
   }
   function redraw() {
     if (document.body.classList.contains('modal-open')) return;
@@ -126,7 +126,7 @@
     const c = waiting().find(x => told[x.id] !== day);
     if (!c || document.body.classList.contains('modal-open')) return;
     const f = document.activeElement;
-    if (f && f !== document.body && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)) return;   /* not while typing: tried again in 20 seconds */
+    if (f && f !== document.body && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)) return;   /* not while typing: tried again with the next check */
     const bn = MAYA.lang && MAYA.lang() === 'bn', by = esc(nm(c.by)), late = isOver(c);
     const ok = MAYA.tell(bn ? `⚠️ <b>${by}</b> আপনাকে showcause করেছেন।<br>কারণ: ${esc(c.reason)}<br>${late ? 'উত্তর দেওয়ার সময় শেষ হয়ে গেছে।' : 'উত্তর দেওয়ার শেষ সময়: ' + esc(wh(c.due_at)) + '।'}`
       : `⚠️ <b>You are showcased from ${by}.</b><br>Reason: ${esc(c.reason)}<br>${late ? 'The deadline has passed. Reply now and ask the sender to accept it.' : 'Reply by ' + esc(wh(c.due_at)) + '.'}`,
