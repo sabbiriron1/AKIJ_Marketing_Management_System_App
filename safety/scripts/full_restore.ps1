@@ -21,8 +21,7 @@ try {
     $e = @([IO.File]::ReadAllLines($err) | Where-Object { $_ -match 'error:' }); if ($e) { Say "Accounts were not restored; people can choose Create account again. ($($e[0]))" 'Yellow' }
   }
   Say '2 of 3  All MMS data...'
-  $null = Invoke-Pg $C 'pg_restore.exe' @('-d', $C.Database, '--no-owner', (Join-Path $b.FullName 'mms.dump')) '' $err
-  $e = @([IO.File]::ReadAllLines($err) | Where-Object { $_ -match 'error:' -and $_ -notmatch 'schema "public" already exists|default privileges' })
+  $e = @(Restore-Dump $C $b $w | Where-Object { $_ -notmatch 'schema "public" already exists|default privileges' })
   if ($e) { Say "$($e.Count) message(s):" 'Yellow'; $e | Select-Object -First 15 | ForEach-Object { Say "  $_" 'Yellow' } }
   Say '3 of 3  Live updates...'
   $pub = [IO.File]::ReadAllText((Join-Path $b.FullName 'live_updates.sql'))

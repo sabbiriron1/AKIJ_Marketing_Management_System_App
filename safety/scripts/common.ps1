@@ -92,6 +92,23 @@ function Stop-Copy($C) {
     $p = Start-Process (Join-Path $PgBin 'pg_ctl.exe') -ArgumentList "stop -m immediate -D `"$($C.Data)`"" -WindowStyle Hidden -PassThru; $null = $p.WaitForExit(20000)
   }
 }
+# Puts mms.dump into a database, in the normal order: tables, rows, then keys and access rules. Returns the error lines.
+# Supabase writes an internal number on every column (pg_attver). Normal PostgreSQL refuses it and then
+# refuses the whole table, so exactly those lines are left out. They hold no MMS data.
+function Restore-Dump($C, $Backup, $Work) {
+  $dump = Join-Path $Backup.FullName 'mms.dump'; $u8 = New-Object Text.UTF8Encoding($false); $errors = @()
+  $sql = Join-Path $Work 'tables.sql'; $err = Join-Path $Work 'restore.err'
+  if ((Invoke-Pg $C 'pg_restore.exe' @('--section=pre-data', '--no-owner', '-f', $sql, $dump) '' $err) -ne 0) { throw ("The backup file cannot be read.`n" + [IO.File]::ReadAllText($err)) }
+  $text = [regex]::Replace([IO.File]::ReadAllText($sql, $u8), '(?m)^ALTER (FOREIGN )?TABLE ONLY \S+ ALTER COLUMN .+ SET \(pg_attver=\d+\);\r?\n', '')
+  [IO.File]::WriteAllText($sql, $text, $u8)
+  $null = Invoke-Pg $C 'psql.exe' @('-d', $C.Database, '-X', '-q', '-f', $sql) '' $err
+  $errors += [IO.File]::ReadAllLines($err)
+  foreach ($part in 'data', 'post-data') {
+    $null = Invoke-Pg $C 'pg_restore.exe' @('-d', $C.Database, '--no-owner', "--section=$part", $dump) '' $err
+    $errors += [IO.File]::ReadAllLines($err)
+  }
+  @($errors | Where-Object { $_ -match '(error|ERROR):' })
+}
 # Puts a backup into the private test database. Returns the number of messages.
 function Restore-Copy($C, $Backup, $Work) {
   $null = Get-PgLines $C @'
@@ -99,10 +116,13 @@ do $$ declare r text; begin
   foreach r in array array['anon','authenticated','service_role','supabase_admin','supabase_auth_admin','authenticator','dashboard_user'] loop
     if not exists (select 1 from pg_roles where rolname = r) then execute format('create role %I nologin', r); end if; end loop; end $$;
 create schema if not exists extensions; drop schema if exists public cascade;
+create schema if not exists auth;   -- Supabase's own sign-in functions, as small stand-ins
+create or replace function auth.jwt() returns jsonb language sql stable as 'select nullif(current_setting(''request.jwt.claims'', true), '''')::jsonb';
+create or replace function auth.uid() returns uuid language sql stable as 'select nullif(auth.jwt() ->> ''sub'', '''')::uuid';
+create or replace function auth.role() returns text language sql stable as 'select auth.jwt() ->> ''role''';
+grant usage on schema auth to anon, authenticated, service_role;
 '@ $Work
-  $err = Join-Path $Work 'restore.err'
-  $null = Invoke-Pg $C 'pg_restore.exe' @('-d', 'postgres', '--no-owner', (Join-Path $Backup.FullName 'mms.dump')) '' $err
-  @([IO.File]::ReadAllLines($err) | Where-Object { $_ -match 'error:' })
+  Restore-Dump $C $Backup $Work
 }
 $CountSql = "select c.relname || '|' || (xpath('/row/n/text()', query_to_xml(format('select count(*) as n from public.%I', c.relname), false, true, '')))[1]::text from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind in ('r','p') order by 1"
 $PgBin = Get-PgBin
