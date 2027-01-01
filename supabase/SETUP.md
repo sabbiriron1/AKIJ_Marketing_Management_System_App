@@ -216,6 +216,8 @@ Run `supabase/people_profiles.sql` after `schema.sql` and `mlr.sql` (safe to re-
 - `kpi_customer_acquisition.sql` (after `kpi_revenue.sql` and `kpi_from_mlr.sql`): CRM's Customer Acquisition KPI is the sum of the Brand team's figures against the sum of their targets; CRM keeps its own weight and no longer types it.
 - `showcause_chat.sql` (after `people_profiles.sql`): Showcause (send, defend, decide, negative marks) and Chat (one-to-one and groups). Everyone is told who received a showcause and why; the details and the defence are limited to the people involved and those above them. Only the members of a chat can read it.
 - `bell_speed.sql` (after `kpi_approval_rules.sql`, `kpi_revision_rules.sql` and `showcause_chat.sql`; run it again after running any of them): makes the KPI approval list, the KPI revision watch and the showcause list fast. Same answers and the same access rules.
+- `revenue_speed.sql` (after `brand_sku_revenue.sql`; run it again after that file): the two Marketing Led Revenue lists, fast. Same figures and the same access rules.
+- `health_check.sql` (after `bell_speed.sql` and `revenue_speed.sql`): the Health tab in the Admin Panel, for System Admins only. Backups, fix files and the guide book are in the `safety` folder.
 - `architecture_figures.sql`: every active employee can read the System Architecture figures (`docs` key `architecture`). Changing them is unchanged.
 - `employee_photos` holds one small profile picture per person. Only that person and the System Admin can change it.
 

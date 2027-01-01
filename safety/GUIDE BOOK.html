@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MMS Safety Guide Book</title>
+<style>
+:root{--ink:#1b2430;--soft:#55606e;--line:#dde3ea;--bg:#f5f7f9;--card:#fff;--green:#0b7a4b;--amber:#8a5a00;--red:#b3261e}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;font:16px/1.6 "Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+.wrap{display:grid;grid-template-columns:250px minmax(0,780px);gap:40px;max-width:1120px;margin:0 auto;padding:32px 20px 80px}
+nav{position:sticky;top:20px;align-self:start;font-size:14.5px;max-height:calc(100vh - 40px);overflow:auto}nav b{display:block;margin:14px 0 4px;color:var(--soft);font-size:13px}nav a{display:block;padding:4px 0;color:var(--ink);text-decoration:none}nav a:hover{text-decoration:underline}
+h1{font-size:32px;line-height:1.2;margin:0 0 8px}h2{font-size:23px;margin:48px 0 10px;padding-top:14px;border-top:1px solid var(--line)}h3{font-size:17.5px;margin:26px 0 6px}
+p{margin:8px 0}ol,ul{padding-left:24px;margin:8px 0}li{margin:5px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 18px;margin:14px 0}
+.note{border-left:4px solid var(--amber)}.stop{border-left:4px solid var(--red)}.ok{border-left:4px solid var(--green)}
+code{font:14px Consolas,monospace;background:#e9eef3;padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}pre{background:#1b2430;color:#eef3f8;padding:12px 14px;border-radius:8px;overflow:auto}pre code{background:none;color:inherit;padding:0}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;background:var(--card);margin:12px 0;font-size:15px}th,td{text-align:left;vertical-align:top;border:1px solid var(--line);padding:8px 10px}th{background:#e9eef3}
+.g{color:var(--green);font-weight:600}.a{color:var(--amber);font-weight:600}.r{color:var(--red);font-weight:600}
+@media(max-width:820px){.wrap{display:block}nav{position:static;max-height:none;margin-bottom:28px}}
+@media print{nav{display:none}.wrap{display:block;padding:0}body{background:#fff;font-size:12pt}h2{break-after:avoid}.card,tr{break-inside:avoid}}
+</style></head><body><div class="wrap">
+<nav aria-label="Contents">
+<b>Start</b><a href="#once">Set up once</a><a href="#routine">Daily, weekly, monthly</a><a href="#rules">Five golden rules</a>
+<b>When something is wrong</b><a href="#first">First 3 minutes</a><a href="#slow">MMS is slow or shows timeout</a><a href="#down">MMS does not open at all</a><a href="#signin">A person cannot sign in</a><a href="#deleted">Data was deleted or changed</a><a href="#wrongsql">I ran a wrong SQL file</a><a href="#badpush">The site broke after a push</a><a href="#full">The database is getting full</a><a href="#visitor">A stranger in the logs</a><a href="#backupfail">The backup shows an error</a><a href="#lost">Everything is lost</a>
+<b>Before changes</b><a href="#newfeature">Before every new feature</a>
+<b>Reference</b><a href="#tools">The six tools</a><a href="#sql">The SQL files</a><a href="#pages">Which Supabase page?</a><a href="#free">Limits of the Free plan</a><a href="#ask">Asking for help</a></nav>
+<main>
+<h1>MMS Safety Guide Book</h1>
+<p>How to keep the Marketing Management System safe on the free Supabase plan, and how to solve problems yourself. Everything you need is in this <code>safety</code> folder.</p>
+<div class="card ok"><strong>If you read only one line:</strong> double-click <strong>2 Daily Backup.bat</strong> every working day and wait for the green words <span class="g">BACKUP DONE</span>.</div>
+
+<h2 id="once">Set up once</h2>
+<ol>
+<li>Double-click <strong>1 First Time Setup.bat</strong>. Press Enter for the server and the user.</li>
+<li>Type the <strong>database password</strong>. This is not your MMS password and not your Supabase sign-in password. If you do not know it: Supabase &gt; Database &gt; Settings &gt; <em>Reset database password</em>. MMS does not use this password, so nobody is signed out.</li>
+<li>Give a folder for a second copy, for example a USB disk. If this computer breaks, the second copy saves you.</li>
+<li>Double-click <strong>2 Daily Backup.bat</strong>, then <strong>3 Test a Backup.bat</strong>. Both must end in green.</li>
+<li>In Supabase &gt; SQL Editor, run these two files from the <code>supabase</code> folder once: <code>revenue_speed.sql</code>, then <code>health_check.sql</code>. After that the <strong>Health</strong> tab in the Admin Panel works.</li>
+</ol>
+<div class="card note"><strong>Backup files are private.</strong> They hold the data of all employees. They are kept in <code>C:\Users\(you)\MMS Backups</code>, outside the project, so they never go to GitHub. Do not email them or put them in a shared folder.</div>
+
+<h2 id="routine">Daily, weekly, monthly</h2>
+<div class="tw"><table><tr><th>When</th><th>What to do</th><th>Time</th></tr>
+<tr><td><strong>Every working day</strong></td><td>Run <strong>2 Daily Backup.bat</strong>. Open MMS &gt; Admin Panel &gt; Health &gt; Check now.</td><td>2 minutes</td></tr>
+<tr><td><strong>Every week</strong></td><td>Run <strong>3 Test a Backup.bat</strong>. A backup that was never tested is only a hope.</td><td>2 minutes</td></tr>
+<tr><td><strong>Every month</strong></td><td>Run SQL files <strong>06</strong> (size), <strong>07</strong> (waiting KPI lines) and <strong>09</strong> (access rules). In Supabase, open your organization &gt; Usage.</td><td>10 minutes</td></tr>
+<tr><td><strong>KPI days</strong> (start of the month)</td><td>Look at Health in the morning and the afternoon. This is when most people use MMS.</td><td>1 minute</td></tr></table></div>
+<p>The newest 30 backups are kept, and also the first backup of every month. Backups in the second folder are never removed; clean them yourself when the disk is full.</p>
+
+<h2 id="rules">Five golden rules</h2>
+<ol><li><strong>Backup first.</strong> Before any FIX file and before any new SQL file, run the daily backup again.</li>
+<li><strong>CHECK files are always safe. FIX files change something.</strong> Read the first lines of a FIX file before you run it.</li>
+<li><strong>Run SQL only in the SQL Editor</strong>, never on the Logs page. The Logs page uses another language and says "sql parser error".</li>
+<li><strong>Change one thing at a time</strong>, then check. If you change three things you will not know which one helped.</li>
+<li><strong>Never share</strong> the database password, GitHub tokens or backup files, also not in chat.</li></ol>
+
+<h2 id="first">First 3 minutes of any problem</h2>
+<ol><li>Is it only one person? Ask a second person to open MMS. Only one person: see <a href="#signin">A person cannot sign in</a>, or let them refresh the page.</li>
+<li>Open <a href="https://status.supabase.com">status.supabase.com</a>. If Supabase has a problem, wait. You cannot repair it.</li>
+<li>Open Admin Panel &gt; Health &gt; Check now. If MMS does not open, run SQL file <strong>01</strong> in the SQL Editor.</li>
+<li>Do what the column <strong>What to do</strong> says for every red line.</li></ol>
+
+<h2 id="slow">MMS is slow or shows "timeout"</h2>
+<p>This is what happened on 31 December: one slow list was asked again and again until the database had no time left for others.</p>
+<ol><li>Run <strong>02 CHECK - what is running now</strong>. Many rows above 5 seconds means the database is stuck.</li>
+<li>Run <strong>03 FIX - stop stuck requests</strong>. Wait one minute. Run 02 again.</li>
+<li>Run <strong>08 FIX - fast lists again</strong>. All five rows must say <span class="g">fast</span>.</li>
+<li>Still slow? Run <strong>13 FIX - refresh the planner</strong>, then <strong>04 CHECK - slowest requests</strong> and keep a screenshot of the result.</li>
+<li>Still stuck after 10 minutes? Supabase &gt; Project Settings &gt; General &gt; <em>Restart project</em>. MMS is away for about 2 minutes. No data is lost.</li>
+<li>When it is calm, run <strong>05 FIX - clear the speed statistics</strong>, so tomorrow you see new numbers only.</li></ol>
+
+<h2 id="down">MMS does not open at all</h2>
+<div class="tw"><table><tr><th>What you see</th><th>What it means</th><th>What to do</th></tr>
+<tr><td>White page, or "404"</td><td>The website has a problem, not the database</td><td><a href="#badpush">The site broke after a push</a></td></tr>
+<tr><td>Sign-in page opens, but sign-in never finishes</td><td>The database is stuck or paused</td><td>Open Supabase. If it says <em>Project is paused</em>, press <em>Restore project</em> and wait some minutes. Otherwise see <a href="#slow">MMS is slow</a></td></tr>
+<tr><td>Works on the phone, not in the office</td><td>The office internet or an old page in the browser</td><td>Press Ctrl + Shift + R. Then ask the IT team</td></tr></table></div>
+<p>A Free project is paused after about one week without use. With people using MMS every working day this should not happen, but check after long holidays.</p>
+
+<h2 id="signin">A person cannot sign in</h2>
+<ol><li>Open <strong>10 CHECK - a person cannot sign in</strong>, type part of the name in place of <code>TYPE HERE</code>, and run it.</li><li>The column <strong>answer</strong> tells you what to do.</li></ol>
+<div class="tw"><table><tr><th>Answer</th><th>What to do</th></tr>
+<tr><td>No email on the team list</td><td>Admin Panel &gt; Users &amp; Roles &gt; add the email</td></tr>
+<tr><td>No account yet</td><td>The person opens MMS and chooses <em>Create account</em> once, with the same email</td></tr>
+<tr><td>Account made but never used</td><td>The person looks for the confirmation email (also in Spam), or uses <em>Forgot password</em></td></tr>
+<tr><td>Switched off</td><td>Admin Panel &gt; People Management &gt; switch on</td></tr>
+<tr><td>No row at all</td><td>The person is not on the team list. Add them in People Management</td></tr></table></div>
+
+<h2 id="deleted">Data was deleted or changed by mistake</h2>
+<ol><li>Find out what happened: <strong>11 CHECK - who changed what</strong>. Note the table name and the key.</li>
+<li>Run <strong>2 Daily Backup.bat</strong> now, so today's work is safe too.</li>
+<li>Run <strong>4 Get Data Back.bat</strong>. Choose a backup from <em>before</em> the mistake, then the table.</li>
+<li>Choose <strong>1</strong> for deleted rows. Choose <strong>2</strong> for one row with wrong values. Choose <strong>3</strong> if you only want to look at the old data in Excel.</li>
+<li>For 1 and 2 you get a SQL file in <code>MMS Backups\Get back</code>. Run it in the SQL Editor. The first time it changes nothing and shows two numbers: rows before and rows after.</li>
+<li>If the numbers look right, change the last word <code>rollback</code> to <code>commit</code> and run it again.</li></ol>
+<div class="card note"><strong>Choice 1 brings back every missing row of that table</strong>, also rows that somebody deleted on purpose after that backup. To bring back only some rows, delete the other <code>insert</code> lines from the file before you run it.</div>
+<p>Useful table names: <code>employees</code> people, <code>kpi_approvals</code> KPI lines, <code>signoff_events</code> sign-offs, <code>mlr_reports</code> Marketing Led Revenue, <code>docs</code> shared documents and Work Register, <code>leave_requests</code>, <code>movement_requests</code>, <code>task_orders</code>.</p>
+
+<h2 id="wrongsql">I ran a wrong or old SQL file</h2>
+<ol><li>If it ended with a red error, normally nothing was changed. Run file <strong>01</strong> to be sure.</li>
+<li>If it finished, run <strong>08 FIX - fast lists again</strong>. An old file can bring the slow lists back.</li>
+<li>Run <strong>09 CHECK - access rules</strong>. Every line must say OK.</li>
+<li>If data is missing, follow <a href="#deleted">Data was deleted or changed</a>.</li></ol>
+
+<h2 id="badpush">The site broke after a push</h2>
+<ol><li>Open Vercel &gt; the MMS project &gt; <em>Deployments</em>.</li><li>Find the last deployment that worked. Open its menu (three dots) and choose <em>Instant Rollback</em> or <em>Promote to Production</em>.</li><li>The old page is back in about one minute. The database is not changed.</li><li>Repair the code calmly, then push again.</li></ol>
+
+<h2 id="full">The database is getting full</h2>
+<p>The limit is 500 MB. At the end of December 2026 MMS used about 36 MB, so there is much room.</p>
+<ol><li>Run <strong>06 CHECK - biggest tables</strong>.</li><li>If <code>session_log</code> is large, use <strong>12 FIX - remove old sign-in logs</strong>.</li><li>If another table is large, ask before you delete anything. Above 500 MB Supabase makes the database read-only: people can look, but not save.</li></ol>
+
+<h2 id="visitor">A stranger in the logs</h2>
+<p>Robots on the internet try every website. Status <strong>401</strong> or <strong>404</strong> means they were refused. That is normal and good.</p>
+<ol><li>To look: Supabase &gt; Logs &gt; Explorer, and paste text <strong>C</strong> from the folder <code>sql\For the LOGS page only</code>.</li><li>Run <strong>09 CHECK - access rules</strong>. If every line says OK, nothing is open.</li><li>Any line that says <span class="r">PROBLEM</span> is serious. Ask for help the same day.</li></ol>
+
+<h2 id="backupfail">The backup shows an error</h2>
+<div class="tw"><table><tr><th>Message</th><th>What to do</th></tr>
+<tr><td>password authentication failed</td><td>The database password was changed. Run <strong>1 First Time Setup.bat</strong> again</td></tr>
+<tr><td>could not translate host name, or timeout expired</td><td>No internet, or the office network blocks port 5432. Try a phone hotspot. If that works, ask IT to open the port</td></tr>
+<tr><td>Tenant or user not found</td><td>The project is paused, or the server name changed. Supabase &gt; Connect &gt; Direct &gt; Session pooler shows the right host and user. Run setup again with them</td></tr>
+<tr><td>server version mismatch</td><td>Supabase has a newer PostgreSQL. Install the newest PostgreSQL on this computer</td></tr>
+<tr><td>This backup is much smaller than the last one</td><td>Stop. Open MMS and check that no data is missing. Old backups are not removed in this case</td></tr>
+<tr><td>The second copy was not saved</td><td>Put the USB disk in, and run the backup again</td></tr></table></div>
+<p>When a backup fails, your older backups stay as they are.</p>
+
+<h2 id="lost">Everything is lost</h2>
+<div class="card stop"><strong>Only if the Supabase project is gone or cannot be repaired.</strong> It takes some hours and every person may need to sign in again. Ask for help if you can.</div>
+<ol><li>Supabase &gt; New project. The Free plan allows two active projects, so you may have to pause another one first. Keep the new database password.</li>
+<li>Run <strong>6 Full Restore (new project only).bat</strong>. It asks for the host, user and password of the <em>new</em> project. It refuses if that project already has tables.</li>
+<li>In the new project, do the sign-in settings again as written in <code>supabase\SETUP.md</code>: Site URL, redirect address, Google sign-in, and the "before user created" hook.</li>
+<li>Turn on the extension <code>pg_cron</code> (Database &gt; Extensions), then run in the SQL Editor:<pre><code>select cron.schedule('kpi-escalate-hourly', '0 * * * *', 'select public.kpi_escalate_overdue()');</code></pre></li>
+<li>Run <code>supabase\submit_requests.sql</code> again. It makes the storage place for guide files. The files themselves are not in the backup.</li>
+<li>Put the new project address and the new publishable key into <code>index.html</code>, then push. Never use the <em>service_role</em> or <em>secret</em> key there.</li>
+<li>Run SQL files 01 and 09, then sign in yourself before you tell the others.</li></ol>
+
+<h2 id="newfeature">Before every new feature</h2>
+<p>A new feature usually has a new SQL file. Test it on a copy first:</p>
+<ol><li>Run <strong>2 Daily Backup.bat</strong>.</li>
+<li>Drag the new SQL file with the mouse and drop it on <strong>5 Speed Test.bat</strong>. It opens your backup on this computer, runs the file there, and asks every list as every employee.</li>
+<li>Read the result:<br><span class="g">GOOD</span> ready. <span class="a">WATCH</span> works, but may be slow on live. <span class="r">TOO SLOW</span> or <span class="r">ERROR</span> do not run it on live.</li>
+<li>If it passed, run the SQL file in the Supabase SQL Editor, then push the page.</li>
+<li>Open Health &gt; Check now. Look again the next day.</li></ol>
+<p>Files from <code>supabase\private</code> that change real data can be tested the same way, because only the copy is changed.</p>
+
+<h2 id="tools">The six tools</h2>
+<div class="tw"><table><tr><th>File</th><th>What it does</th><th>Changes live MMS?</th></tr>
+<tr><td>1 First Time Setup</td><td>Saves the connection. The password is encrypted for your Windows user</td><td>No</td></tr>
+<tr><td>2 Daily Backup</td><td>Copies all data, checks the copy, keeps 30</td><td>No (only writes the backup date for the Health tab)</td></tr>
+<tr><td>3 Test a Backup</td><td>Opens a backup on this computer and counts every table</td><td>No</td></tr>
+<tr><td>4 Get Data Back</td><td>Makes a file to put back deleted or old rows</td><td>No. Only when you run that file yourself</td></tr>
+<tr><td>5 Speed Test</td><td>Tests speed, and new SQL files, on a copy</td><td>No</td></tr>
+<tr><td>6 Full Restore</td><td>Fills a new, empty project from a backup</td><td>No. It refuses a project that has tables</td></tr></table></div>
+
+<h2 id="sql">The SQL files</h2>
+<p>They are in <code>safety\sql</code>. Open a file, copy all of it, paste it in Supabase &gt; SQL Editor, press Run.</p>
+<div class="tw"><table><tr><th>File</th><th>Use it when</th></tr>
+<tr><td>01 CHECK health</td><td>Always first</td></tr><tr><td>02 CHECK what is running now</td><td>MMS is slow at this moment</td></tr><tr><td>03 FIX stop stuck requests</td><td>02 shows requests above 30 seconds</td></tr><tr><td>04 CHECK slowest requests</td><td>You want to know which list is slow</td></tr><tr><td>05 FIX clear the speed statistics</td><td>After a repair</td></tr><tr><td>06 CHECK biggest tables</td><td>The database is growing</td></tr><tr><td>07 CHECK KPI lines waiting</td><td>Who still has to approve</td></tr><tr><td>08 FIX fast lists again</td><td>Lists became slow after an SQL file</td></tr><tr><td>09 CHECK access rules</td><td>Every month, and after every new SQL file</td></tr><tr><td>10 CHECK a person cannot sign in</td><td>Somebody calls you</td></tr><tr><td>11 CHECK who changed what</td><td>Something changed and nobody knows why</td></tr><tr><td>12 FIX remove old sign-in logs</td><td>06 shows a large session_log</td></tr><tr><td>13 FIX refresh the planner</td><td>After a large import</td></tr></table></div>
+
+<h2 id="pages">Which Supabase page?</h2>
+<div class="tw"><table><tr><th>I want to</th><th>Open</th></tr>
+<tr><td>Run a file from <code>safety\sql</code> or <code>supabase</code></td><td><strong>SQL Editor</strong></td></tr>
+<tr><td>Use the texts A, B, C from <code>For the LOGS page only</code></td><td><strong>Logs &gt; Explorer</strong>, and choose the last 24 hours</td></tr>
+<tr><td>See how much of the Free plan is used</td><td>Your organization &gt; <strong>Usage</strong></td></tr>
+<tr><td>See or delete a sign-in account</td><td><strong>Authentication &gt; Users</strong></td></tr>
+<tr><td>Restart the project</td><td><strong>Project Settings &gt; General</strong></td></tr></table></div>
+
+<h2 id="free">Limits of the Free plan</h2>
+<div class="tw"><table><tr><th>Limit</th><th>Free plan</th><th>MMS, end of December 2026</th></tr>
+<tr><td>Database size</td><td>500 MB</td><td>About 36 MB</td></tr><tr><td>Data sent per month</td><td>5 GB</td><td>About 0.8 GB in the first 8 days</td></tr><tr><td>People connected at one time</td><td>200</td><td>26 at most</td></tr><tr><td>Logs</td><td>1 GB, kept for 1 day</td><td class="a">0.5 GB in the first 8 days. Watch this one</td></tr><tr><td>Automatic backups</td><td class="r">None</td><td>That is why you run the daily backup</td></tr></table></div>
+<p>The limits are from December 2026 and can change. When the company is ready to pay, the Pro plan (from $25 a month) adds automatic daily backups kept for 7 days, and logs for 7 days.</p>
+
+<h2 id="ask">Asking for help</h2>
+<p>Send these five things. They save hours:</p>
+<ol><li>What you wanted to do, and what you saw</li><li>The time it happened, and who was affected</li><li>A screenshot of the result of SQL file 01</li><li>A screenshot of the result of SQL file 04</li><li>What was changed that day: a push, an SQL file, an import</li></ol>
+<p>Never send passwords, tokens or backup files.</p>
+</main></div></body></html>

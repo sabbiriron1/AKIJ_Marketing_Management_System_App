@@ -17,3 +17,7 @@ index_backup_original.html
 SKILL*.md
 
 supabase/private/
+
+# database backups hold private staff data
+*.dump
+MMS Backups/
