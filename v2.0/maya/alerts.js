@@ -10,7 +10,7 @@
 (function () {
   'use strict';
   if (window.MAYAALERTS) return;
-  const KINDS = ['brief', 'deadline', 'kpi', 'team', 'figures', 'learn', 'answered'];
+  const KINDS = ['brief', 'score', 'deadline', 'kpi', 'team', 'figures', 'learn', 'answered'];
   const KEEP_DAYS = 30, LS = 'maya.alerts.v1';
   const A = window.MAYAALERTS = { KINDS, items: [], mutes: [], local: false, loadedFor: '', loading: null };
 
@@ -124,7 +124,7 @@
   /* ---------- the bell's MAYA tab ---------- */
   window.mayaAlertLoad = load;
   window.mayaAlertCount = () => (on() ? unseen().length : 0);
-  const ICON = { brief: '☀️', deadline: '📅', kpi: '🎯', team: '👥', figures: '📈', learn: '📝', answered: '💬' };
+  const ICON = { brief: '☀️', score: '🏆', deadline: '📅', kpi: '🎯', team: '👥', figures: '📈', learn: '📝', answered: '💬' };
   const BTN = { en: 'Open', bn: 'খুলুন' };
   function when(a) { try { const d = new Date(a.created_at); return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + ', ' + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } }
   window.mayaAlertTabHtml = function () {
@@ -426,7 +426,7 @@
     });
   }
 
-  const RULES = { brief: ruleBrief, mlr: ruleMlr, kpi: ruleKpi, team: ruleTeam, figures: ruleFigures, learn: ruleLearn, answered: ruleAnswered };
+  const RULES = { brief: ruleBrief, mlr: ruleMlr, kpi: ruleKpi, team: ruleTeam, figures: ruleFigures, learn: ruleLearn, answered: ruleAnswered, score: ctx => (window.SCORE ? SCORE.alerts(ctx) : null) };
   const todayIso = () => (typeof todayISO === 'function' ? todayISO() : new Date().toISOString().slice(0, 10));
   /* work out and store the alerts due now; keys made in this run. Without an argument it runs at most hourly. */
   async function run(now) {

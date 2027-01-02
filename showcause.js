@@ -4,7 +4,8 @@
    person or a whole team to explain something by a deadline. Everyone is told
    who received it and why; the details and the defence stay between the person,
    the sender, the people above them, Strategic Planning, the CBDO and the admin.
-   Each showcause left undefended is a negative mark: -5 on that month's MMS score.
+   Each showcause left undefended is a negative mark: -5 on that month's MMS score. Strategic Planning
+   gains 5 each, after the CBDO (or a System Admin who did not send or reject it) confirms: mms_score.sql.
    Rules live in the database: supabase/showcause_chat.sql.
    ========================================================================= */
 (function () {
@@ -64,12 +65,12 @@
   const toDecide = () => D().cases.filter(c => c.status === 'replied' && c.by === me() && c.enroll !== me());
   const newNotices = () => D().notices.filter(n => n.by !== me() && (n.to || []).indexOf(me()) === -1 && after(n.at, D().seen));
   const results = () => mine().filter(c => ['approved', 'rejected', 'withdrawn'].indexOf(c.status) !== -1 && after(c.decided_at, D().seen));
-  const count = () => on() && X.data ? waiting().length + toDecide().length + newNotices().length + results().length : 0;
+  const count = () => on() && X.data ? waiting().length + toDecide().length + gainTodo().length + newNotices().length + results().length : 0;
   /* the negative marks of a person: in a month, or all */
   const marks = (en, month) => D().cases.filter(c => c.enroll === en && has(c) && (!month || c.month === month));
 
   /* ---------- load: with the bell (every minute, or every 20 seconds without live updates) ---------- */
-  const sig = () => JSON.stringify([D().any, D().seen, D().notices.map(n => n.id + '.' + (n.to || []).length), D().cases.map(c => [c.id, c.status, c.defence, c.decision_note, c.score, has(c)])]);
+  const sig = () => JSON.stringify([D().any, D().seen, D().notices.map(n => n.id + '.' + (n.to || []).length), D().cases.map(c => [c.id, c.status, c.defence, c.decision_note, c.score, has(c), (gainOf(c) || {}).ok])]);
   async function load(notify) {
     if (!on()) return;
     if (X.busy) return X.busy;
@@ -79,6 +80,7 @@
       if (r.error) { X.missing = /showcause_list|schema cache|could not find|does not exist/i.test(r.error.message || ''); X.err = X.missing ? '' : r.error.message || 'Could not load the showcauses.'; return; }
       X.missing = false; X.err = ''; X.data = r.data || null;
       if (!X.data) return;
+      if (X.data.cases.some(has)) await loadGains(); else X.gains = {};
       if (before && notify) tell(before);
       strip(); maya();
       if (!X.ch) live();
@@ -192,11 +194,19 @@
       : c.status === 'approved' || c.status === 'rejected' ? btn('shc-dec', c.id, 'Change the mark or decision')
       : c.status === 'waiting' ? btn('shc-wd', c.id, 'Withdraw for this person') : '';
   }
+  /* points for Strategic Planning: waiting for, or given by, the CBDO or a System Admin */
+  const gainOf = c => (X.gains || {})[c.id];
+  const gainTodo = () => D().cases.filter(c => { const g = gainOf(c); return g && g.can && g.ok == null; });
+  async function loadGains() { if (!on() || !(isCbdo() || isAdmin() || isStrategic())) { X.gains = {}; return; } const r = await cloud.sb.rpc('showcause_gain_list').then(x => x, e => ({ error: e })); X.gains = r.error ? {} : r.data || {}; }
+  function gainHtml(c) {
+    const g = has(c) && gainOf(c); if (!g) return '';
+    return `<div class="shc-q shc-gain"><b>Points for Strategic Planning</b><p>${g.ok == null ? `${g.can ? 'Confirm to give 5 points to each member of Strategic Planning for ' + esc(KM(c.month)) + '.' : 'Waiting for the CBDO, or a System Admin who did not send or reject this showcause.'}` : g.ok ? `Confirmed by ${esc(nm(g.by))}: 5 points each for ${people(g.n)}.` : `Refused by ${esc(nm(g.by))}: nobody gains points.`}</p>${g.can ? `<div class="shc-b">${g.ok === true ? '' : btn('shc-gain-ok', c.id, 'Give the points', 'primary')}${g.ok === false ? '' : btn('shc-gain-no', c.id, 'Do not give')}</div>` : ''}</div>`;
+  }
   function card(c, own) {
     return `<div class="card shc-card${has(c) ? ' bad' : ''}">
       <div class="shc-h">${own ? mark(44) : avatarHtml(c.enroll, nm(c.enroll))}<div><div class="shc-t">${own ? 'You are showcased from ' + personLink(c.by, null, true) : personLink(c.enroll, null, true) + ' <small class="muted">from ' + esc(c.by === me() ? 'you' : nm(c.by)) + '</small>'}</div>
         <div class="shc-r">${esc(c.reason)}</div><div class="shc-m">${badges(c)} <span>${esc(CATS[c.category] || '')} · sent ${esc(wh(c.at))} · reply by ${esc(wh(c.due_at))}${c.status === 'waiting' ? ' (' + left(c.due_at) + ')' : ''}</span></div></div></div>
-      ${caseBody(c)}<div class="shc-b">${caseBtns(c)}</div></div>`;
+      ${caseBody(c)}${gainHtml(c)}<div class="shc-b">${caseBtns(c)}</div></div>`;
   }
   function sentCard(id) {
     const l = D().cases.filter(c => c.showcause_id === id && c.enroll !== me()), a = l[0], open = l.filter(c => c.status !== 'withdrawn');
@@ -205,7 +215,7 @@
       <div class="shc-m"><span>${a.team ? 'To team: ' + esc(a.team) + ' · ' : ''}${people(open.length)} · ${n('replied')} to decide · ${n('waiting')} not replied · reply by ${esc(wh(a.due_at))}</span></div></div>
       ${open.length && l.length > 1 ? `<button type="button" class="btn sm danger-hover shc-all" data-action="shc-wdall" data-id="${id}">Withdraw all</button>` : ''}</div>
       <p class="shc-det">${linkify(a.details)}</p>
-      ${l.map(c => `<div class="shc-p"><div class="shc-ph">${personLink(c.enroll)}<span>${badges(c)}</span></div>${c.defence || c.decided_at ? caseBody(Object.assign({}, c, { details: '' })).replace('<p class="shc-det"></p>', '') : ''}<div class="shc-b">${caseBtns(c)}</div></div>`).join('')}</div>`;
+      ${l.map(c => `<div class="shc-p"><div class="shc-ph">${personLink(c.enroll)}<span>${badges(c)}</span></div>${c.defence || c.decided_at ? caseBody(Object.assign({}, c, { details: '' })).replace('<p class="shc-det"></p>', '') : ''}${gainHtml(c)}<div class="shc-b">${caseBtns(c)}</div></div>`).join('')}</div>`;
   }
 
   /* ---------- the page ---------- */
@@ -221,7 +231,7 @@
     const watch = isAdmin() || isStrategic() || isCbdo() || mySubordinates().length > 0;
     const N = (t, n) => t + (n ? ' (' + n + ')' : '');
     const tabs = [{ id: 'me', label: N('For me', waiting().length) }].concat(canSend() || sent.length ? [{ id: 'sent', label: N('Sent by me', toDecide().length) }] : [],
-      watch ? [{ id: 'team', label: 'Sent by others' }, { id: 'marks', label: 'Negative marks' }] : [], [{ id: 'all', label: N('All notices', newNotices().length) }]);
+      watch ? [{ id: 'team', label: N('Sent by others', gainTodo().filter(c => c.by !== me()).length) }, { id: 'marks', label: 'Negative marks' }] : [], [{ id: 'all', label: N('All notices', newNotices().length) }]);
     let t = activeTab('showcause', waiting().length || !toDecide().length ? 'me' : 'sent'); if (!tabs.some(x => x.id === t)) t = 'me';
     let body;
     if (t === 'sent') body = sent.length ? sent.map(sentCard).join('') : emptyState('showcause', 'You have not sent a showcause', 'Press “Send a showcause” to ask a person or a team to explain something.');
@@ -230,7 +240,7 @@
     else if (t === 'all') { body = D().notices.length ? `<div class="card shc-list">${D().notices.map(noticeRow).join('')}</div>` : emptyState('check', 'No showcauses', 'Nobody received a showcause in the last 60 days.'); if (newNotices().length || results().length) setTimeout(seen, 1200); }
     else { body = m.length ? m.map(c => card(c, true)).join('') : emptyState('check', 'No showcause for you', 'If you receive one, it appears here with a Defend button.'); if (results().length && !newNotices().length) setTimeout(seen, 1200); }
     const k = marks(me());
-    return head + (k.length ? `<div class="callout danger shc-note">${icon('alert', 18)}<div><b>You have ${k.length} negative mark${k.length > 1 ? 's' : ''}.</b> Each takes ${POINTS} points off your MMS score of the month the showcause was sent.</div></div>` : '') + renderTabs('showcause', tabs, t) + `<div class="mt-16 shc-body">${body}</div>`;
+    return head + (k.length ? `<div class="callout danger shc-note">${icon('alert', 18)}<div><b>You have ${k.length} negative mark${k.length > 1 ? 's' : ''}.</b> Each takes ${POINTS} points off your MMS score of the month the showcause was sent. If the decision changes to approved, the points come back.</div></div>` : '') + renderTabs('showcause', tabs, t) + `<div class="mt-16 shc-body">${body}</div>`;
   }
   const noticeRow = n => `<div class="shc-n shc-nn${newNotices().indexOf(n) !== -1 ? ' new' : ''}">${mark(32)}<div><b>${esc(n.reason)}</b><span>From ${personLink(n.by, null, true)}</span>${toList(n)}<small>${esc(CATS[n.category] || '')} · ${esc(wh(n.at))} · reply by ${esc(wh(n.due_at))}</small></div></div>`;
   function marksHtml() {
@@ -260,6 +270,7 @@
     const row = (ic, a, b, x) => `<div class="shc-n new">${ic}<div><b>${a}</b><span>${b}</span></div><div class="shc-b">${x}</div></div>`;
     const h = waiting().map(c => row(mark(32), 'You are showcased from ' + esc(nm(c.by)), esc(c.reason) + ' · reply by ' + esc(wh(c.due_at)), btn('shc-defend', c.id, 'Defend', 'primary')))
       .concat(toDecide().map(c => row(avatarHtml(c.enroll, nm(c.enroll)), esc(nm(c.enroll)) + ' replied', esc(c.reason), btn('shc-dec', c.id, 'Read and mark', 'primary'))),
+        gainTodo().map(c => row(avatarHtml(c.enroll, nm(c.enroll)), 'Points for Strategic Planning', esc(nm(c.enroll)) + ' has a negative mark: ' + esc(c.reason), btn('shc-open', c.by === me() ? 'sent' : 'team', 'Confirm or refuse', 'primary'))),
         results().map(c => row(mark(32), esc(ST[c.status][0]), esc(c.reason) + (c.decision_note ? ' · ' + esc(c.decision_note) : ''), btn('shc-open', 'me', 'Open'))),
         D().notices.map(noticeRow));
     if (newNotices().length || results().length) setTimeout(seen, 2500);
@@ -346,6 +357,7 @@
     const a = el.dataset.action, id = el.dataset.id;
     if (a === 'shc-new') openNew(id);
     else if (a === 'shc-open') { closeModal(); goto('showcause/' + id); }
+    else if (a === 'shc-gain-ok' || a === 'shc-gain-no') run(el, 'showcause_gain_decide', { p_case: +id, p_ok: a === 'shc-gain-ok' }, a === 'shc-gain-ok' ? 'Points given to Strategic Planning.' : 'Refused: no points given.');
     else if (a === 'shc-defend') openDefend(id);
     else if (a === 'shc-dec') openDecide(id);
     else if (a === 'shc-wd') { const c = caseOf(id); openWithdraw(c.showcause_id, c.id); }

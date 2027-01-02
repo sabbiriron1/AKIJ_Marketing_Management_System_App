@@ -1528,6 +1528,7 @@ html, body { overscroll-behavior-y: contain; }
     .bell-at { position: absolute; right: -4px; bottom: -4px; width: 17px; height: 17px; border-radius: 50%; background: #b45309; color: #fff; font: 700 11px/16px var(--font); text-align: center; box-shadow: 0 0 0 2px var(--surface); }
     /* Showcause, Chat and Meetings: each has its own colour and its own number */
     .top-ic { color: var(--ic); background: color-mix(in srgb, var(--ic) 11%, transparent); }
+    @media (max-width: 400px) { .topbar .top-ic { width: 32px; height: 32px; } .topbar { gap: 5px; padding: 0 8px; } .topbar-actions { gap: 4px; } }
     .top-ic:hover { color: var(--ic); background: color-mix(in srgb, var(--ic) 22%, transparent); }
     #shcBtn { --ic: #c8372d; } #chatBtn { --ic: #0b7fab; } #meetBtn { --ic: #7a4fc4; }
     [data-theme="dark"] #shcBtn { --ic: #ff8a80; } [data-theme="dark"] #chatBtn { --ic: #5cc8ee; } [data-theme="dark"] #meetBtn { --ic: #bfa3f7; }
@@ -2187,6 +2188,7 @@ body.arch-present .arch-body { font-size: 1.06em; }
             <input id="empSearch" type="text" role="combobox" aria-label="Search and select employee" aria-autocomplete="list" aria-expanded="false" aria-controls="empList" placeholder="Search employee…" autocomplete="off" spellcheck="false">
             <div class="emp-list" id="empList" role="listbox" hidden></div>
           </div>
+          <button type="button" class="icon-btn orders-bell top-ic" id="lbBtn" data-action="sc-board" title="Leaderboard" aria-label="Leaderboard" hidden></button>
           <button type="button" class="icon-btn orders-bell top-ic" id="shcBtn" data-action="open-orders" data-tab="shc" title="Showcause" aria-label="Showcause" hidden></button>
           <button type="button" class="icon-btn orders-bell top-ic" id="chatBtn" data-action="cht-page" title="Chat" aria-label="Chat" hidden></button>
           <button type="button" class="icon-btn orders-bell top-ic" id="meetBtn" data-action="open-orders" data-tab="meet" title="Meetings" aria-label="Meetings" hidden></button>
@@ -7793,12 +7795,12 @@ function perfDashCard() {
   if (perf.key !== key) setTimeout(() => perfLoad(false), 0);
   const all = perf.key === key ? perf.rows.filter(x => !x.shown.none && !x.dept) : [];
   const avg = f => all.length ? (all.reduce((a, x) => a + f(x), 0) / all.length).toFixed(1) : '—';
-  const counts = PERF_BANDS.map(b => [b, all.filter(x => perfBand(x.shown.composite).label === b.label).length]);
+  const counts = (perfRunning() ? PERF_BANDS.slice(0, 3).concat(PERF_GROW) : PERF_BANDS).map(b => [b, all.filter(x => perfBand(x.shown.composite).label === b.label).length]);
   const max = Math.max(1, ...counts.map(c => c[1]));
   const tone = { success: 'green', info: 'blue', warning: 'amber', danger: 'red' };
   return `<div class="card mt-16">
       <div class="card-head">
-        <div><h3>People — effectiveness &amp; efficiency</h3><p class="card-sub">${scope.all ? 'Everyone' : scope.lead ? 'Your function' : 'Your own score'} · this month · effectiveness ${avg(x => x.shown.eff)} / 50 · efficiency ${avg(x => x.shown.effi)} / 50 · composite ${avg(x => x.shown.composite)} / 100</p></div>
+        <div><h3>People — MMS score</h3><p class="card-sub">${scope.all ? 'Everyone' : scope.lead ? 'Your function' : 'Your own score'} · this month · effectiveness ${avg(x => x.shown.eff)} / 50 · efficiency ${avg(x => x.shown.effi)} / 50 · MMS score ${avg(x => x.shown.composite)} / 100</p></div>
         <button type="button" class="btn sm" data-action="goto" data-view="people">Open scorecard</button>
       </div>
       ${all.length ? counts.map(c => mmsBar(c[0].label, c[1], max, tone[c[0].tone] || 'blue')).join('') : `<p class="muted small">${perf.loading || perf.key !== key ? 'Loading scores…' : esc(perf.error || 'No people to show.')}</p>`}
@@ -8077,9 +8079,9 @@ function homeMe() {
   const doneN = units.filter(u => u.done).length;
   /* scorecard */
   const row = perf.key === me.enroll + '|' + perfMonth() ? perf.rows.find(x => x.e.enroll === me.enroll) : null, none = !row || row.shown.none, sc = none ? { eff: 0, effi: 0 } : row.shown;
-  const score = `<div class="card home-score"><div class="card-head"><div><h3>Effectiveness &amp; efficiency</h3><p class="card-sub">${esc(archMonthLabel(perfMonth()))} · ${!row ? (perf.error ? 'could not load your score' : 'loading your score…') : none ? 'mark work done in your calendar to get a score' : 'composite <b>' + sc.composite.toFixed(1) + '</b> / 100 · ' + esc(perfBand(sc.composite).label)}</p></div>
+  const score = `<div class="card home-score"><div class="card-head"><div><h3>My MMS score</h3><p class="card-sub">${esc(archMonthLabel(perfMonth()))} · ${!row ? (perf.error ? 'could not load your score' : 'loading your score…') : none ? 'mark work done in your calendar to get a score' : 'effectiveness + efficiency = <b>' + sc.composite.toFixed(1) + '</b> / 100 · ' + esc(perfBand(sc.composite).label)}</p></div>
       <button type="button" class="btn sm" data-action="goto" data-view="people">Open scorecard</button></div>
-    <div class="home-gauges">${homeGauge('Effectiveness', 'Did the work matter?', sc.eff, none)}${homeGauge('Efficiency', 'Was it done well and on time?', sc.effi, none)}</div></div>`;
+    <div class="home-gauges">${homeGauge('Effectiveness', 'Did the work matter?', sc.eff, none)}${homeGauge('Efficiency', 'Was it done well and on time?', sc.effi, none)}</div>${row && window.SCORE ? SCORE.homeHtml(row.live) : ''}</div>`;
   /* revenue */
   const m = HOME.mlr, cr = v => archFmt((+v || 0) / 1e7), tg = m && +m.target_crore ? +m.target_crore : 0, pct = tg ? (+m.actual || 0) / (tg * 1e7) * 100 : 0, wp = tg ? (+m.waiting || 0) / (tg * 1e7) * 100 : 0;
   const rev = `<div class="card home-rev"><div class="card-head"><div><h3>Marketing Led Revenue</h3><p class="card-sub">${esc(mon)} · achieved against target</p></div>${navVisible('mlr') ? '<button type="button" class="btn sm" data-action="goto" data-view="mlr">Open revenue</button>' : ''}</div>
@@ -8800,6 +8802,7 @@ function orgProfileModal(enroll) {
         ${brands.length ? '' : row('Brand', esc(jd.sbu || ''))}
         ${row('Email', e.email ? `<a href="mailto:${esc(e.email)}">${esc(e.email)}</a>` : '')}
         ${row('Location', esc(jd.location || ''))}
+        ${row('Awards', window.SCORE ? SCORE.badgesHtml(e.enroll) : '')}
         ${row('Showcause record', window.SHOWC ? SHOWC.profileHtml(e.enroll) : '')}
         ${row('Started using the system', e.joined_on ? esc(fmtDate(e.joined_on)) : '')}
       </dl>
@@ -9238,33 +9241,52 @@ document.addEventListener('keydown', e => {
   }
 }, true);
 
-/* ---------------- People Scorecard: effectiveness & efficiency ----------------
-   Same rubric as the manpower audit (section 23): effectiveness /50 + efficiency /50,
-   composite = 70% effectiveness + 30% efficiency, same bands. The live score comes from
-   what people log here; until there is enough of it, the audit score carries the weight. */
+/* ---------------- The MMS score: effectiveness /50 + efficiency /50 ----------------
+   One score for each month (supabase/mms_score.sql). Every part is a share of the WHOLE month's work, so
+   points grow with each day's work: got (earned), wait (sent for approval), fix (can still be won back),
+   todo (not due yet) and lost. Grace and showcause points are then added or taken off, between 0 and 100. */
 const PERF_OBJECTIVES = ['Revenue', 'Market Share', 'Brand Equity'];
 const PERF_BANDS = [
   { min: 80, label: 'Exemplary', tone: 'success' }, { min: 65, label: 'Strong', tone: 'success' },
   { min: 50, label: 'Adequate', tone: 'info' }, { min: 35, label: 'Developing', tone: 'warning' }, { min: 0, label: 'Weak', tone: 'danger' }];
 const PERF_PARTS = {
   eff: [
-    { key: 'link', label: 'Objective linkage', max: 20, how: 'Hours on done work tagged Revenue, Brand Equity or Market Share ÷ all done hours (untagged work counts half)' },
-    { key: 'verified', label: 'Verified outcome', max: 12, how: 'Done items approved by the sign-off person ÷ done items' },
-    { key: 'innov', label: 'Innovation', max: 8, how: 'Innovative hours ÷ done hours — full marks at 30% or more' },
-    { key: 'assigned', label: 'Assigned-task delivery', max: 10, how: 'Assigned tasks done ÷ assigned tasks due (orders not yet received count as not done)' }],
+    { key: 'kpi', label: 'KPI achievement', max: 25, how: 'Each approved KPI: achieved ÷ target (up to 100%) × its weight' },
+    { key: 'link', label: 'Linked to an objective', max: 10, how: 'Done activities with an objective (Revenue, Market Share or Brand Equity) ÷ all activities of the month. Without an objective: half' },
+    { key: 'verified', label: 'Approved work', max: 10, how: 'Done activities approved by the sign-off person ÷ all activities of the month' },
+    { key: 'innov', label: 'Innovation', max: 5, how: 'Done Innovative activities: full points when they are 30% of the month’s activities' }],
   effi: [
-    { key: 'completion', label: 'Completion', max: 12, how: 'Done ÷ due in the period — a daily routine counts once a week; routines count only once ticked at least once' },
-    { key: 'ontime', label: 'On time', max: 12, how: 'Marked done on or before its date ÷ done (where the date it was done is known)' },
-    { key: 'rft', label: 'Right first time', max: 6, how: 'Approved without a revision ÷ first submissions decided' },
-    { key: 'revs', label: 'Revisions per task', max: 5, how: 'Approved tasks ÷ (approved tasks + revision rounds): no revisions = full marks, one revision per task on average = half' },
-    { key: 'resp', label: 'Responsiveness', max: 5, how: 'Task orders received within 2 days and revisions resubmitted within 3 days' },
-    { key: 'evid', label: 'Evidence attached', max: 5, how: 'Done items with evidence ÷ done items' },
-    { key: 'assignedOnTime', label: 'Assigned tasks on time', max: 5, how: 'Assigned tasks marked done on or before their date ÷ assigned tasks done' }]
+    { key: 'completion', label: 'Work finished', max: 20, how: 'Done ÷ all activities of the month. A daily routine counts once a week. Assigned tasks not received yet count as not done' },
+    { key: 'ontime', label: 'On time', max: 15, how: 'Done on or before the date ÷ all activities of the month' },
+    { key: 'evid', label: 'Evidence', max: 5, how: 'Done with an evidence link that opens ÷ all activities of the month' },
+    { key: 'rft', label: 'Right first time', max: 5, how: 'Approved without a revision ÷ all activities of the month' },
+    { key: 'resp', label: 'Quick response', max: 5, how: 'Assigned tasks received within 2 days and revisions sent again within 3 days' }]
 };
+/* evidence gate: see index.html in the main folder */
+const EVID_GATE_FROM = '2027-01', EVID_GATE_CAP = 80;
+function evidLink(v) { return /https?:\/\/\S+/i.test(String(v || '')); }
+function evidOk(c) { return !!(c && (c.noEvidence || evidLink(c.evidence))); }
 const perf = { key: '', loading: false, error: '', rows: [], from: '', to: '' };
+/* KPI achievement, grace and showcause points of the people this person may see: { enroll: {...} }, read once a minute for a month */
+const PERFX = { by: {}, off: false };
+async function perfExtra(month, force) {
+  const c = PERFX.by[month];
+  if (PERFX.off || !cloudSignedIn() || isGuest()) return {};
+  if (c && !force && Date.now() - c.at < 60000) return c.people;
+  let r; try { r = await cloud.sb.rpc('score_inputs', { p_month: month + '-01' }); } catch (e) { r = { error: e }; }
+  if (r.error || !r.data) { if (/could not find|schema cache/i.test(String(r.error && r.error.message))) PERFX.off = true; return c ? c.people : {}; }
+  const people = {}; Object.keys(r.data.people || {}).forEach(k => { people[k] = Object.assign({ past: !!r.data.past, last: r.data.last_day }, r.data.people[k]); });
+  PERFX.by[month] = { at: Date.now(), people, past: !!r.data.past, last: r.data.last_day };
+  return people;
+}
+/* the month's sign-off counts with the points above, by person */
+function perfJoin(stats, extra) { const o = {}; Object.keys(stats).concat(Object.keys(extra)).forEach(k => { o[k] = Object.assign({}, stats[k], { x: extra[k] || null }); }); return o; }
 
-function perfBand(score) { return PERF_BANDS.find(b => score >= b.min) || PERF_BANDS[PERF_BANDS.length - 1]; }
-function perfComposite(eff, effi) { return Math.round((eff * 2 * 0.7 + effi * 2 * 0.3) * 10) / 10; }
+/* the running month starts at 0 and grows, so a low score there is not yet a judgement */
+const PERF_GROW = { min: 0, label: 'Growing', tone: 'info' };
+const perfRunning = m => (m || perfMonth()) === todayISO().slice(0, 7);
+function perfBand(score, month) { if (score < 50 && perfRunning(month)) return PERF_GROW; return PERF_BANDS.find(b => score >= b.min) || PERF_BANDS[PERF_BANDS.length - 1]; }
+function perfComposite(eff, effi) { return Math.round((eff + effi) * 10) / 10; }
 function perfMonth() { return F('people.month') || todayISO().slice(0, 7); }
 function perfPeriod(month) {
   const y = +month.slice(0, 4), m = +month.slice(5, 7);
@@ -9336,49 +9358,65 @@ function perfUnits(cal, from, cutoff, person, start, leaveDays) {
   return units;
 }
 function perfDoneOn(c, ds) { const m = c.doneOn || {}; return m[ds] || m._ || ''; }
-/* Live score only: a part that does not apply yet (nothing to measure) is left out and the
-   dimension is scaled back to 50 from the parts that do apply. No done work = not scored. */
+/* The month's score. A part that does not apply (no KPI target, no task or revision to answer) is left out and the
+   rest is scaled to 50. Nothing done and no KPI result = not scored yet. */
 function perfLive(cal, st, period, person, start, leaveDays) {
   st = st || {};
-  const units = perfUnits(cal, period.from, period.cutoff, person, start, leaveDays);
+  const x = st.x || {}, today = todayISO();
+  const all = perfUnits(cal, period.from, period.to || period.cutoff, person, start, leaveDays);   /* the whole month */
+  const units = all.filter(u => u.ds <= period.cutoff || u.done);                                   /* due so far */
   const done = units.filter(u => u.done);
   const sumH = list => list.reduce((a, u) => a + u.hours, 0);
-  const doneH = sumH(done);
-  const linked = done.reduce((a, u) => a + u.hours * (PERF_OBJECTIVES.indexOf(u.c.objective) !== -1 ? 1 : 0.5), 0);
-  const innovH = sumH(done.filter(u => u.c.category === 'Innovative'));
+  const doneH = sumH(done), innovH = sumH(done.filter(u => u.c.category === 'Innovative'));
   /* Marketing Led Revenue: on time until the extended deadline, when the System Admin has moved it */
   const dueOf = u => u.c.mlr && window.MMSDUE ? MMSDUE.calDue(u.ds) : u.ds;
-  const isOnTime = u => perfDoneOn(u.c, u.dsDone || u.ds) <= dueOf(u);
-  const timed = done.filter(u => perfDoneOn(u.c, u.dsDone || u.ds));
-  const onTime = timed.filter(isOnTime).length;
+  const onDay = u => perfDoneOn(u.c, u.dsDone || u.ds), isOnTime = u => !onDay(u) || onDay(u) <= dueOf(u);
+  const tagged = u => PERF_OBJECTIVES.indexOf(u.c.objective) !== -1;
+  const late = all.filter(u => !u.done && dueOf(u) < today), open = all.filter(u => !u.done && dueOf(u) >= today);
   const asg = units.filter(u => u.c.orderId), asgDone = asg.filter(u => u.done);
-  const asgTimed = asgDone.filter(u => perfDoneOn(u.c, u.dsDone || u.ds));
   const asgOpen = st.orders_open || 0;          /* assigned to them, not yet received */
-  const respBase = (st.orders || 0) + (st.revisions || 0);
-  const has = done.length > 0;
-  const r = {}, use = {};   /* r: 0–1 ratio · use: does the part apply */
-  const set = (k, ok, v) => { use[k] = !!ok; r[k] = ok ? v : null; };
-  set('link', has && doneH, linked / doneH);
-  set('verified', has, Math.min(1, (st.approved || 0) / done.length));
-  set('innov', has && doneH, Math.min(1, innovH / doneH / 0.3));
-  set('assigned', has && (asg.length + asgOpen) > 0, asgDone.length / (asg.length + asgOpen));
-  set('completion', has && units.length, done.length / units.length);
-  set('ontime', has && timed.length, onTime / timed.length);
-  set('rft', has && st.first_decided, st.first_ok / st.first_decided);
-  set('revs', has && ((st.approved || 0) + (st.revisions || 0)) > 0, (st.approved || 0) / ((st.approved || 0) + (st.revisions || 0)));
-  set('resp', has && respBase, ((st.orders_fast || 0) + (st.revisions_fast || 0)) / respBase);
-  set('evid', has, done.filter(u => String(u.c.evidence || '').trim()).length / done.length);
-  set('assignedOnTime', has && asgTimed.length, asgTimed.filter(isOnTime).length / asgTimed.length);
-  const pts = {};
+  const n = all.length, past = !!x.past, K = x.kpi && +x.kpi.w > 0 ? x.kpi : null;
+  const has = !!start && (done.length > 0 || !!(K && +K.got > 0));
+  const f = {};   /* each part as shares of 1: got, wait, fix, todo; the rest is lost */
+  const put = (k, v) => { const o = { got: 0, wait: 0, fix: 0, todo: 0 }; let left = 1;
+    ['got', 'wait', 'fix', 'todo'].forEach(q => { o[q] = Math.max(0, Math.min(left, v[q] || 0)); left -= o[q]; });
+    if (past) { left += o.fix + o.todo + o.wait; o.fix = o.todo = o.wait = 0; }   /* the month is closed */
+    o.lost = Math.max(0, left); if (o.lost < 1e-9) o.lost = 0; f[k] = o; };
+  const d = done.length, part = l => n ? l.length / n : 0;
+  if (K) { let short = 0, todo = 0, back = 0;
+    (K.list || []).forEach(k => { const w = +k.w, won = +k.won; if (k.s === 'none') todo += w; else if (k.s === 'back') back += won; if (k.s !== 'none') short += w - won; });
+    put('kpi', { got: +K.got / K.w, wait: (+K.wait - back) / K.w, fix: back / K.w, todo: (todo + short) / K.w }); }   /* below target: can still be raised until the month closes */
+  const none = { fix: 1 };   /* nothing planned: every activity point is still open */
+  const untag = done.filter(u => !tagged(u)), noEv = done.filter(u => !evidOk(u.c)), lateDone = done.filter(u => !isOnTime(u));
+  put('link', !n ? none : { got: (d - untag.length / 2) / n, fix: untag.length / 2 / n + part(late), todo: part(open) });
+  const ap = Math.min(d, st.approved || 0), rv = Math.min(d, st.revisions || 0), first = Math.min(ap, st.first_ok || 0);
+  put('verified', !n ? none : { got: ap / n, wait: (d - ap) / n, fix: part(late), todo: part(open) });
+  const isIn = u => u.c.category === 'Innovative', need = n * 0.3, inD = done.filter(isIn).length, inO = open.filter(isIn).length;
+  put('innov', !n ? none : { got: inD / need, todo: inO / need, fix: 1 });
+  const nn = n + asgOpen;
+  put('completion', !nn ? none : { got: d / nn, fix: (late.length + asgOpen) / nn, todo: open.length / nn });
+  put('ontime', !n ? none : { got: (d - lateDone.length) / n, todo: part(open) });
+  put('evid', !n ? none : { got: (d - noEv.length) / n, fix: part(noEv) + part(late), todo: part(open) });
+  put('rft', !n ? none : { got: first / n, wait: Math.max(0, d - first - rv) / n, fix: part(late), todo: part(open) });
+  const rb = (st.orders || 0) + (st.revisions || 0);
+  if (rb) put('resp', { got: ((st.orders_fast || 0) + (st.revisions_fast || 0)) / rb, fix: (x.open || 0) / rb });
+  const r = {}, use = {}, pts = {}, parts = {};
   const dim = list => {
-    let got = 0, avail = 0;
-    list.forEach(p => { if (use[p.key]) { pts[p.key] = r[p.key] * p.max; got += pts[p.key]; avail += p.max; } else pts[p.key] = null; });
-    return avail ? Math.round(got / avail * 50 * 10) / 10 : 0;
+    const avail = list.reduce((a, p) => a + (f[p.key] ? p.max : 0), 0); let got = 0;
+    list.forEach(p => { const o = f[p.key]; use[p.key] = !!o; r[p.key] = o ? o.got : null; pts[p.key] = o ? o.got * p.max : null; if (!o) return;
+      const m = p.max / avail * 50, q = { max: m }; ['got', 'wait', 'fix', 'todo', 'lost'].forEach(k => { q[k] = o[k] * m; }); parts[p.key] = q; got += q.got; });
+    return Math.round(got * 10) / 10;
   };
   const eff = dim(PERF_PARTS.eff), effi = dim(PERF_PARTS.effi);
-  const overdue = units.filter(u => !u.done && dueOf(u) < todayISO());
-  return { start: start || '', scored: has, eff, effi, composite: has ? perfComposite(eff, effi) : 0, pts, ratio: r, use, units, done, overdue, doneH, innovH,
-    timed: timed.length, onTime, asg, asgDone, asgOpen, asgOnTime: asgTimed.filter(isOnTime).length, asgTimed: asgTimed.length };
+  /* evidence gate: done work without an evidence link holds the month's score at 80 */
+  const gateOn = String(period.from || '').slice(0, 7) >= EVID_GATE_FROM, uncapped = has ? perfComposite(eff, effi) : 0;
+  const capped = gateOn && noEv.length > 0 && uncapped > EVID_GATE_CAP, base = capped ? EVID_GATE_CAP : uncapped;
+  const grace = +x.grace || 0, gain = +x.gain || 0, cut = +x.cut || 0, total = Math.round(Math.max(0, Math.min(100, base + grace + gain - cut)) * 10) / 10;
+  const timed = done.filter(onDay);
+  return { start: start || '', scored: has, eff, effi, base, composite: has ? total : 0, grace, gain, cut, why: x.why || '', graceBy: x.by || '',
+    gate: { on: gateOn, missing: noEv.length, capped, uncapped }, pts, ratio: r, use, parts, units, done, overdue: late, doneH, innovH, past, n,
+    l: { all, late, open, untag, noEv, lateDone, rv, wait: d - ap, kpi: K ? K.list || [] : null, kpiW: K ? +K.w : 0, respOpen: x.open || 0, respLost: rb ? Math.max(0, rb - (st.orders_fast || 0) - (st.revisions_fast || 0) - (x.open || 0)) : 0, needIn: Math.ceil(need - 1e-9) - inD - inO, last: x.last || '' },
+    timed: timed.length, onTime: timed.filter(isOnTime).length, asg, asgDone, asgOpen, asgOnTime: asgDone.filter(u => onDay(u) && isOnTime(u)).length, asgTimed: asgDone.filter(onDay).length };
 }
 function perfShown(live) {
   if (!live.scored) return { eff: 0, effi: 0, composite: 0, none: true };
@@ -9393,7 +9431,8 @@ async function perfLoad(force) {
   try {
     const p = perfPeriod(month);
     const ids = scope.people.map(e => e.enroll);
-    const [bs, ss, cs, ls] = await Promise.all([
+    const [xs, bs, ss, cs, ls] = await Promise.all([
+      perfExtra(month, force),
       cloud.sb.from('perf_baseline').select('enroll,eff,effi,composite,raters,source'),
       cloud.sb.rpc('perf_stats', { p_from: p.from, p_to: p.to }),
       ids.length ? cloud.sb.from('employee_state').select('enroll,data').in('enroll', ids) : Promise.resolve({ data: [] }),
@@ -9401,8 +9440,9 @@ async function perfLoad(force) {
     const err = bs.error || ss.error || cs.error;
     if (err) throw err;
     const base = {}, stats = {}, cal = {};
-    (bs.data || []).forEach(x => { base[x.enroll] = x; });
+    (bs.data || []).forEach(x => { x.composite = perfComposite(+x.eff, +x.effi); base[x.enroll] = x; });   /* the audit, on the same scale */
     (ss.data || []).forEach(x => { stats[x.enroll] = x; });
+    Object.assign(stats, perfJoin(stats, xs));
     (cs.data || []).forEach(x => { cal[x.enroll] = (x.data && x.data.calendar) || []; });
     perf.rows = scope.people.map(e => {
       const own = cloud.me && e.enroll === cloud.me.enroll && cloud.viewing === cloud.me.name ? state.calendar : null;
@@ -9456,7 +9496,7 @@ function perfFlags(x) {
 }
 function perfDelta(x) {
   if (!x.base) return '<span class="muted small">no audit score</span>';
-  if (x.shown.none) return '—';
+  if (x.shown.none || perfRunning()) return '—';   /* compared with the audit once the month is complete */
   const d = Math.round((x.shown.composite - x.base.composite) * 10) / 10;
   const t = d > 0 ? 'positive' : d < 0 ? 'negative' : 'muted';
   return `<span class="${t === 'muted' ? 'muted' : ''}" style="${t === 'positive' ? 'color:var(--success, #15803d)' : t === 'negative' ? 'color:var(--danger, #b91c1c)' : ''}">${d > 0 ? '▲ ' : d < 0 ? '▼ ' : ''}${Math.abs(d).toFixed(1)}</span>`;
@@ -9473,7 +9513,7 @@ function perfMonthOptions() {
 }
 function renderPeople() {
   const scope = perfScope();
-  const head = pageHead('Marketing Control Tower', 'People Scorecard', 'Effectiveness & efficiency per person — the manpower-audit rubric, scored live from activities, sign-offs and task orders', '');
+  const head = pageHead('Marketing Control Tower', 'People Scorecard', 'One MMS score for each person: effectiveness (50) + efficiency (50), growing with each day’s work', '');
   if (!scope) return head + emptyState('users', 'Sign in to see the scorecard', 'Scores are shown to the person, their Function Lead, and Strategic oversight / leadership.');
   const month = perfMonth();
   const key = cloud.me.enroll + '|' + month;
@@ -9492,9 +9532,9 @@ function renderPeople() {
   const kpis = [
     kpiCard('target', 'blue', 'Avg effectiveness', avgTxt(x => x.shown.eff, 50), 'Audit average ' + avg(withBase, x => +x.base.eff).toFixed(1) + ' (reference)'),
     kpiCard('activity', 'purple', 'Avg efficiency', avgTxt(x => x.shown.effi, 50), 'Audit average ' + avg(withBase, x => +x.base.effi).toFixed(1) + ' (reference)'),
-    kpiCard('chart', 'green', 'Avg composite', avgTxt(x => x.shown.composite, 100), 'Audit average ' + avg(withBase, x => +x.base.composite).toFixed(1) + ' (reference)'),
+    kpiCard('chart', 'green', 'Avg MMS score', avgTxt(x => x.shown.composite, 100), 'Audit average ' + avg(withBase, x => +x.base.composite).toFixed(1) + ' (reference)'),
     kpiCard('users', 'amber', 'Scored this month', all.length + ' / ' + team.length, (team.length - all.length) + ' not scored yet — no done work logged'),
-    kpiCard('sparkle', 'green', 'Strong or better', bandCount('Exemplary') + bandCount('Strong'), bandCount('Adequate') + ' adequate · ' + (bandCount('Developing') + bandCount('Weak')) + ' developing / weak')
+    kpiCard('sparkle', 'green', 'Strong or better', bandCount('Exemplary') + bandCount('Strong'), bandCount('Adequate') + ' adequate · ' + (perfRunning() ? bandCount('Growing') + ' growing (the month is running)' : (bandCount('Developing') + bandCount('Weak')) + ' developing / weak'))
   ].join('');
   const fnKeys = Object.keys(FN_KEYS).filter(k => all.some(x => x.e.function_key === k));
   const fnCards = scope.all ? `<div class="stat-grid mt-16">${fnKeys.map(k => {
@@ -9502,7 +9542,7 @@ function renderPeople() {
     const c = avg(l, x => x.shown.composite), b = perfBand(c);
     return statCard(FN_KEYS[k], c.toFixed(1), l.length + ' people · ' + b.label, b.tone === 'danger' ? 'danger' : b.tone === 'warning' ? 'warning' : 'success');
   }).join('')}</div>` : '';
-  const dropped = all.filter(x => x.base && x.live.done.length && perfBand(x.shown.composite).min < perfBand(+x.base.composite).min);
+  const dropped = perfRunning() ? [] : all.filter(x => x.base && x.live.done.length && perfBand(x.shown.composite).min < perfBand(+x.base.composite).min);
   const silent = team.filter(x => !x.live.done.length);
   const attention = (dropped.length || silent.length) && scope.people.length > 1 ? `<div class="callout mt-16">${icon('flag', 18)}<div><strong>Needs attention:</strong>
       ${dropped.length ? dropped.length + ' dropped a band since the audit (' + dropped.slice(0, 6).map(x => esc(x.e.name)).join(', ') + (dropped.length > 6 ? '…' : '') + ')' : ''}
@@ -9547,17 +9587,17 @@ function renderPeople() {
       ${searchInput('people.q', 'Search people…')}
       ${filterSelect('people.month', perfMonthOptions(), 'This month')}
       ${scope.all ? filterSelect('people.fn', fnOpts, 'All functions') : ''}
-      ${filterSelect('people.band', PERF_BANDS.map(b => ({ value: b.label, label: b.label })), 'All bands')}
+      ${filterSelect('people.band', (perfRunning() ? PERF_BANDS.slice(0, 3).concat(PERF_GROW) : PERF_BANDS).map(b => ({ value: b.label, label: b.label })), 'All bands')}
       <div class="toolbar-spacer"></div>
       <button type="button" class="btn sm" data-action="perf-reload">${icon('activity', 14)}<span>Refresh</span></button>
     </div>
     <div class="table-wrap">
       <table class="data-table">
-        <thead><tr><th scope="col" class="num">#</th><th scope="col">Employee</th><th scope="col" class="num">Effectiveness /50</th><th scope="col" class="num">Efficiency /50</th><th scope="col" class="num">Composite /100</th><th scope="col">Band</th><th scope="col" class="num">Audit</th><th scope="col" class="num">Change</th><th scope="col">Based on</th><th scope="col">Flags</th><th scope="col"></th></tr></thead>
+        <thead><tr><th scope="col" class="num">#</th><th scope="col">Employee</th><th scope="col" class="num">Effectiveness /50</th><th scope="col" class="num">Efficiency /50</th><th scope="col" class="num">MMS score /100</th><th scope="col">Band</th><th scope="col" class="num">Audit</th><th scope="col" class="num">Change</th><th scope="col">Based on</th><th scope="col">Flags</th><th scope="col"></th></tr></thead>
         <tbody>${trs || `<tr><td colspan="11">${emptyState('users', 'No people match', 'Adjust the filters.')}</td></tr>`}</tbody>
       </table>
     </div>
-    <div class="callout mt-16">${icon('clipboard', 18)}<div><strong>How the score works.</strong> Scored only from what people log in this system. Effectiveness /50 = ${PERF_PARTS.eff.map(p => p.label.toLowerCase() + ' ' + p.max).join(' + ')}. Efficiency /50 = ${PERF_PARTS.effi.map(p => p.label.toLowerCase() + ' ' + p.max).join(' + ')}. A part with nothing to measure yet (for example no assigned tasks, or nothing decided by a sign-off person) is left out and the rest is scaled to 50 — no free marks. Composite = 70% effectiveness + 30% efficiency; bands as in the manpower audit (Exemplary 80+, Strong 65, Adequate 50, Developing 35). Anyone with no done work in the month is <em>Not scored yet</em>. The audit score (average of the three raters, Dec 2026) is shown only for reference. Each person's start day is the day they signed up (first sign-in); nothing before it is due or overdue, and days on approved leave are not counted (unless the work was done anyway). Only a person's own activities count; a daily or weekly JD routine counts only once it has been ticked done at least once, and a daily routine is judged once a week.</div></div>`;
+    <div class="callout mt-16">${icon('clipboard', 18)}<div><strong>How the score works.</strong> Scored only from what people log in this system. Effectiveness /50 = ${PERF_PARTS.eff.map(p => p.label.toLowerCase() + ' ' + p.max).join(' + ')}. Efficiency /50 = ${PERF_PARTS.effi.map(p => p.label.toLowerCase() + ' ' + p.max).join(' + ')}. A part with nothing to measure yet (for example no assigned tasks, or nothing decided by a sign-off person) is left out and the rest is scaled to 50 — no free marks. MMS score = effectiveness + efficiency, plus the supervisor’s grace points, plus or minus showcause points, never above 100 (Exemplary 80+, Strong 65, Adequate 50, Developing 35; a score under 50 in the running month shows as Growing). Each part is a share of the whole month’s work, so the score starts low and grows with each day’s work. Anyone with no done work in the month is <em>Not scored yet</em>. The audit score (average of the three raters, Dec 2026) is shown only for reference. Each person's start day is the day they signed up (first sign-in); nothing before it is due or overdue, and days on approved leave are not counted (unless the work was done anyway). Only a person's own activities count; a daily or weekly JD routine counts only once it has been ticked done at least once, and a daily routine is judged once a week.</div></div>`;
 }
 function perfPersonModal(enroll) {
   const x = perf.rows.find(r => r.e.enroll === enroll);
@@ -9578,14 +9618,14 @@ function perfPersonModal(enroll) {
       <div class="stat-grid">
         ${statCard('Effectiveness', x.shown.none ? '—' : x.shown.eff.toFixed(1) + ' / 50', x.base ? 'audit ' + (+x.base.eff).toFixed(1) : 'no audit score')}
         ${statCard('Efficiency', x.shown.none ? '—' : x.shown.effi.toFixed(1) + ' / 50', x.base ? 'audit ' + (+x.base.effi).toFixed(1) : 'no audit score')}
-        ${statCard('Composite', x.shown.none ? '—' : x.shown.composite.toFixed(1) + ' / 100', x.shown.none ? 'Not scored yet' : b.label, x.shown.none ? '' : b.tone === 'danger' ? 'danger' : b.tone === 'warning' ? 'warning' : 'success')}
+        ${statCard('MMS score', x.shown.none ? '—' : x.shown.composite.toFixed(1) + ' / 100', x.shown.none ? 'Not scored yet' : b.label, x.shown.none ? '' : b.tone === 'danger' ? 'danger' : b.tone === 'warning' ? 'warning' : 'success')}
         ${statCard('Assigned tasks', x.live.asg.length + x.live.asgOpen, perfAsgText(x) || 'none this month')}
       </div>
       <p class="muted small mt-12">${x.live.start ? 'Counting starts ' + esc(fmtDate(x.live.start)) + ', the day they signed up. ' : 'Not signed up yet — nothing is due or overdue until the day they first sign in. '}${x.shown.none ? 'No done work logged this month, so there is no live score. ' : ''}${x.base ? 'Audit score (reference): ' + (+x.base.composite).toFixed(1) + ' (' + esc(perfBand(+x.base.composite).label) + ')' + (raters ? ' — ' + esc(raters) : '') + '.' : 'No audit score on file.'} Parts marked “left out” have nothing to measure yet; the rest is scaled to 50.</p>
-      <div class="table-wrap flat mt-12"><table class="data-table">
+      ${window.SCORE ? SCORE.coachHtml(x.live, { enroll: x.e.enroll }) : `<div class="table-wrap flat mt-12"><table class="data-table">
         <thead><tr><th scope="col">Dimension</th><th scope="col">Part — how it is measured</th><th scope="col" class="num">Ratio</th><th scope="col" class="num">Points</th></tr></thead>
         <tbody>${partRows(PERF_PARTS.eff, 'Effectiveness')}${partRows(PERF_PARTS.effi, 'Efficiency')}</tbody>
-      </table></div>
+      </table></div>`}
       <p class="muted small mt-12">This month: ${x.live.leaveDays ? x.live.leaveDays + ' day(s) on approved leave (not counted), ' : ''}${x.live.done.length} done, ${x.live.overdue.length} overdue, ${x.live.doneH} done hours (${x.live.innovH} innovative) · sign-off: ${x.stats.approved || 0} approved, ${x.stats.revisions || 0} revisions${x.stats.approved ? ' (' + (Math.round((x.stats.revisions || 0) / x.stats.approved * 10) / 10) + ' per approved task)' : ''} · task orders: ${x.stats.orders || 0} received${x.stats.orders ? ' (' + (x.stats.orders_fast || 0) + ' within 2 days)' : ''}.</p>
       ${recent ? `<h3 class="mt-16">Activities behind the score</h3><ul style="list-style:none;padding:0;margin:8px 0;display:grid;gap:6px">${recent}</ul>` : ''}
     </div>
@@ -9621,12 +9661,12 @@ function cbdoKpiModal(x) {
       <div class="stat-grid">
         ${statCard('Effectiveness', x.shown.none ? '—' : x.shown.eff.toFixed(1) + ' / 50', 'department average')}
         ${statCard('Efficiency', x.shown.none ? '—' : x.shown.effi.toFixed(1) + ' / 50', 'department average')}
-        ${statCard('Composite', x.shown.none ? '—' : x.shown.composite.toFixed(1) + ' / 100', x.shown.none ? 'Not scored yet' : b.label, x.shown.none ? '' : b.tone === 'danger' ? 'danger' : b.tone === 'warning' ? 'warning' : 'success')}
+        ${statCard('MMS score', x.shown.none ? '—' : x.shown.composite.toFixed(1) + ' / 100', x.shown.none ? 'Not scored yet' : b.label, x.shown.none ? '' : b.tone === 'danger' ? 'danger' : b.tone === 'warning' ? 'warning' : 'success')}
         ${statCard('People scored', x.dept.scored + ' / ' + x.dept.people, reps.length + ' report directly to the CBDO')}
       </div>
       <p class="muted small mt-12">The CBDO's KPI is the consolidated KPI of the Marketing department: the average score of everyone with done work this month, under the People Scorecard rules. The CBDO's own activities do not change it.</p>
       <div class="table-wrap flat mt-12"><table class="data-table">
-        <thead><tr><th scope="col">Function</th><th scope="col" class="num">Scored</th><th scope="col" class="num">Effectiveness /50</th><th scope="col" class="num">Efficiency /50</th><th scope="col" class="num">Composite /100</th><th scope="col">Band</th></tr></thead>
+        <thead><tr><th scope="col">Function</th><th scope="col" class="num">Scored</th><th scope="col" class="num">Effectiveness /50</th><th scope="col" class="num">Efficiency /50</th><th scope="col" class="num">MMS score /100</th><th scope="col">Band</th></tr></thead>
         <tbody>${fnRows || `<tr><td colspan="6" class="muted">No one to show.</td></tr>`}</tbody>
       </table></div>
     </div>
@@ -9669,7 +9709,7 @@ function renderCbdoOffice() {
       <div class="card mt-16">
         <div class="card-head"><div><h3>Direct reports</h3><p class="card-sub">${reps.length} people whose supervisor is the CBDO — the CBDO signs off their work and can send them task orders</p></div></div>
         <div class="table-wrap flat"><table class="data-table">
-          <thead><tr><th scope="col">Employee</th><th scope="col">Function</th><th scope="col" class="num">Composite /100</th><th scope="col">Band</th><th scope="col">Done / due</th><th scope="col">Flags</th><th scope="col"></th></tr></thead>
+          <thead><tr><th scope="col">Employee</th><th scope="col">Function</th><th scope="col" class="num">MMS score /100</th><th scope="col">Band</th><th scope="col">Done / due</th><th scope="col">Flags</th><th scope="col"></th></tr></thead>
           <tbody>${repRows || `<tr><td colspan="7">${emptyState('users', 'No direct reports yet', 'Set the CBDO as supervisor in Users & Roles.')}</td></tr>`}</tbody>
         </table></div>
       </div>`;
@@ -12281,7 +12321,7 @@ function renderRoleCharter() {
 
 function renderGovernance() {
   /* Document Approvals and Control Library are hidden for now (their code is kept below) */
-  const tabs = [{ id: 'policy', label: 'Marketing Policy' }, { id: 'roles', label: 'Roles & KPIs' }, { id: 'charter', label: 'Role Charter' }, { id: 'raci', label: 'RACI Matrix' }];
+  const tabs = [{ id: 'policy', label: 'Marketing Policy' }, { id: 'roles', label: 'Roles & KPIs' }, { id: 'charter', label: 'Role Charter' }, { id: 'raci', label: 'RACI Matrix' }, { id: 'points', label: 'Points & Rewards' }];
   let tab = activeTab('governance', 'policy');
   if (!tabs.some(t => t.id === tab)) { tab = 'policy'; ui.tabs.governance = 'policy'; }
   let body = '';
@@ -12290,6 +12330,8 @@ function renderGovernance() {
 
   if (tab === 'controls') {
     body = controlLibraryBody();
+  } else if (tab === 'points') {
+    body = window.SCORE ? SCORE.policyHtml() : '';
   } else if (tab === 'policy') {
     const authRows = (state.authorities || []).map(a => `<tr><td class="cell-title">${esc(a.role)}</td><td>${esc(a.responsibility)}</td><td>${esc(a.authority)}</td></tr>`).join('');
     const polRows = (state.policy || []).map((t, i) => `<li>${icon('check', 15)}<span><strong>${i + 1}.</strong> ${esc(t)}</span></li>`).join('');
@@ -13966,7 +14008,8 @@ async function teamDataLoad(month, force) {
   teamData.loading = true;
   try {
     const p = perfPeriod(month), ids = scope.people.map(e => e.enroll);
-    const [cs, ss, ls] = await Promise.all([
+    const [xs, cs, ss, ls] = await Promise.all([
+      perfExtra(month, force),
       ids.length ? cloud.sb.from('employee_state').select('enroll,data').in('enroll', ids) : Promise.resolve({ data: [] }),
       cloud.sb.rpc('perf_stats', { p_from: p.from, p_to: p.to }),
       cloud.sb.from('leave_requests').select('enroll,from_date,to_date,status').eq('status', 'approved').lte('from_date', p.to).gte('to_date', p.from)]);
@@ -13974,6 +14017,7 @@ async function teamDataLoad(month, force) {
     const cal = {}, stats = {};
     (cs.data || []).forEach(x => { cal[x.enroll] = (x.data && x.data.calendar) || []; });
     ((!ss.error && ss.data) || []).forEach(x => { stats[x.enroll] = x; });
+    Object.assign(stats, perfJoin(stats, xs));
     Object.assign(teamData, { cal, stats, leave: (!ls.error && ls.data) || [], people: scope.people, period: p, error: '' });
   } catch (e) {
     teamData.error = (e && e.message) || String(e);
@@ -14982,7 +15026,7 @@ function archCalcScore() {
   const part = p => (ARCH.calc[p.key] != null ? ARCH.calc[p.key] : 70) / 100 * p.max;
   const eff = PERF_PARTS.eff.reduce((a, p) => a + part(p), 0), effi = PERF_PARTS.effi.reduce((a, p) => a + part(p), 0);
   const comp = perfComposite(eff, effi);
-  return { eff, effi, comp, band: perfBand(comp) };
+  return { eff, effi, comp, band: perfBand(comp, '-') };
 }
 function archCalcResult() {
   const r = archCalcScore();
@@ -14990,7 +15034,7 @@ function archCalcResult() {
     <div class="arch-ring" style="--v:${r.comp}"><span>${archFmt(r.comp)}</span></div>
     <div><div class="arch-score-band">${badge(r.band.label, r.band.tone)}</div>
       <div class="muted small">Effectiveness ${archFmt(r.eff)}/50 · Efficiency ${archFmt(r.effi)}/50</div>
-      <div class="muted small">Composite = 70% × effectiveness + 30% × efficiency (each on 100)</div></div></div>`;
+      <div class="muted small">MMS score = effectiveness + efficiency</div></div></div>`;
 }
 function archEvalTab() {
   const bar = (parts, tone) => `<div class="arch-stack">${parts.map((p, i) => `<span class="${tone}" style="flex:${p.max}" title="${esc(p.label)}: ${p.max} points"><b>${p.max}</b></span>`).join('')}</div>
@@ -15002,13 +15046,13 @@ function archEvalTab() {
   }).join('');
   const bands = PERF_BANDS.map(b => `<span>${badge(b.label, b.tone)} ${b.min}+</span>`).join(' ');
   return `
-    <div class="callout">${icon('users', 18)}<div><strong>How each employee is evaluated.</strong> Every month the People Scorecard scores each person out of 100 from what they log here, never from opinion. Effectiveness asks "did the work matter?"; efficiency asks "was it done well and on time?".</div></div>
+    <div class="callout">${icon('users', 18)}<div><strong>How each employee is evaluated.</strong> Every month each person gets one MMS score out of 100 from what they log here, never from opinion. Effectiveness asks "did the work matter?"; efficiency asks "was it done well and on time?".</div></div>
     <div class="grid-2 mt-16">
-      <div class="card"><h3>Effectiveness · 50 points · weight 70%</h3>${bar(PERF_PARTS.eff, 'success')}</div>
-      <div class="card"><h3>Efficiency · 50 points · weight 30%</h3>${bar(PERF_PARTS.effi, 'info')}</div>
+      <div class="card"><h3>Effectiveness · 50 points</h3>${bar(PERF_PARTS.eff, 'success')}</div>
+      <div class="card"><h3>Efficiency · 50 points</h3>${bar(PERF_PARTS.effi, 'info')}</div>
     </div>
     <p class="muted small mt-16">Bands: ${bands}</p>
-    <p class="muted small">Objective linkage is the largest single part: hours on done work tagged Revenue, Market Share or Brand Equity, divided by all done hours. Work not tagged to an objective counts only half.</p>
+    <p class="muted small">KPI achievement is the largest single part of effectiveness, and finishing the work is the largest part of efficiency. The full rules, grace points, showcause points and rewards are in <button type="button" class="pf-link" data-action="goto" data-view="governance/points">Governance → Points &amp; Rewards</button>.</p>
     <div class="card mt-16"><h3>Try it: score a sample employee</h3><p class="muted small">Move any slider; the score on the right updates at once.</p>
       <div class="arch-calc">
         <div class="arch-sliders">${rows(PERF_PARTS.eff, 'effectiveness')}${rows(PERF_PARTS.effi, 'efficiency')}</div>
@@ -30511,6 +30555,7 @@ async function ordersFetch(notify) {
   try { await gwLoad(notify); } catch (err) { /* checked again next time */ }
   if (window.meetLoad) { try { await window.meetLoad(notify); } catch (err) { /* meetings are optional */ } }
   if (window.evidLoad) { try { await window.evidLoad(notify); } catch (err) { /* evidence requests are optional */ } }
+  if (window.SCORE) SCORE.tick();
   if (window.SHOWC) { try { await SHOWC.load(notify); } catch (err) { /* showcauses are optional */ } }
   if (window.CHAT) { try { await CHAT.tick(notify); } catch (err) { /* chat is optional */ } }
   if (window.mayaAlertLoad) { try { await window.mayaAlertLoad(notify); } catch (err) { /* MAYA alerts are optional */ } }
@@ -30613,6 +30658,7 @@ function renderOrdersBell() {
   if (ui.view === 'dashboard' && HOME.news != null && homeOwnView() && HOME.news !== homeNewsItems().map(x => x.id).join()) homePaint();   /* a new task or meeting shows at once */
   const c = notifCounts(), n = c.orders + c.so + c.mine + c.leave + c.move + (c.evid || 0) + (c.maya || 0) + (c.req || 0) + (c.gw || 0) + (c.note || 0);
   /* showcauses and meetings have their own icon and number */
+  topIcon('#lbBtn', window.SCORE && SCORE.on() ? 'trophy' : '', 0, 'Leaderboard');
   topIcon('#shcBtn', window.SHOWC && !SHOWC.missing ? 'showcause' : '', c.shc, c.shc ? 'Showcause: ' + c.shc + ' new' : 'Showcause');
   topIcon('#meetBtn', window.meetTabHtml ? 'meetcal' : '', c.meet, c.meet ? c.meet + ' meeting invite' + (c.meet > 1 ? 's' : '') + ' to answer' : 'Meetings');
   const parts = [];
@@ -31558,6 +31604,7 @@ if (document.readyState === 'loading') {
   <script src="kpi.js"></script>
   <script src="kpiscore.js"></script>
   <script src="showcause.js"></script>
+  <script src="score.js"></script>
   <script src="chat.js"></script>
   <script src="cbdokpi.js"></script>
   <script src="profilecv.js"></script>
