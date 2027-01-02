@@ -21,7 +21,7 @@
     <path d="M42 28v14" stroke="#dc2f24" stroke-width="6" stroke-linecap="round"/><circle cx="42" cy="51" r="3.4" fill="#dc2f24"/>
     <path d="M52 31h11M52 39h11M52 47h7" stroke="#f0a39c" stroke-width="3.4" stroke-linecap="round"/>
     <path d="M25 48 50 65l25-17v25a4 4 0 0 1-4 4H29a4 4 0 0 1-4-4Z" fill="#fff"/><path d="m27 75.500 17-14.500M73 75.500 56 61M25 48l25 17 25-17" fill="none" stroke="#dc2f24" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-  ICON_PATHS.showcause = '<path d="M4 10.500 12 4l8 6.500V19a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 4 19z"/><path d="M12 8.500v4M12 15.600v.01"/><path d="m4.500 20 4.500-4M19.500 20 15 16"/>';
+  ICON_PATHS.showcause = '<path d="M5.500 11.800V4.600A1.600 1.600 0 0 1 7.100 3h9.800a1.600 1.600 0 0 1 1.600 1.600v7.200"/><path d="M12 6v3.600M12 12.300v.01" stroke-width="2.100"/><path d="M3 11.200l9 5.400 9-5.400v7.700a2.100 2.100 0 0 1-2.100 2.100H5.100A2.100 2.100 0 0 1 3 18.900z" fill="currentColor"/>';
 
   const on = () => typeof cloudSignedIn === 'function' && cloudSignedIn() && !isGuest() && !!cloud.sb;
   const me = () => cloud.me.enroll;
@@ -94,7 +94,7 @@
     newNotices().filter(n => !known[n.id]).forEach(n => msgs.push(noticeText(n)));
     D().cases.filter(c => c.by === me() && c.status === 'replied' && st[c.id] === 'waiting').forEach(c => msgs.push(nm(c.enroll) + ' defended the showcause “' + c.reason + '”'));
     mine().filter(c => st[c.id] && st[c.id] !== c.status && c.decided_at && c.status !== 'replied').forEach(c => msgs.push('Showcause “' + c.reason + '”: ' + ST[c.status][0].toLowerCase()));
-    if (msgs.length) { toast(msgs.slice(0, 3).join(' · ') + ' — open the bell to see.', 'warning'); if (typeof desktopNotify === 'function') desktopNotify(msgs); }
+    if (msgs.length) { toast(msgs.slice(0, 3).join(' · ') + ' — press the Showcause icon at the top to see.', 'warning'); if (typeof desktopNotify === 'function') desktopNotify(msgs, 'shc'); }
   }
   function live() {
     if (typeof cloud.sb.channel !== 'function') return;
@@ -136,7 +136,9 @@
   }
 
   /* ---------- pieces ---------- */
-  function toText(n) { const l = n.to || []; return n.team ? n.team + ' (' + people(l.length) + ')' : l.length > 3 ? l.slice(0, 2).map(nm).join(', ') + ' and ' + (l.length - 2) + ' more' : l.map(nm).join(', '); }
+  /* a short message names everyone up to 12 people; the list in the app always names everyone */
+  function toText(n) { const l = n.to || []; return n.team ? n.team + ' (' + people(l.length) + ')' : l.length > 12 ? people(l.length) : l.map(nm).join(', '); }
+  const toList = n => { const l = (n.to || []).slice().sort((a, b) => nm(a).localeCompare(nm(b))); return `<div class="shc-to"><span>To ${n.team ? esc(n.team) + ', ' : ''}${people(l.length)}:</span>${l.map(e => `<i${e === me() ? ' class="me"' : ''}>${personLink(e)}</i>`).join('')}</div>`; };
   function noticeText(n) { return nm(n.by) + ' sent a showcause to ' + toText(n) + ': ' + n.reason; }
   const badges = c => { const s = ST[c.status]; return (c.status === 'waiting' && isOver(c) ? badge('Not defended in time', 'danger') : badge(s[0], s[1])) + (has(c) ? ' ' + badge('Negative mark −' + POINTS, 'danger') : ''); };
   function caseBody(c) {
@@ -192,7 +194,7 @@
     const k = marks(me());
     return head + (k.length ? `<div class="callout danger shc-note">${icon('alert', 18)}<div><b>You have ${k.length} negative mark${k.length > 1 ? 's' : ''}.</b> Each takes ${POINTS} points off your MMS score of the month the showcause was sent.</div></div>` : '') + renderTabs('showcause', tabs, t) + `<div class="mt-16 shc-body">${body}</div>`;
   }
-  const noticeRow = n => `<div class="shc-n${newNotices().indexOf(n) !== -1 ? ' new' : ''}">${mark(32)}<div><b>${esc(n.reason)}</b><span>${esc(nm(n.by))} → ${esc(toText(n))}</span><small>${esc(CATS[n.category] || '')} · ${esc(wh(n.at))} · reply by ${esc(wh(n.due_at))}</small></div></div>`;
+  const noticeRow = n => `<div class="shc-n shc-nn${newNotices().indexOf(n) !== -1 ? ' new' : ''}">${mark(32)}<div><b>${esc(n.reason)}</b><span>From ${personLink(n.by, null, true)}</span>${toList(n)}<small>${esc(CATS[n.category] || '')} · ${esc(wh(n.at))} · reply by ${esc(wh(n.due_at))}</small></div></div>`;
   function marksHtml() {
     const by = {}; D().cases.filter(has).forEach(c => { (by[c.enroll] = by[c.enroll] || []).push(c); });
     const l = Object.keys(by).filter(e => e !== me()).sort((a, b) => by[b].length - by[a].length || nm(a).localeCompare(nm(b)));
@@ -221,7 +223,7 @@
     const h = waiting().map(c => row(mark(32), 'You are showcased from ' + esc(nm(c.by)), esc(c.reason) + ' · reply by ' + esc(wh(c.due_at)), btn('shc-defend', c.id, 'Defend', 'primary')))
       .concat(toDecide().map(c => row(avatarHtml(c.enroll, nm(c.enroll)), esc(nm(c.enroll)) + ' replied', esc(c.reason), btn('shc-open', 'sent', 'Read and decide', 'primary'))),
         results().map(c => row(mark(32), esc(ST[c.status][0]), esc(c.reason) + (c.decision_note ? ' · ' + esc(c.decision_note) : ''), btn('shc-open', 'me', 'Open'))),
-        D().notices.filter(n => (n.to || []).indexOf(me()) === -1).slice(0, 15).map(noticeRow));
+        D().notices.map(noticeRow));
     if (newNotices().length || results().length) setTimeout(seen, 2500);
     return { tools: canSend() ? `<button type="button" class="btn sm primary" data-action="shc-new">Send a showcause</button>` : '', body: h.length ? h.join('') : emptyState('check', 'No showcauses', 'Nobody received a showcause in the last 60 days.') };
   }
@@ -331,7 +333,7 @@
 .shc-t{font-weight:600}.shc-t .pf-n{font-weight:600}.shc-r{font-size:var(--fs-lg);font-weight:600;overflow-wrap:anywhere}.shc-m{display:flex;flex-wrap:wrap;gap:6px;align-items:center;color:var(--text-3);font-size:var(--fs-sm);margin-top:4px}
 .shc-det,.shc-q p{white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0 0}.shc-q{background:var(--neutral-soft);border-radius:10px;padding:10px 14px;margin-top:10px}.shc-q p{margin-top:4px}.shc-q.approved{background:var(--success-soft)}.shc-q.rejected{background:var(--danger-soft)}
 .shc-b{display:flex;gap:8px;flex-wrap:wrap}.shc-card>.shc-b:not(:empty),.shc-p>.shc-b:not(:empty){margin-top:12px}.shc-p{border-top:1px solid var(--border);padding:12px 0 2px;margin-top:12px}.shc-ph{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center}
-.shc-n{display:flex;gap:12px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--border)}.shc-n:last-child{border-bottom:0}.shc-n.new{background:var(--danger-soft)}.shc-n>div:nth-of-type(1){flex:1;min-width:0;display:flex;flex-direction:column;overflow-wrap:anywhere}.shc-n small{color:var(--text-3)}.shc-list{padding:0;overflow:hidden}
+.shc-n{display:flex;gap:12px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--border)}.shc-n:last-child{border-bottom:0}.shc-n.new{background:var(--danger-soft)}.shc-n>div:nth-of-type(1){flex:1;min-width:0;display:flex;flex-direction:column;overflow-wrap:anywhere}.shc-n small{color:var(--text-3)}.shc-list{padding:0;overflow:hidden}.shc-nn{align-items:flex-start}.shc-nn>div>b{font-size:var(--fs-lg)}.shc-to{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}.shc-to>span{color:var(--text-2);margin-right:2px}.shc-to i{font-style:normal;background:var(--surface);border:1px solid var(--border);border-radius:999px;padding:2px 10px 2px 3px;max-width:100%}.shc-to i.me{border-color:var(--danger)}
 #shcStrip{display:flex;align-items:center;gap:12px;padding:10px 22px;background:#b3261c;color:#fff}.shc-strip-t{flex:1;min-width:0;display:flex;flex-direction:column}.shc-strip-t span{font-size:var(--fs-sm)}#shcStrip .shc-def{background:#fff;color:#a01d14;border-color:#fff;font-weight:600;flex:none}
 .shc-seg{display:flex;gap:18px;margin-bottom:12px}.shc-seg label{display:flex;gap:6px;align-items:center}.shc-pick{max-height:190px;overflow:auto;border:1px solid var(--border);border-radius:10px;margin-top:8px}.shc-pick label{display:flex;gap:10px;align-items:center;padding:7px 12px;cursor:pointer}.shc-pick label[hidden]{display:none}.shc-pick label:hover{background:var(--neutral-soft)}.shc-pick span{display:flex;flex-direction:column;min-width:0}.shc-pick .org-av{flex:none;display:inline-flex}.shc-pick small{color:var(--text-3)}
 .shc-err{color:var(--danger);margin:10px 0 0;font-weight:600}.shc-err:empty{display:none}.shc-pf{margin-top:4px}.shc-note{margin-bottom:14px}

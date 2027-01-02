@@ -7,7 +7,7 @@
 (function () {
   'use strict';
   const C = window.CHAT = { rooms: null, msgs: {}, more: {}, room: null, draft: {}, reply: null, edit: null, live: false, missing: false, q: '', at: 0 };
-  ICON_PATHS.chat = '<path d="M4 5.500h16a1.500 1.500 0 0 1 1.500 1.500v9a1.500 1.500 0 0 1-1.500 1.500h-9L6.500 21v-3.500H4A1.500 1.500 0 0 1 2.500 16V7A1.500 1.500 0 0 1 4 5.500z"/><path d="M7.500 10h9M7.500 13.300h5.500"/>';
+  ICON_PATHS.chat = '<path d="M7.800 5.400A3 3 0 0 1 10.500 3.600H19a3 3 0 0 1 3 3v3.800a3 3 0 0 1-2.400 2.900v2.500l-.9-.7"/><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M5.200 7.900h8.600a3.400 3.400 0 0 1 3.400 3.400v3.400a3.400 3.400 0 0 1-3.400 3.400H9.400l-3.900 3.200a.6.6 0 0 1-1-.5v-2.800a3.400 3.400 0 0 1-2.700-3.300v-3.400a3.400 3.400 0 0 1 3.400-3.400zM4.800 13a1.150 1.150 0 1 0 2.300 0a1.150 1.150 0 1 0-2.300 0zM8.350 13a1.150 1.150 0 1 0 2.300 0a1.150 1.150 0 1 0-2.300 0zM11.900 13a1.150 1.150 0 1 0 2.300 0a1.150 1.150 0 1 0-2.300 0z"/>';
   const EMO = '👍 🙏 😊 😂 ❤️ 🎉 👏 🔥 ✅ 👀 🤝 💯 😮 😢 🙌 💪 📌 📎 ⏰ ☕ 🚀 ⭐ ❓ ❗'.split(' ');
   const on = () => typeof cloudSignedIn === 'function' && cloudSignedIn() && !isGuest() && !!cloud.sb;
   const me = () => cloud.me.enroll;
@@ -92,7 +92,7 @@
     C.pinged = m.id;
     const t = (r.kind === 'group' ? title(r) + ' · ' : '') + nm(m.enroll) + ': ' + String(m.body).slice(0, 120);
     if (ui.view !== 'chat') toast('💬 ' + t, 'info');
-    if (typeof desktopNotify === 'function') desktopNotify(['💬 ' + t]);
+    if (typeof desktopNotify === 'function') desktopNotify(['💬 ' + t], 'chat');
   }
   function read(id) {
     const r = rm(id); if (!r || !r.unread) return;
@@ -102,9 +102,7 @@
   /* ---------- the button at the top ---------- */
   function badgeUp() {
     const b = $('#chatBtn'); if (!b) return;
-    b.hidden = !on() || C.missing;
-    const n = count(); b.title = n ? n + ' unread message' + (n > 1 ? 's' : '') : 'Chat'; b.setAttribute('aria-label', b.title);
-    const h = icon('chat', 18) + (n ? `<span class="bell-count">${n > 99 ? '99+' : n}</span>` : ''); if (b._h !== h) { b._h = h; b.innerHTML = h; }
+    const n = count(); topIcon('#chatBtn', on() && !C.missing ? 'chat' : '', n, n ? n + ' unread message' + (n > 1 ? 's' : '') : 'Chat');
   }
 
   /* ---------- the page ---------- */
@@ -247,8 +245,7 @@
   window.addEventListener('focus', () => { if (ui.view === 'chat' && C.room) read(C.room); });
 
   const css = document.createElement('style');
-  css.textContent = `#chatBtn{position:relative}#chatBtn[hidden]{display:none}#chatBtn .bell-count{position:absolute;top:-3px;right:-3px;min-width:17px;height:17px;padding:0 4px;border-radius:999px;background:var(--danger);color:#fff;font-size:10.5px;font-weight:700;line-height:17px;text-align:center}
-.cht{display:grid;grid-template-columns:300px minmax(0,1fr);height:calc(100dvh - 190px);min-height:380px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}.cht-l{border-right:1px solid var(--border);display:flex;flex-direction:column;min-height:0;padding:14px 0 0}.cht-lh{display:flex;justify-content:space-between;align-items:center;padding:0 14px 12px}.cht-lh h1{font-size:var(--fs-xl);margin:0}.cht-l>.input{margin:0 14px 10px;width:auto}
+  css.textContent = `.cht{display:grid;grid-template-columns:300px minmax(0,1fr);height:calc(100dvh - 190px);min-height:380px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}.cht-l{border-right:1px solid var(--border);display:flex;flex-direction:column;min-height:0;padding:14px 0 0}.cht-lh{display:flex;justify-content:space-between;align-items:center;padding:0 14px 12px}.cht-lh h1{font-size:var(--fs-xl);margin:0}.cht-l>.input{margin:0 14px 10px;width:auto}
 .cht-rooms{overflow:auto;flex:1}.cht-i{display:flex;gap:10px;align-items:center;width:100%;padding:10px 14px;border:0;background:none;color:inherit;text-align:left;cursor:pointer;font:inherit}.cht-i:hover{background:var(--neutral-soft)}.cht-i.on{background:var(--primary-soft)}.cht-i .org-av,.cht-h .org-av,.cht-b .org-av{flex:none}.cht-it{flex:1;min-width:0;display:flex;flex-direction:column}.cht-it b{font-weight:500}.cht-i.un b{font-weight:700}.cht-it b,.cht-it>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cht-it>span,.cht-ix small{color:var(--text-3);font-size:var(--fs-sm)}.cht-ix{display:flex;flex-direction:column;align-items:flex-end;gap:3px;flex:none}.cht-ix i{background:var(--primary);color:#fff;border-radius:999px;font:600 11px/18px var(--font);padding:0 6px;min-width:18px;text-align:center}[data-theme="dark"] .cht-ix i{color:#0a1120}
 .cht-s{padding:10px 14px 4px;font-size:var(--fs-sm);color:var(--text-3);font-weight:600}.cht-e{padding:14px;text-align:center}.cht-g{display:inline-flex;align-items:center;justify-content:center}.cht-r{display:flex;flex-direction:column;min-width:0;min-height:0}.cht-r>.empty{margin:auto}
 .cht-h{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--border)}.cht-ht{flex:1;min-width:0;display:flex;flex-direction:column}.cht-ht small{color:var(--text-3)}.cht-back{display:none}.cht-m{flex:1;overflow:auto;padding:14px 18px;min-height:0}.cht-old{display:block;margin:0 auto 10px}

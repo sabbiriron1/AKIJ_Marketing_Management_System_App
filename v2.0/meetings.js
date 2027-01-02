@@ -103,7 +103,7 @@
       if (gone.length) msgs.push('Meeting cancelled: ' + gone[0].title + ' (' + fmtDate(gone[0].meet_date) + ')');
       const replies = MEET.list.filter(x => x.from_enroll === me && (x.status === 'accepted' || x.status === 'declined') && before[x.id] === 'invited');
       if (replies.length) msgs.push(replies.length > 1 ? replies.length + ' replies to your meetings' : nameOfEnroll(replies[0].to_enroll) + ' ' + replies[0].status + ': ' + replies[0].title);
-      if (msgs.length) { toast(msgs.join(' · ') + ' — open the bell to see.', 'info'); if (typeof desktopNotify === 'function') desktopNotify(msgs); }
+      if (msgs.length) { toast(msgs.join(' · ') + ' — press the Meetings icon at the top to see.', 'info'); if (typeof desktopNotify === 'function') desktopNotify(msgs, 'meet'); }
     }
     MEET.loaded = true;
     syncCalendar();

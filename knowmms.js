@@ -161,15 +161,15 @@
     v: 'meetings', p: 'Call a meeting, or answer an invitation. It goes into everyone’s calendar and counts as Innovative work.',
     fig: [screen('Call a meeting', [{ n: 1, form: [['Title', 'Monthly review'], ['Date', '20 January'], ['Start', '11:00'], ['Duration', '1 hour']] }, { n: 2, form: [['Online or offline', 'Offline'], ['Meeting room', 'Conference Room 2'], ['Place', 'Head office']] }, { n: 3, form: [['Function(s)', 'All Functions'], ['Employees', 'ticked for you']] }, { n: 4, bar: ['+Send invites'] }],
       ['The basics.', '**Online** asks for a Google Meet or Zoom link. **Offline** asks for the room and place.', 'Choosing a function ticks its people. Untick anyone who is not needed.', 'Each person can accept or decline.'])],
-    steps: ['Invited? Open the bell → **Meetings** and press **Accept** or **Decline**.', 'To call one, open **Meetings** → **Call a meeting**, fill it in and press **Send invites**.', 'To call it off, open it and press **Cancel meeting**.'],
+    steps: ['Invited? Press the **Meetings** icon at the top and press **Accept** or **Decline**.', 'To call one, open **Meetings** → **Call a meeting**, fill it in and press **Send invites**.', 'To call it off, open it and press **Cancel meeting**.'],
     fix: [['The link is refused', 'Only Google Meet and Zoom links are accepted. Create the meeting there first.']]
   }));
 
   add('Your daily work', 'chat', 'Chat', any, c => ({
     v: 'chat', p: 'Write to anyone in MMS, one to one or in a group. Only the people in a chat can read it.',
     fig: [flow([['New chat', 'choose one person', 'p'], ['Or a group', 'choose two or more, give a name', 'p'], ['Write', 'press Enter to send', 'a'], ['Seen', 'shows under your message', 'g']])],
-    steps: ['Press the chat button at the top, or open **Chat** in the menu.', 'Press **New chat**. Tick one person, or two or more to make a group.', 'Write and press **Enter**. **Shift + Enter** starts a new line.', 'Point at a message to **Reply**. You can also **Edit** or **Delete** your own.'],
-    know: ['The number on the chat button is your unread messages.', 'To share a file, paste its Google Drive link.', 'Whoever makes a group runs it: they rename it, add and remove people. Anyone can leave.'],
+    steps: ['Press the **Chat** icon at the top, or open **Chat** in the menu.', 'Press **New chat**. Tick one person, or two or more to make a group.', 'Write and press **Enter**. **Shift + Enter** starts a new line.', 'Point at a message to **Reply**. You can also **Edit** or **Delete** your own.'],
+    know: ['The number on the Chat icon is your unread messages.', 'To share a file, paste its Google Drive link.', 'Whoever makes a group runs it: they rename it, add and remove people. Anyone can leave.'],
     fix: [['No pop-up for a new message', 'Open the bell and turn on desktop notifications.']]
   }));
 
@@ -177,7 +177,7 @@
     v: 'showcause', p: 'A showcause asks you to explain something by a deadline, such as late or unauthorised work. You must reply in MMS.',
     fig: [flow([['Showcause', 'red bar, bell and MAYA tell you', 'a'], ['Defend', 'write your reply before the deadline', 'p'], ['Decision', 'the sender approves or rejects', 'a'], ['Approved', 'no negative mark', 'g']])],
     steps: ['Press **Defend now** in the red bar, or open **Showcause** → **For me**.', 'Explain what happened and paste links to your proof. Press **Send my defence**.', 'The sender approves or rejects it. The bell tells you the result.'].concat(c.boss || c.admin ? ['To send one: open **Showcause** → **Send a showcause**, choose people or a whole team, write the reason and set the deadline.', 'When they reply, open **Sent by me** and press **Approve defence** or **Reject**.'] : []),
-    know: ['Everyone in MMS sees who received a showcause and the one-line reason. The details, your defence and the decision are seen only by you, the sender, the people above you, Strategic Planning, the CBDO and the System Admin.', 'No reply in time, or a rejected defence, is a **negative mark** on your profile. It takes **5 points** off your MMS score of the month the showcause was sent. Your KPI score does not change.'],
+    know: ['Everyone in MMS gets a notice of each showcause: the **Showcause** icon at the top shows the full list of names and the one-line reason. The details, your defence and the decision are seen only by you, the sender, the people above you, Strategic Planning, the CBDO and the System Admin.', 'No reply in time, or a rejected defence, is a **negative mark** on your profile. It takes **5 points** off your MMS score of the month the showcause was sent. Your KPI score does not change.'],
     fix: [['The deadline has passed', 'Reply anyway. If the sender approves it, the negative mark goes away.'], ['I made a mistake in my defence', 'Press **Correct my defence** before the sender decides.']]
   }));
 
