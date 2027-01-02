@@ -8033,7 +8033,7 @@ async function homeUpdate(id, date, queue) {
     title: 'Update activity' + pos,
     subtitle: c.activity + (ds0 && !rep ? ' · ' + fmtDate(ds0) : '') + (c.meetingId ? ' · meeting' : '') + (c.assignedBy ? ' · from ' + c.assignedBy : '') + ' · ID ' + actCode(c.id, cloud.me.enroll),
     fields: [
-      { name: 'status', label: 'Status', type: 'select', required: true, options: Object.keys(CAL_STATUS).map(k => ({ value: k, label: CAL_STATUS[k].label })) }]
+      { name: 'status', label: 'Status', type: 'select', required: true, hint: 'Mark Done on the same day. The next day counts as late.', options: Object.keys(CAL_STATUS).map(k => ({ value: k, label: CAL_STATUS[k].label })) }]
       .concat(rep ? [{ name: 'ds', label: 'For which date', type: 'select', required: true, options: dates.map(d => ({ value: d, label: fmtDate(d) + (d === today ? ' (today)' : '') })) }] : [],
         [{ name: 'hours', label: 'Hours spent', type: 'number', required: true, min: 0.5, step: 0.5 }],
         kp.length ? [{ name: 'kpi', label: 'KPI this supports', type: 'select', required: true, full: true, options: kopts }] : [],
@@ -9370,6 +9370,7 @@ function perfDoneOn(c, ds) { const m = c.doneOn || {}; return m[ds] || m._ || ''
    Fewer for approved leave. Before PERF_STRICT_FROM also fewer for people who joined during the month.
    From PERF_STRICT_FROM: work finished after its date gives no points, and moving a passed date does not help. */
 const PERF_MIN_ACTS = 12, PERF_STRICT_FROM = '2027-01';
+const DONE_RULE = '“Finished” means the day you mark the activity Done in the MMS. Work finished on time but marked the next day counts as late and gives no points. Update the MMS on the same day.';
 const perfStrict = month => String(month || '').slice(0, 7) >= PERF_STRICT_FROM;
 /* called before an activity's date changes: a date that already passed stays its real deadline */
 function perfNoteMove(c, to) {
@@ -12668,7 +12669,7 @@ function calendarFields(prefill, mode) {
     { name: 'date', label: 'Date', type: 'date', hint: 'Leave blank to keep it as an undated cycle activity.' },
     { name: 'endDate', label: 'End date', type: 'date' },
     { name: 'frequency', label: 'Frequency', type: 'select', required: true, options: Object.keys(FREQUENCY).map(k => ({ value: k, label: FREQUENCY[k].label })), hint: 'Recurs from the start date; inside a range it repeats only within start → end.' },
-    { name: 'status', label: 'Status', type: 'select', required: true, options: Object.keys(CAL_STATUS).map(k => ({ value: k, label: CAL_STATUS[k].label })) },
+    { name: 'status', label: 'Status', type: 'select', required: true, hint: 'Mark Done on the same day. The next day counts as late.', options: Object.keys(CAL_STATUS).map(k => ({ value: k, label: CAL_STATUS[k].label })) },
     { name: 'category', label: 'Task category', type: 'select', required: true, options: [{ value: 'Repetitive', label: 'Repetitive (routine work)' }, { value: 'Innovative', label: '✦ Innovative (new ideas)' }], hint: 'Innovative = new ideas and improvements; Repetitive = routine work.' },
     { name: 'kpi', label: 'KPI this task supports', type: 'combo', options: kpiLinkOptions(prefill && prefill.kpi), hint: 'Links the task to one of your KPIs, so the work behind each KPI can be traced.' },
     { name: 'hours', label: 'Hours', type: 'number', min: 0.5, step: 0.5, placeholder: '1' },
@@ -12804,6 +12805,7 @@ function openCalendarDay(ds) {
         <button type="button" class="icon-btn" data-action="close-modal" aria-label="Close">${icon('close', 18)}</button>
       </div>
       <div class="modal-body">
+        ${items.length && perfStrict(ds) ? `<p class="muted small">${esc(DONE_RULE)}</p>` : ''}
         ${items.length
           ? `<div class="table-wrap flat"><table class="data-table day-detail-table"><thead><tr><th scope="col">Activity</th><th scope="col">Category</th><th scope="col">Frequency</th><th scope="col">Hours</th><th scope="col">Status</th><th scope="col">Owner</th><th scope="col">Sign-off</th><th scope="col" class="right"></th></tr></thead><tbody>${rows}</tbody></table></div>`
           : emptyState('calendar', 'No activities on this day', 'Add a new activity on this date or pick another day.')}
@@ -12894,7 +12896,7 @@ function renderCalendar() {
       }).join('')}</div>
     </div>` : '';
 
-  const calendarCard = `<div class="card mt-16">
+  const calendarCard = `<div class="callout mt-16" id="doneRule">${icon('alert', 18)}<div><strong>Mark your work Done on the same day.</strong> ${esc(DONE_RULE)}</div></div><div class="card mt-16">
     <div class="cal-toolbar">
       <div class="cal-nav" role="group" aria-label="Month navigation">
         <button type="button" class="cal-nav-btn" data-action="cal-prev" aria-label="Previous month" title="Previous month">‹</button>
