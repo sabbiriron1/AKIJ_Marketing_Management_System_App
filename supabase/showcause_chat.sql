@@ -231,6 +231,7 @@ create table if not exists public.chat_messages (
   edited_at   timestamptz,
   deleted_at  timestamptz
 );
+alter table public.chat_messages add column if not exists mentions text[];
 create index if not exists chat_messages_room on public.chat_messages (room_id, id desc);
 alter table public.chat_rooms    enable row level security;
 alter table public.chat_members  enable row level security;
@@ -319,32 +320,42 @@ begin
   if v_rem is not null then perform app.chat_note(p_room, (app.me()).name || ' removed ' || app.chat_names(v_rem)); end if;
 end $$;
 
-create or replace function public.chat_send(p_room bigint, p_body text, p_reply bigint default null) returns jsonb
+-- the people mentioned: only members of the group; '*' is everyone
+create or replace function app.chat_mentions(p_room bigint, p_mentions text[]) returns text[]
+language sql stable security definer set search_path = public, app as $$
+  select case when '*' = any(p_mentions) then array['*'] else (select array_agg(m.enroll order by m.enroll) from public.chat_members m where m.room_id = p_room and m.enroll = any(p_mentions)) end
+    from public.chat_rooms r where r.id = p_room and r.kind = 'group'
+$$;
+
+drop function if exists public.chat_send(bigint, text, bigint);
+create or replace function public.chat_send(p_room bigint, p_body text, p_reply bigint default null, p_mentions text[] default null) returns jsonb
 language plpgsql security definer set search_path = public, app as $$
 declare m public.chat_messages;
 begin
   if not app.chat_in(p_room) then raise exception 'You are not in this chat'; end if;
   if btrim(coalesce(p_body, ''), E' \n\t\r') = '' then raise exception 'Write a message first'; end if;
-  if char_length(p_body) > 4000 then raise exception 'A message can have 4,000 characters at most'; end if;
+  if char_length(p_body) > 4000 then raise exception 'This message is too long'; end if;
   if p_reply is not null and not exists (select 1 from public.chat_messages where id = p_reply and room_id = p_room) then p_reply := null; end if;
-  insert into public.chat_messages(room_id, enroll, body, reply_to) values (p_room, app.my_enroll(), btrim(p_body, E' \n\t\r'), p_reply) returning * into m;
+  insert into public.chat_messages(room_id, enroll, body, reply_to, mentions) values (p_room, app.my_enroll(), btrim(p_body, E' \n\t\r'), p_reply, app.chat_mentions(p_room, p_mentions)) returning * into m;
   update public.chat_rooms set last_at = m.created_at where id = p_room;
   update public.chat_members set read_id = m.id where room_id = p_room and enroll = app.my_enroll();
   return to_jsonb(m);
 end $$;
 
 -- p_body null deletes the text; the others see "message deleted".
-create or replace function public.chat_change(p_id bigint, p_body text default null) returns jsonb
+drop function if exists public.chat_change(bigint, text);
+create or replace function public.chat_change(p_id bigint, p_body text default null, p_mentions text[] default null) returns jsonb
 language plpgsql security definer set search_path = public, app as $$
 declare m public.chat_messages;
 begin
   select * into m from public.chat_messages where id = p_id for update;
   if m.id is null or m.kind <> 'text' or m.enroll is distinct from app.my_enroll() or not app.chat_in(m.room_id) then raise exception 'You can change only your own messages'; end if;
   if m.deleted_at is not null then raise exception 'This message was deleted'; end if;
-  if p_body is null then update public.chat_messages set body = '', deleted_at = now() where id = p_id returning * into m;
+  if p_body is null then update public.chat_messages set body = '', deleted_at = now(), mentions = null where id = p_id returning * into m;
   else
     if btrim(p_body, E' \n\t\r') = '' then raise exception 'Write a message first'; end if;
-    update public.chat_messages set body = btrim(p_body, E' \n\t\r'), edited_at = now() where id = p_id returning * into m;
+    if char_length(p_body) > 4000 then raise exception 'This message is too long'; end if;
+    update public.chat_messages set body = btrim(p_body, E' \n\t\r'), edited_at = now(), mentions = app.chat_mentions(m.room_id, p_mentions) where id = p_id returning * into m;
   end if;
   return to_jsonb(m);
 end $$;
@@ -366,10 +377,12 @@ language sql stable security definer set search_path = public, app as $$
   select case when not app.is_person() then null else coalesce(jsonb_agg(x.j order by x.last_at desc), '[]') end from (
     select r.last_at, jsonb_build_object('id', r.id, 'kind', r.kind, 'title', r.title, 'last_at', r.last_at, 'owner', me.owner, 'read_id', me.read_id,
       'members', (select jsonb_agg(jsonb_build_object('e', m.enroll, 'o', m.owner, 'r', m.read_id) order by m.joined_at, m.enroll) from public.chat_members m where m.room_id = r.id),
-      'last', (select jsonb_build_object('id', l.id, 'enroll', l.enroll, 'kind', l.kind, 'body', left(l.body, 140), 'at', l.created_at, 'deleted', l.deleted_at is not null)
+      'last', (select jsonb_build_object('id', l.id, 'enroll', l.enroll, 'kind', l.kind, 'body', left(l.body, 140), 'at', l.created_at, 'deleted', l.deleted_at is not null, 'mentions', l.mentions)
                  from public.chat_messages l where l.room_id = r.id order by l.id desc limit 1),
-      'unread', (select count(*) from public.chat_messages u where u.room_id = r.id and u.id > me.read_id and u.enroll <> me.enroll and u.kind = 'text' and u.deleted_at is null)) as j
+      'unread', u.n, 'mention', u.m) as j
     from public.chat_members me join public.chat_rooms r on r.id = me.room_id
+    cross join lateral (select count(*) as n, count(*) filter (where q.mentions && array[me.enroll, '*']) as m from public.chat_messages q
+                         where q.room_id = r.id and q.id > me.read_id and q.enroll <> me.enroll and q.kind = 'text' and q.deleted_at is null) u
     where me.enroll = app.my_enroll()) x
 $$;
 

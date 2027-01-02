@@ -1524,6 +1524,8 @@ html, body { overscroll-behavior-y: contain; }
     .cloud-user[hidden] { display: none; }
     .orders-bell { position: relative; }
     .orders-bell[hidden] { display: none; }
+    /* someone mentioned you in a group chat */
+    .bell-at { position: absolute; right: -4px; bottom: -4px; width: 17px; height: 17px; border-radius: 50%; background: #b45309; color: #fff; font: 700 11px/16px var(--font); text-align: center; box-shadow: 0 0 0 2px var(--surface); }
     /* Showcause, Chat and Meetings: each has its own colour and its own number */
     .top-ic { color: var(--ic); background: color-mix(in srgb, var(--ic) 11%, transparent); }
     .top-ic:hover { color: var(--ic); background: color-mix(in srgb, var(--ic) 22%, transparent); }
@@ -30591,11 +30593,11 @@ function notifCounts() {
   return { shc: window.SHOWC ? SHOWC.count() : 0, req: window.reqCount ? window.reqCount() : 0, orders: ordersWaiting().length, so: soToDecide().length + soUnseen().length, mine: soMineUnseen().length, leave: leaveToDecide().length + leaveMineUnseen().length, move: mvToDecide().length + mvMineUnseen().length, meet: window.meetCount ? window.meetCount() : 0, evid: window.evidCount ? window.evidCount() : 0, kpi: window.kpiCount ? window.kpiCount() : 0, maya: window.mayaAlertCount ? window.mayaAlertCount() : 0, gw: gwBellCount() };
 }
 /* one of the icons beside the bell, with its own number; without an icon name it is hidden */
-function topIcon(sel, name, n, title) {
+function topIcon(sel, name, n, title, at) {
   const b = $(sel); if (!b) return;
   b.hidden = !name; if (!name) return;
   b.title = title; b.setAttribute('aria-label', title);
-  const h = icon(name, 21) + (n ? `<span class="bell-count">${n > 99 ? '99+' : n}</span>` : '');
+  const h = icon(name, 21) + (n ? `<span class="bell-count">${n > 99 ? '99+' : n}</span>` : '') + (at ? '<span class="bell-at" aria-hidden="true">@</span>' : '');
   if (b._h !== h) { b._h = h; b.innerHTML = h; }
   navMarks();
 }

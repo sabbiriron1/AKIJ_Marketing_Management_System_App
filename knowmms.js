@@ -168,7 +168,7 @@
   add('Your daily work', 'chat', 'Chat', any, c => ({
     v: 'chat', p: 'Write to anyone in MMS, one to one or in a group. Only the people in a chat can read it.',
     fig: [flow([['New chat', 'choose one person', 'p'], ['Or a group', 'choose two or more, give a name', 'p'], ['Write', 'press Enter to send', 'a'], ['Seen', 'shows under your message', 'g']])],
-    steps: ['Press the **Chat** icon at the top, or open **Chat** in the menu.', 'Press **New chat**. Tick one person, or two or more to make a group.', 'Write and press **Enter**. **Shift + Enter** starts a new line.', 'Point at a message to **Reply**. You can also **Edit** or **Delete** your own.'],
+    steps: ['Press the **Chat** icon at the top, or open **Chat** in the menu.', 'Press **New chat**. Tick one person, or two or more to make a group.', 'Write and press **Enter**. **Shift + Enter** starts a new line.', 'Point at a message to **Reply**. You can also **Edit** or **Delete** your own.', 'In a group, type **@** and choose a name, or **@everyone**. They get a notice, and an orange **@** shows on their Chat icon.', 'You can send 100 messages a day, each up to 1,000 characters. Code, commands, short links and links to programs are not sent.'],
     know: ['The number on the Chat icon is your unread messages.', 'To share a file, paste its Google Drive link.', 'Whoever makes a group runs it: they rename it, add and remove people. Anyone can leave.'],
     fix: [['No pop-up for a new message', 'Open the bell and turn on desktop notifications.']]
   }));
