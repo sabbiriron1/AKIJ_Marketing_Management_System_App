@@ -11,7 +11,7 @@
 
    Nothing is typed here: achievements come from people's own reports, targets from the target list. The weights and
    the CBDO's KPIs are in the database (kpi_score_setup), read only by the people who see every KPI.
-   The KPI score is separate from the MMS score (60 / 25 / 15) in kpi.js.
+   Once approved, KPI achievement gives up to 25 points of effectiveness in the MMS score (perfLive in index.html).
    ============================================================================ */
 (function () {
   'use strict';

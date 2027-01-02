@@ -1055,7 +1055,7 @@
     { k: ['campaign id', 'scheme id', 'get a campaign id', 'new campaign'], a: 'Every campaign needs a <b>Campaign ID</b> and every trade scheme a <b>Scheme ID</b> from the Campaign & Scheme Register — no Campaign ID, no activation; no Scheme ID, no settlement. Put the Campaign ID in every UTM link too.', v: 'campaigns' },
     { k: ['what evidence', 'evidence counts', 'valid evidence', 'what is evidence', 'add evidence', 'attach evidence', 'proof of work'], a: 'Evidence is a <b>link or short note</b> that proves the work: a Drive file, post URL, report, photo of the POSM, press clipping. Add it on the activity in the Calendar when you mark it Done. Work with evidence, on time and approved first time raises your score.', v: 'calendar' },
     { k: ['sign off work', 'signoff work', 'sign-off process', 'how does sign off', 'approval process', 'how to approve'], a: 'When you mark an activity Done, its <b>sign-off person</b> gets a request under the 🔔 bell. They approve, ask for a revision, or ask for evidence. Approved first time counts best on the scorecard.', v: 'tasks' },
-    { k: ['score calculated', 'how is my score', 'scorecard work', 'how scoring works', 'improve my score', 'raise my score'], a: 'The People Scorecard uses only work logged in the MMS from your start day: <b>effectiveness</b> (done, on time, with evidence, approved first time, assigned tasks delivered) and <b>efficiency</b> (hours planned vs the 8–10h day). Log daily, add evidence, and finish assigned tasks.', v: 'people' },
+    { k: ['score calculated', 'how is my score', 'scorecard work', 'how scoring works', 'improve my score', 'raise my score'], a: 'Your <b>MMS score</b> = <b>effectiveness</b> (50: KPI achievement 25, linked to an objective 10, approved work 10, innovation 5) + <b>efficiency</b> (50: work finished 20, on time 15, evidence 5, right first time 5, quick response 5). It grows with each day’s work. Ask “where did I lose points” to see your own list. All rules: Governance → Points &amp; Rewards.', v: 'governance' },
     { k: ['receive task', 'assigned task', 'task assigned to me', 'accept task'], a: 'Tasks assigned to you arrive in <b>My Tasks</b> and under the 🔔 bell. Press <b>Receive</b> to put them into your calendar.', v: 'tasks' },
     { k: ['innovative', 'repetitive', 'difference between innovative'], a: '<b>Innovative ✦</b> work is new ideas, methods and initiatives; <b>Repetitive</b> work is recurring operations, coordination and reporting. Each activity in the Calendar is one or the other.', v: 'calendar' },
     { k: ['change password', 'reset password', 'forgot password'], a: 'Sign out, then on the sign-in screen use <b>Forgot password?</b> — or <b>Email me a one-time code</b>. If your account is locked, report it to the admin.' },
@@ -3159,7 +3159,7 @@
     const d = dayCounts(teamCalOf(e.enroll), e.name, today(), lv);
     const asg = L.asg.length + L.asgOpen;
     const body = !L.start ? '<p>Not signed up yet, so nothing is counted.</p>' : !L.scored ? `<p>Not scored yet — no done work in ${escH(span.label)}. ${L.units.length ? L.units.length + ' item' + (L.units.length > 1 ? 's were' : ' was') + ' due.' : ''}</p>` :
-      `<p>Score <b>${L.composite}</b> — <b>${escH(bandOf(L.composite))}</b> <span class="m-muted">(70% effectiveness + 30% efficiency)</span></p>
+      `<p>Score <b>${L.composite}</b> — <b>${escH(bandOf(L.composite))}</b> <span class="m-muted">(effectiveness + efficiency${L.grace ? ' + ' + L.grace + ' grace' : ''}${L.gain ? ' + ' + L.gain + ' showcause' : ''}${L.cut ? ' − ' + L.cut + ' showcause' : ''})</span></p>
        <p>🎯 Effectiveness <b>${L.eff}</b>/50 · ⚙️ Efficiency <b>${L.effi}</b>/50</p>`;
     const facts = L.start ? `<ul><li>✅ Done <b>${L.done.length}</b> of ${L.units.length} due (${pctS(L.done.length, L.units.length)})${L.overdue.length ? ` · ⏰ <b>${L.overdue.length}</b> overdue` : ''}</li>
        <li>🕒 On time: ${L.onTime} of ${L.timed} (${pctS(L.onTime, L.timed)})</li>
@@ -3172,7 +3172,8 @@
     const chips = [{ label: '📅 ' + first + ' today', run: () => personDay(e, today()) }, { label: '📎 Without evidence', run: () => evidenceList(' ' + norm(e.name).trim() + ' ' + (t || ''), false, e.enroll) }];
     if (typeof perfLoad === 'function' && typeof perfPersonModal === 'function') chips.push({ label: '📊 Full scorecard', run: async () => { await perfLoad(true); perfPersonModal(e.enroll); } });
     if (has('cloudOpenCalendar') && teamOK()) chips.push({ label: '🗓 Open calendar', run: async () => { await cloudOpenCalendar(e.name); go('calendar'); } });
-    return ans(`<p>👤 <b>${escH(short(e.name))}</b> <span class="m-muted">· ${escH(e.designation || '')} · ${escH(fnLabel(e.function_key))}</span></p><p class="m-muted">${escH(span.label)} (to ${escH(fmtD(span.cutoff))})</p>${body}${facts}`,
+    const why = window.SCORE && L.start ? SCORE.mayaText(L) : '';
+    return ans(`<p>👤 <b>${escH(short(e.name))}</b> <span class="m-muted">· ${escH(e.designation || '')} · ${escH(fnLabel(e.function_key))}</span></p><p class="m-muted">${escH(span.label)} (to ${escH(fmtD(span.cutoff))})</p>${body}${facts}${why}`,
       { pose: L.scored && L.composite >= 65 ? 'happy' : L.scored ? 'talk' : 'concern', chips });
   }
   async function myPerformance() {
@@ -3327,8 +3328,20 @@
   const TEAM_RE = /\b(team|teams|department|dept|everyone|everybody|employees|staff|people|functions?|whole|each|members|individual|individually|person wise|personwise)\b/;
   const LOW_RE = /\b(low|lowest|weak|weakest|worst|poor|poorly|bottom|lagging|behind|struggling|underperform\w*|needs? attention)\b/;
   const TOP_RE = /\b(top|best|highest|strongest|star|stars)\b/;
+  const PTS_RE = /\b(where (did|do|have) (i|we) (lose|lost)|(lost?|lose|losing|gain|get|win|earn|more|my|extra|grace) (more |back |my |the |some )?points|points (did i |have i |i )?(lost|lose|gain)|raise my (mms )?score|increase my (mms )?score|improve my (mms )?score|my mms score)\b/;
+  function myPoints(t) {
+    const m = /\b(last|previous) month\b/.test(t) ? prevMonthOf(today()) : today().slice(0, 7);
+    say('📊 ' + T('Working out your points…', 'আপনার পয়েন্ট হিসাব করছি…'), { fast: true, pose: 'think', noFb: true, quiet: true });
+    return SCORE.mine(m, true).then(L => ans(!L.start ? '<p>Nothing is counted yet.</p>' : `<p>📊 <b>${escH(SCORE.ml(m))}</b>: MMS score <b>${SCORE.r1(L.composite)}</b> of 100 <span class="m-muted">(effectiveness ${SCORE.r1(L.eff)} + efficiency ${SCORE.r1(L.effi)})</span></p>` + SCORE.mayaText(L),
+      { pose: 'talk', chips: [{ label: '📊 My score page', run: () => { go('kpi/score'); closePanel(); } }, { label: '🏆 Leaderboard', run: () => { closePanel(); SCORE.open(SCORE.now()); } }, { label: '📜 The rules', run: () => { go('governance/points'); closePanel(); } }] }), () => say('I could not work it out now. Please try again.', { pose: 'concern' }));
+  }
+  const prevMonthOf = d => { const y = +d.slice(0, 4), m = +d.slice(5, 7); return m === 1 ? (y - 1) + '-12' : y + '-' + pad(m - 1); };
   function kbTeam(q) {
     const t = q.t;
+    if (window.SCORE && SCORE.on()) {
+      if (/\b(leaderboard|leader board|winners?|top (10|20|ten|twenty)|badges?)\b/.test(t)) return () => { closePanel(); SCORE.open(SCORE.now()); };
+      if (PTS_RE.test(t)) return () => myPoints(t);
+    }
     if (EVSTAT_RE.test(t) && !/\brequests?\b/.test(t) && signedIn()) {
       const meE = cloudObj().me && cloudObj().me.enroll;
       const mine = /\b(my|mine|me|i)\b/.test(t) || !teamOK();
@@ -4399,7 +4412,7 @@
     if (guest()) { say(T('Guests have no KPI approvals. 🙂', 'অতিথিদের KPI অনুমোদন নেই। 🙂'), { pose: 'concern' }); return false; }
     return true;
   }
-  const kpiReload = () => { if (window.KPIM) { if (KPIM.team) KPIM.team.rows = null; if (KPIM.ms) KPIM.ms.loaded = false; } };
+  const kpiReload = () => { if (window.KPIM) { if (KPIM.team) KPIM.team.rows = null; } if (window.SCORE) SCORE.live = {}; };
   async function showKpiQueue() {
     if (!kpiReady()) return;
     const me = (cloudObj().me || {}).enroll;
@@ -4444,8 +4457,6 @@
   }
 
   /* ---- rate a team member (supervisors and the CBDO) ---- */
-  const RATE_PTS = [['quality', 'Quality of work', 'কাজের মান'], ['ownership', 'Ownership and reliability', 'দায়িত্ব ও নির্ভরযোগ্যতা'], ['collaboration', 'Working with others', 'অন্যদের সাথে কাজ'],
-    ['communication', 'Communication', 'যোগাযোগ'], ['initiative', 'Initiative and improvement', 'উদ্যোগ ও উন্নতি']];
   const nmKey = x => String(x || '').split(' (')[0].toLowerCase().replace(/[^a-z\u0980-\u09ff]/g, '');
   const isCbdo = () => ((cloudObj() || {}).me || {}).function_key === 'cbdo';
   const reportsToMe = e => !!e && nmKey(e.supervisor) !== '' && nmKey(e.supervisor) === nmKey((cloudObj().me || {}).name);
@@ -4483,68 +4494,12 @@
     if (guest()) { say(T('Guests can\'t rate anyone. 🙂', 'অতিথিরা কাউকে রেটিং দিতে পারেন না। 🙂'), { pose: 'concern' }); return false; }
     return true;
   }
-  const NOT_RATER = () => T('Rating a team member is for their <b>supervisor</b> and the <b>CBDO</b>. 🔒', 'টিম মেম্বারকে রেটিং দেন তাঁর <b>সুপারভাইজার</b> ও <b>CBDO</b>। 🔒');
+  /* the old five ratings are replaced by grace points, given on My KPIs → MMS score */
   function startRate(p) {
     if (!rateReady()) return;
-    const ros = ((cloudObj() || {}).roster || []);
-    if (p.team) {
-      const mine = ros.filter(e => e.active !== false && reportsToMe(e) && e.enroll !== cloudObj().me.enroll);
-      if (!mine.length) return say(isCbdo() ? T('Who should I rate? e.g. <i>rate Rahim 4 4 5 3 4</i> (quality, ownership, working with others, communication, initiative).', 'কাকে রেটিং দেব? যেমন <i>rate Rahim 4 4 5 3 4</i>।') : NOT_RATER(), { pose: 'think' });
-      return actCard(`<p>${T('Who should I rate? The five scores are quality, ownership, working with others, communication and initiative, each 1–5.', 'কাকে রেটিং দেব? পাঁচটি স্কোর: কাজের মান, দায়িত্ব, অন্যদের সাথে কাজ, যোগাযোগ, উদ্যোগ — প্রতিটি ১–৫।')}</p>`,
-        mine.slice(0, 10).map(e => ({ label: '⭐ ' + e.name, run: () => rateFor(e, { scores: null, month: rateMonth(false), note: '' }) })));
-    }
-    if (!p.who) return say(T('Who should I rate? e.g. <i>rate Rahim 4 4 5 3 4</i>.', 'কাকে রেটিং দেব? যেমন <i>rate Rahim 4 4 5 3 4</i>।'), { pose: 'think' });
-    const me = cloudObj().me || {};
-    if (nmKey(p.who) === nmKey(me.name) || rosterMatch(p.who).some(e => e.enroll === me.enroll) && rosterMatch(p.who).length === 1) return say(T('You can\'t rate yourself. 🙂', 'নিজেকে রেটিং দেওয়া যায় না। 🙂'), { pose: 'concern' });
-    const hits = rosterMatch(p.who).filter(e => e.enroll !== me.enroll);
-    if (!hits.length) return say(T(`I couldn't find anyone called “${escH(p.who)}” on the team list.`, `টিম তালিকায় “${escH(p.who)}” নামে কাউকে পাইনি।`), { pose: 'concern' });
-    if (hits.length > 1) return actCard(`<p>${T('Which one?', 'কোনজন?')}</p>`, hits.slice(0, 6).map(e => ({ label: e.name + (e.designation ? ' · ' + String(e.designation).slice(0, 24) : ''), run: () => rateFor(e, p) })));
-    rateFor(hits[0], p);
-  }
-  function rateFor(e, p) {
-    if (!rateReady()) return;
-    if (!canRate(e)) return say(NOT_RATER(), { pose: 'concern' });
-    const d = { e, scores: (p.scores || []).slice(), month: p.month, note: p.note || '' };
-    if (d.scores.length === 5) return rateCard(d);
-    d.scores = [];
-    S.flow = { name: 'rate', data: d, step: 0, handle: rateHandle };
-    rateAsk();
-  }
-  function rateAsk() {
-    const f = S.flow, d = f.data, pt = RATE_PTS[d.scores.length];
-    say(T(`<b>${escH(pt[1])}</b> for ${escH(d.e.name)}? (1 weak – 5 excellent; type <i>cancel</i> to stop)`, `${escH(d.e.name)}-এর <b>${escH(pt[2])}</b>? (১ দুর্বল – ৫ চমৎকার; থামাতে <i>cancel</i>)`), { pose: 'think', noFb: true, hold: 0, chips: [1, 2, 3, 4, 5].map(n => ({ label: String(n), run: () => rateHandle(String(n)) })) });
-  }
-  function rateHandle(text) {
-    const f = S.flow; if (!f || f.name !== 'rate') return;
-    const d = f.data, v = /^\s*([1-5])\s*$/.exec(enDigitsA(text));
-    if (!v) return say(T('Please give a number from 1 to 5.', '১ থেকে ৫-এর মধ্যে একটা সংখ্যা দিন।'), { hold: 0 });
-    d.scores.push(+v[1]);
-    if (d.scores.length < 5) return rateAsk();
-    S.flow = null;
-    rateCard(d);
-  }
-  async function rateCard(d) {
-    let prev = null;
-    try { const r = await cloudObj().sb.from('kpi_assessments').select('*').eq('enroll', d.e.enroll).eq('month', d.month + '-01'); prev = (r && r.data && r.data[0]) || null; } catch (e) { prev = null; }
-    const avg = d.scores.reduce((a, b) => a + b, 0) / 5;
-    const me = (cloudObj().me || {}).enroll;
-    const rep = prev ? `<p class="m-muted">${prev.rated_by && prev.rated_by !== me
-      ? T(`This replaces ${(prev.score * 5).toFixed(1)} from ${escH(has('nameOfEnroll') ? nameOfEnroll(prev.rated_by) : prev.rated_by)}${prev.rated_at ? ', ' + escH(fmtD(String(prev.rated_at).slice(0, 10))) : ''}.`, `এটা ${escH(has('nameOfEnroll') ? nameOfEnroll(prev.rated_by) : prev.rated_by)}-এর দেওয়া ${(prev.score * 5).toFixed(1)}-এর জায়গায় বসবে।`)
-      : T(`This replaces your earlier ${(prev.score * 5).toFixed(1)}.`, `এটা আপনার আগের ${(prev.score * 5).toFixed(1)}-এর জায়গায় বসবে।`)}</p>` : '';
-    actCard(`<p>⭐ ${T(`Rating for <b>${escH(d.e.name)}</b> — ${escH(monLabel(d.month))}`, `<b>${escH(d.e.name)}</b>-এর রেটিং — ${escH(monLabel(d.month))}`)}</p><ul>${RATE_PTS.map((pt, i) => `<li>${escH(T(pt[1], pt[2]))}: ${d.scores[i]}</li>`).join('')}</ul><p>${T(`Average <b>${avg.toFixed(1)}</b> of 5 (15% of the monthly score).`, `গড় <b>${avg.toFixed(1)}</b> / ৫ (মাসিক স্কোরের ১৫%)।`)}</p>${d.note ? `<p>${T('Note', 'নোট')}: “${escH(d.note)}”</p>` : ''}${rep}`,
-      [{ label: T('💾 Save', '💾 সেভ করুন'), cls: 'solid', run: () => saveRate(d) }, { label: T('Cancel', 'বাতিল'), run: () => say(T('Okay, not saved. 👍', 'ঠিক আছে, সেভ করিনি। 👍'), { fast: true }) }]);
-  }
-  async function saveRate(d) {
-    if (!rateReady()) return;
-    const ratings = {}; RATE_PTS.forEach((pt, i) => { ratings[pt[0]] = d.scores[i]; });
-    let r;
-    try { r = await cloudObj().sb.rpc('kpi_assessment_save', { p_enroll: d.e.enroll, p_month: d.month + '-01', p_ratings: ratings, p_note: d.note || null }); } catch (e) { r = { error: e }; }
-    if (r.error) {
-      const msg = String(r.error.message || r.error);
-      return say(T('Not saved: ', 'সেভ হয়নি: ') + escH(msg) + (/supervisor can rate/i.test(msg) && isCbdo() ? '<br>' + T('The System Admin needs to run <code>supabase/kpi_assessments_cbdo.sql</code> once so the CBDO can rate anyone.', 'CBDO যেন যে কাউকে রেটিং দিতে পারেন, সে জন্য সিস্টেম অ্যাডমিনকে একবার <code>supabase/kpi_assessments_cbdo.sql</code> চালাতে হবে।') : ''), { pose: 'concern' });
-    }
-    kpiReload();
-    say(T(`✅ Saved: <b>${escH(d.e.name)}</b> rated ${(d.scores.reduce((a, b) => a + b, 0) / 5).toFixed(1)} of 5 for ${escH(monLabel(d.month))}. You can change it until the month is locked.`, `✅ সেভ হয়েছে: ${escH(monLabel(d.month))}-এ <b>${escH(d.e.name)}</b>-এর রেটিং ${(d.scores.reduce((a, b) => a + b, 0) / 5).toFixed(1)} / ৫। মাস লক হওয়া পর্যন্ত বদলাতে পারবেন।`), { pose: 'happy' });
+    if (p.who) { const h = rosterMatch(p.who); if (h.length === 1 && !canRate(h[0])) return say(T('Grace points come from the person’s own <b>supervisor</b> or the <b>CBDO</b>. 🔒', 'গ্রেস পয়েন্ট দেন তাঁর নিজের <b>সুপারভাইজার</b> বা <b>CBDO</b>। 🔒'), { pose: 'concern' }); }
+    actCard(`<p>⭐ ${T('Supervisors now give <b>grace points</b> with a reason. They lift the MMS score up to 100, never above.', 'সুপারভাইজার এখন কারণসহ <b>গ্রেস পয়েন্ট</b> দেন। এতে MMS স্কোর সর্বোচ্চ ১০০ পর্যন্ত বাড়ে।')}</p>`,
+      [{ label: T('Open grace points', 'গ্রেস পয়েন্ট খুলুন'), cls: 'solid', run: () => { go('kpi/score'); closePanel(); } }]);
   }
   /* ---- bulk: mark done / start / move many calendar items at once ---- */
   const BULK_FILL = new Set(['all', 'every', 'everything', 'my', 'the', 'of', 'todays', 'today', 'tasks', 'task', 'activities', 'activity', 'items', 'overdue', 'late', 'pending', 'open',

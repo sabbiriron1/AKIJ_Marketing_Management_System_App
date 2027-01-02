@@ -132,6 +132,8 @@ Monthly score  = Σ KPI scores              (0 to 100)
 This matches the rule already in the MMS: each KPI's contribution is capped at its own weight.
 
 ### 9.3 Full model (phase 2)
+> **Replaced on 2 January 2027.** The MMS now has one score: effectiveness (50) + efficiency (50), plus grace points and showcause points, between 0 and 100. The rules are on the page Governance & RACI → Points & Rewards, and in `supabase/mms_score.sql`. The table below is kept as history.
+
 Once task data is in use, the monthly score adds the delivery and supervisor components:
 
 | Component | Share | Source |
