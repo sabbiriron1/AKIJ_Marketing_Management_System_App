@@ -7774,7 +7774,7 @@ function perfDashCard() {
 /* ---------------- Control Tower → My work: every employee's own start page ----------------
    A greeting, what the person has access to, and cards worked out from their own calendar, KPIs, scorecard,
    revenue and registers. Supervisors and management also get the "Team & department" tab. Nothing is typed in here. */
-const HOME = { key: '', at: 0, busy: false, kpi: null, kpiErr: '', mlr: undefined, camps: null, det: undefined, cover: null };
+const HOME = { key: '', at: 0, busy: false, kpi: null, kpiErr: '', mlr: undefined, camps: null, det: undefined, cover: null, time: undefined };
 const HOME_COUNT_MAX = 30;   /* a KPI counted in numbers up to this target needs one activity per unit; the others need at least one */
 function homeTeamView() { return seesAll() || myRole() === 'lead' || mySubordinates().length > 0; }
 function homeOwnView() { return myRole() !== 'leadership'; }
@@ -7783,7 +7783,7 @@ async function homeLoad() {
   const me = cloud.me.enroll, month = todayISO().slice(0, 7), key = me + '|' + month;
   if (HOME.key === key && Date.now() - HOME.at < 60000) return;
   HOME.busy = true;
-  if (HOME.key !== key) Object.assign(HOME, { key, kpi: null, kpiErr: '', mlr: undefined, camps: null, det: undefined, cover: null });
+  if (HOME.key !== key) Object.assign(HOME, { key, kpi: null, kpiErr: '', mlr: undefined, camps: null, det: undefined, cover: null, time: undefined });
   /* each answer fills its own cards as soon as it arrives; a slow one does not hold back the others */
   const soft = (fn, put) => Promise.resolve().then(fn).then(r => r && r.error ? { failed: r.error.message || 'Could not load' } : r, e => ({ failed: (e && e.message) || String(e) }))
     .then(r => { if (!cloud.me || cloud.me.enroll !== me || HOME.key !== key) return; const was = homeSig(); put(r); if (was !== homeSig()) homePaint(); });
@@ -7793,11 +7793,12 @@ async function homeLoad() {
     soft(() => own ? cloud.sb.rpc('mlr_kpi', { p_month: month + '-01' }) : null, m => { HOME.mlr = m && m.failed ? false : ((m && m.data) || []).find(x => x.enroll === me) || null; }),
     soft(() => cloud.sb.from('mlr_campaigns').select('id,sbu,name,status,start_date,end_date,readout'), c => { HOME.camps = c && !c.failed ? c.data || [] : false; }),
     soft(() => cloud.sb.from('employee_details').select('*').eq('enroll', me), d => { HOME.det = d && d.failed ? false : ((d && d.data) || [])[0] || null; }),
+    soft(() => cloud.sb.rpc('my_time', { p_team: seesAll() }), x => { HOME.time = !x || x.failed ? (x && /my_time|schema cache/i.test(x.failed) ? null : false) : x.data || null; }),
     soft(() => cloud.sb.from('mlr_cover').select('enroll,sbu').eq('enroll', me), v => { HOME.cover = v && !v.failed ? (v.data || []).filter(x => x.enroll === me).map(x => x.sbu) : []; }),
     soft(() => window.MLR && window.MLR.loadBase ? window.MLR.loadBase() : null, homePaint)]);
   HOME.busy = false; HOME.at = Date.now();
 }
-function homeSig() { return JSON.stringify([HOME.kpi, HOME.kpiErr, HOME.mlr === undefined ? 'wait' : HOME.mlr, HOME.camps, HOME.det === undefined ? 'wait' : HOME.det, HOME.cover]); }
+function homeSig() { return JSON.stringify([HOME.kpi, HOME.kpiErr, HOME.mlr === undefined ? 'wait' : HOME.mlr, HOME.camps, HOME.det === undefined ? 'wait' : HOME.det, HOME.cover, HOME.time === undefined ? 'wait' : HOME.time]); }
 function homePaint() {
   clearTimeout(HOME.timer);
   HOME.timer = setTimeout(() => { if (ui.view === 'dashboard' && !typingNow() && !document.body.classList.contains('modal-open')) renderView(); }, 60);
@@ -7891,6 +7892,16 @@ function homeTile(ic, tone, label, value, sub, view, link) {
   return `<div class="card kpi-card home-tile"><div class="kpi-top"><span class="kpi-icon ${tone}">${icon(ic, 18)}</span><span class="kpi-label">${esc(label)}</span></div>
     <div class="kpi-value">${esc(value)}</div><div class="kpi-sub">${esc(sub)}</div>
     ${view === 'profile' ? `<button type="button" class="btn sm" data-action="org-profile" data-id="${esc(cloud.me.enroll)}">${esc(link)}</button>` : view && navVisible(view) ? `<button type="button" class="btn sm" data-action="goto" data-view="${esc(view)}">${esc(link)}</button>` : ''}</div>`;
+}
+/* time signed in to the MMS (supabase/session_tracker.sql): minutes as hours, and as working days */
+function homeHm(m) { m = Math.round(+m || 0); return Math.floor(m / 60) + 'h ' + String(m % 60).padStart(2, '0') + 'm'; }
+function homeDays(m) { const n = (+m || 0) / 60 / ((HOME.time && +HOME.time.day_hours) || 8); return n.toFixed(1); }
+function homeTime() {
+  const t = HOME.time, o = t && t.own, many = (n, w) => n + ' ' + w + (+n === 1 ? '' : 's');
+  if (t === null || (t && !o)) return '';   /* not installed yet, or no employee record */
+  const wait = t === undefined ? 'loading…' : 'could not load';
+  return homeTile('clock', 'blue', 'Average weekly time', o ? homeHm(o.week) : t === undefined ? '…' : '—', o ? 'signed in to the MMS, over the last 4 weeks' : wait)
+    + homeTile('calendar', 'green', 'Working days this month', o ? homeDays(o.minutes) : t === undefined ? '…' : '—', o ? homeHm(o.minutes) + ' in the MMS, ' + (+t.day_hours) + ' hours = 1 day · ' + many(o.pc, 'PC login') + (+o.phone ? ' · ' + many(o.phone, 'phone login') : '') : wait);
 }
 /* the MarTech tools of this person: their function's (and the shared ones), and those marked for their brands */
 function homeMartech() {
@@ -8071,7 +8082,8 @@ function homeMe() {
     homeTile('send', orders || revs ? 'amber' : 'blue', 'Waiting for you', String(orders + revs), pl(orders, 'task') + ' to receive · ' + pl(revs, 'revision') + ' asked', 'tasks', 'Open My Tasks'),
     homeTile('activity', 'green', 'Live campaigns', HOME.camps === false ? '—' : HOME.camps ? String(live.length) : '…', HOME.camps === false ? 'could not load' : !HOME.camps ? 'loading…' : live.length ? 'running now in your brands' + (ending ? ' · ' + ending + ' end' + (ending === 1 ? 's' : '') + ' this month' : '') : 'none running now in your brands', 'campaigns', 'Open campaigns'),
     homeTile('sparkle', 'purple', 'MarTech live', mtLive + ' / ' + mt.length, 'tools of your ' + (cloud.me.function_key === 'brand' ? 'brands' : 'team') + ' · ' + mt.filter(x => x.adopt === 'Pilot').length + ' in pilot', 'martech', 'Open stack'),
-    homeTile('users', have === 3 ? 'green' : 'amber', 'Role / JD / KPI', det !== undefined && HOME.kpi ? have + ' / 3' : '…', det === undefined || !HOME.kpi ? 'loading…' : 'Role Profile ' + (has('role_profile') ? 'ready' : 'missing') + ' · JD ' + (has('job_description') ? 'ready' : 'missing') + ' · ' + pl(rows.length, 'KPI'), 'profile', 'Open my profile')
+    homeTile('users', have === 3 ? 'green' : 'amber', 'Role / JD / KPI', det !== undefined && HOME.kpi ? have + ' / 3' : '…', det === undefined || !HOME.kpi ? 'loading…' : 'Role Profile ' + (has('role_profile') ? 'ready' : 'missing') + ' · JD ' + (has('job_description') ? 'ready' : 'missing') + ' · ' + pl(rows.length, 'KPI'), 'profile', 'Open my profile'),
+    homeTime()
   ].join('');
   return `${homeNews()}<div class="home-two">${score}${rev}</div>${kpis}<div class="kpi-grid home-tiles mt-16">${tiles}</div>`;
 }
@@ -8114,7 +8126,10 @@ function renderTower(embed) {
 
   /* a supervisor outside Brand cannot read the gateway records: those cards are left out instead of showing 0 */
   const brandOk = canReadDoc('brand'), prOk = canReadDoc('pr'), noCamp = HOME.camps === false ? 'could not load' : cloudSignedIn() && !isGuest() && !HOME.camps ? 'loading…' : 'no campaign records you can open';
+  const tm = embed && HOME.time && HOME.time.team;
   const kpis = [
+    !tm ? '' : kpiCard('clock', 'blue', 'Average weekly time', homeHm(tm.week), 'per person in the MMS, over the last 4 weeks'),
+    !tm ? '' : kpiCard('calendar', 'green', 'Working days this month', homeDays(tm.minutes), homeHm(tm.minutes) + ' by ' + tm.people + ' of ' + tm.of + ' people · ' + tm.pc + ' PC login' + (+tm.pc === 1 ? '' : 's')),
     !brandOk ? '' : kpiCard('building', 'blue', 'Gateway active', mk.sbuActive + ' / ' + mk.sbuTotal, mk.gatewayRatio + '% active · ' + mk.sbuTotal + ' gateway records'),
     kpiCard('clipboard', 'purple', 'Process charters', mk.charterSigned + ' / ' + mk.processTotal, mk.charterCoverage + '% signed · ' + mk.charterDraft + ' in draft'),
     kpiCard('send', 'green', 'Campaign ID coverage', mk.campaignTotal ? mk.campaignIdCov + '%' : '—', !mk.campaignTotal ? noCamp : mk.campaignTotal + ' campaigns' + (mk.camps.some(c => c.type === 'Scheme') ? ' · Scheme ID coverage ' + mk.schemeIdCov + '%' : '')),

@@ -5,10 +5,12 @@
 
    How it works:
    • On sign-in → start_session_log RPC records the sign-in timestamp
-   • Every 3 minutes → session_heartbeat updates last_seen_at
+   • Every 3 minutes → session_heartbeat updates last_seen_at; after the PC slept it asks for a new session
    • On sign-out / tab close → end_session_log closes the session
    • Stale sessions (no heartbeat for 10 min) auto-close server-side
    • Admin/oversight users see the Time Tracker tab in Admin Panel
+   • Login = a sign-in more than 10 minutes after the last signal, so a refresh is not a new login
+   • Working day = 8 hours of time (app.work_day_hours in session_tracker.sql)
    ========================================================================= */
 (function () {
   'use strict';
@@ -17,6 +19,8 @@
   const TRK = window.TRACKER = {
     sid: null,          // current session ID from the database
     hbTimer: null,      // heartbeat interval
+    who: '',            // the employee this session belongs to
+    busy: false,
     ready: false,
     // admin view state
     adm: {
@@ -32,26 +36,34 @@
   /* ---- session lifecycle ---- */
 
   async function startTracking() {
-    if (!on() || TRK.sid) return;
+    if (!on() || TRK.sid || TRK.busy) return;
+    TRK.busy = true;
+    const who = cloud.me && cloud.me.enroll;
     try {
       const ua = navigator.userAgent || '';
       const { data, error } = await cloud.sb.rpc('start_session_log', {
         p_user_agent: ua.slice(0, 300),
         p_ip_hint: ''   // server-side — we don't collect IP from client
       });
-      if (error) { console.warn('[Tracker] start error:', error.message); return; }
+      if (error) throw error;
       TRK.sid = data;
       TRK.ready = true;
+      TRK.who = who;
       // start heartbeat
       if (TRK.hbTimer) clearInterval(TRK.hbTimer);
-      TRK.hbTimer = setInterval(heartbeat, HB_INTERVAL);
-    } catch (e) { console.warn('[Tracker]', e.message); }
+      if (data) TRK.hbTimer = setInterval(heartbeat, HB_INTERVAL);
+    } catch (e) { console.warn('[Tracker] start error:', e.message); TRK.retryAt = Date.now() + 60000; }
+    TRK.busy = false;
   }
 
   async function heartbeat() {
-    if (!on() || !TRK.sid) return;
+    if (!on() || !TRK.sid || TRK.busy) return;
+    const id = TRK.sid;
     try {
-      await cloud.sb.rpc('session_heartbeat', { p_id: TRK.sid });
+      const { data, error } = await cloud.sb.rpc('session_heartbeat', { p_id: id });
+      if (error || TRK.sid !== id) return;
+      if (data === 0) { TRK.sid = null; startTracking(); }      // the PC was asleep: the old session has ended
+      else if (data > 0) TRK.sid = data;                        // the person's other tab holds the live session
     } catch (e) { /* silent */ }
   }
 
@@ -73,21 +85,12 @@
 
   /* ---- wire into auth lifecycle ---- */
 
-  // Hook: when the cloud session starts (after sign-in), begin tracking
-  const origStart = typeof cloud !== 'undefined' && cloud.startSession;
-  if (typeof cloud !== 'undefined') {
-    const _origOnAuth = cloud.sb ? null : 'deferred';
-    // Poll until cloud is ready, then start
-    const tryStart = () => {
-      if (on() && cloud.me && !TRK.sid) {
-        startTracking();
-      } else if (!TRK.sid) {
-        setTimeout(tryStart, 2000);
-      }
-    };
-    // Start after a short delay to let cloud.me populate
-    setTimeout(tryStart, 1500);
-  }
+  // Look every few seconds who is signed in: start once for each person, and stop after a sign-out
+  setInterval(() => {
+    const me = on() && cloud.me ? cloud.me.enroll : '';
+    if (TRK.who && TRK.who !== me) { TRK.sid = null; TRK.who = ''; TRK.retryAt = 0; if (TRK.hbTimer) { clearInterval(TRK.hbTimer); TRK.hbTimer = null; } }
+    if (me && !TRK.who && !(TRK.retryAt > Date.now())) startTracking();
+  }, 2000);
 
   // On page unload or sign-out
   window.addEventListener('beforeunload', () => {
@@ -113,10 +116,12 @@
   /* ---- helpers (use the main app's utilities) ---- */
   const refresh = () => { if (typeof ui !== 'undefined' && ui.view === 'admin' && activeTab('admin', 'process') === 'tracker') renderView(); };
   const FMT = {
+    days: (m, h) => ((+m || 0) / 60 / (+h || 8)).toFixed(1),
     hrs: m => m == null ? '—' : (m / 60).toFixed(1) + 'h',
     hm: m => {
       if (m == null || isNaN(m)) return '—';
-      const h = Math.floor(m / 60), mn = Math.round(m % 60);
+      m = Math.round(m);
+      const h = Math.floor(m / 60), mn = m % 60;
       return h + 'h ' + (mn < 10 ? '0' : '') + mn + 'm';
     },
     date: d => {
@@ -144,10 +149,10 @@
   function monthRange(ym) {
     const [y, m] = ym.split('-').map(Number);
     const from = new Date(y, m - 1, 1);
-    const to = new Date(y, m, 0); // last day
+    const last = new Date(y, m, 0).getDate();
     return {
-      from: from.toISOString().slice(0, 10),
-      to: to.toISOString().slice(0, 10),
+      from: ym + '-01',          // as text: toISOString() would give the day before in Bangladesh
+      to: ym + '-' + String(last).padStart(2, '0'),
       label: from.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
     };
   }
@@ -216,6 +221,10 @@
     );
 
     const totalHrs = filtered.reduce((s, r) => s + (+r.total_minutes || 0), 0);
+    const sum = k => filtered.reduce((s, r) => s + (+r[k] || 0), 0);
+    const counted = rows.length && rows[0].pc_logins != null;     // false until the new session_tracker.sql was run
+    const dayH = counted ? +rows[0].day_hours : 8;
+    const weekly = filtered.filter(r => +r.week_minutes > 0);
     const activePeople = filtered.filter(r => +r.total_minutes > 0).length;
     const r = monthRange(currentMonth());
 
@@ -237,7 +246,7 @@
         <div class="card-head">
           <div>
             <h3>${icon('clock', 20)} Time Tracker</h3>
-            <p class="card-sub">Work hours report — ${esc(r.label)}. Sessions are tracked automatically when employees sign into MMS.</p>
+            <p class="card-sub">Work hours report — ${esc(r.label)}. Counted while people are signed in to the MMS. ${dayH} hours = 1 working day.</p>
           </div>
           <div class="btn-row">
             <select class="input" data-action="tracker-month" style="width:auto;min-width:160px">
@@ -248,6 +257,7 @@
           </div>
         </div>
 
+        ${rows.length && !counted ? `<div class="callout mt-12">${icon('alert', 18)}<div>To see logins, average week and working days, run <b>supabase/session_tracker.sql</b> again in the Supabase SQL Editor.</div></div>` : ''}
         <!-- Summary Cards -->
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:16px 0">
           <div class="callout" style="background:var(--primary-soft)">
@@ -256,15 +266,15 @@
           </div>
           <div class="callout" style="background:var(--success-soft)">
             <div style="font-size:24px;font-weight:700;color:var(--success)">${FMT.hm(totalHrs)}</div>
-            <div style="font-size:12px;color:var(--text-2)">Total hours logged</div>
+            <div style="font-size:12px;color:var(--text-2)">Total time · ${FMT.days(totalHrs, dayH)} working days</div>
           </div>
           <div class="callout" style="background:var(--info-soft)">
-            <div style="font-size:24px;font-weight:700;color:var(--info)">${filtered.reduce((s, r) => s + (+r.session_count || 0), 0)}</div>
-            <div style="font-size:12px;color:var(--text-2)">Total sessions</div>
+            <div style="font-size:24px;font-weight:700;color:var(--info)">${sum(counted ? 'pc_logins' : 'session_count')}</div>
+            <div style="font-size:12px;color:var(--text-2)">${counted ? 'PC logins' + (sum('phone_logins') ? ' · ' + sum('phone_logins') + ' on a phone' : '') : 'Total sessions'}</div>
           </div>
           <div class="callout" style="background:var(--purple-soft)">
-            <div style="font-size:24px;font-weight:700;color:var(--purple)">${activePeople ? FMT.hm(totalHrs / activePeople) : '—'}</div>
-            <div style="font-size:12px;color:var(--text-2)">Avg per employee</div>
+            <div style="font-size:24px;font-weight:700;color:var(--purple)">${counted ? (weekly.length ? FMT.hm(sum('week_minutes') / weekly.length) : '—') : activePeople ? FMT.hm(totalHrs / activePeople) : '—'}</div>
+            <div style="font-size:12px;color:var(--text-2)">${counted ? 'Average week per employee' : 'Avg per employee'}</div>
           </div>
         </div>
 
@@ -282,11 +292,11 @@
           <thead><tr>
             <th>Employee</th>
             <th>Function</th>
-            <th class="num">Sessions</th>
-            <th class="num">Total Hours</th>
-            <th style="min-width:160px">Usage</th>
-            <th>First Seen</th>
-            <th>Last Seen</th>
+            <th class="num">${counted ? 'PC logins' : 'Sessions'}</th>
+            <th class="num">Total time</th>
+            ${counted ? '<th class="num">Working days</th><th class="num">Average week</th>' : ''}
+            <th style="min-width:70px">Usage</th>
+            <th>First / last seen</th>
             <th></th>
           </tr></thead>
           <tbody>
@@ -296,16 +306,17 @@
               return `<tr>
                 <td><div class="cell-title">${esc(r.name)}</div><div class="cell-sub">${esc(r.enroll)}</div></td>
                 <td>${esc(fnLabel)}</td>
-                <td class="num">${r.session_count || 0}</td>
+                <td class="num">${counted ? (+r.pc_logins || 0) + (+r.phone_logins ? `<div class="cell-sub">+ ${+r.phone_logins} phone</div>` : '') : r.session_count || 0}</td>
                 <td class="num" style="font-weight:600;color:${statusColor(mins)}">${FMT.hm(mins)}</td>
+                ${counted ? `<td class="num">${FMT.days(mins, dayH)}<div class="cell-sub">signed in on ${+r.days_in || 0} day${+r.days_in === 1 ? '' : 's'}</div></td><td class="num">${FMT.hm(+r.week_minutes || 0)}</td>` : ''}
                 <td><div style="background:var(--border);border-radius:4px;height:8px;overflow:hidden"><div style="width:${barWidth(mins)}%;height:100%;background:${statusColor(mins)};border-radius:4px;transition:width .3s"></div></div></td>
-                <td><small>${FMT.datetime(r.first_seen)}</small></td>
-                <td><small>${FMT.datetime(r.last_seen)}</small></td>
+                <td><small>${FMT.datetime(r.first_seen)}<br>${FMT.datetime(r.last_seen)}</small></td>
                 <td><button type="button" class="btn sm" data-action="tracker-detail" data-enroll="${esc(r.enroll)}" data-name="${esc(r.name)}">${icon('chart', 13)}<span>Detail</span></button></td>
               </tr>`;
-            }).join('') : `<tr><td colspan="8">${emptyState('clock', 'No sessions recorded', 'Session data will appear here once employees start signing into MMS this month.')}</td></tr>`}
+            }).join('') : `<tr><td colspan="9">${emptyState('clock', 'No sessions recorded', 'Session data will appear here once employees start signing into MMS this month.')}</td></tr>`}
           </tbody>
         </table></div>
+        ${counted ? `<p class="kpi-sub mt-12">A login is a sign-in more than 10 minutes after the last signal: a page refresh or a second tab is not a new login. The average week is the time of the last 4 weeks of this period divided by 4, or by fewer weeks for somebody who started later.</p>` : ''}
       </div>`;
   };
 
@@ -319,7 +330,10 @@
 
     const days = A.detail || [];
     const totalMins = days.reduce((s, d) => s + (+d.total_minutes || 0), 0);
-    const totalSessions = days.reduce((s, d) => s + (+d.sessions || 0), 0);
+    const counted = days.length && days[0].pc_logins != null;
+    const logins = d => counted ? (+d.pc_logins || 0) + (+d.phone_logins || 0) : +d.sessions || 0, word = counted ? 'login' : 'session';
+    const totalSessions = days.reduce((s, d) => s + logins(d), 0);
+    const dayH = ((A.rows || [])[0] || {}).day_hours || 8;
     const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
     return `
@@ -327,7 +341,7 @@
         <div class="card-head">
           <div>
             <h3>${icon('clock', 20)} ${esc(A.detailName)} — Daily Breakdown</h3>
-            <p class="card-sub">${esc(r.label)} · ${esc(A.detailEnroll)} · ${days.length} active days · ${FMT.hm(totalMins)} total · ${totalSessions} sessions</p>
+            <p class="card-sub">${esc(r.label)} · ${esc(A.detailEnroll)} · signed in on ${days.length} day${days.length === 1 ? '' : 's'} · ${FMT.hm(totalMins)} = ${FMT.days(totalMins, dayH)} working days · ${totalSessions} ${word}${totalSessions === 1 ? '' : 's'}</p>
           </div>
           <div class="btn-row">
             <button type="button" class="btn sm" data-action="tracker-back">${icon('arrow-right', 14)} Back to summary</button>
@@ -349,7 +363,7 @@
                 <div style="width:${pct}%;height:100%;background:${color};border-radius:4px;transition:width .3s"></div>
                 <span style="position:absolute;left:8px;top:2px;font-size:11px;font-weight:600;color:${mins > 0 ? '#fff' : 'var(--text-3)'}">${FMT.hm(mins)}</span>
               </div>
-              <span style="width:60px;font-size:12px;color:var(--text-3)">${d.sessions || 0} session${(+d.sessions || 0) !== 1 ? 's' : ''}</span>
+              <span style="width:60px;font-size:12px;color:var(--text-3)">${logins(d)} ${word}${logins(d) !== 1 ? 's' : ''}</span>
             </div>`;
           }).join('') || `<p style="color:var(--text-3);text-align:center;padding:24px">No sessions recorded this month.</p>`}
         </div>
@@ -359,7 +373,7 @@
           <thead><tr>
             <th>Date</th>
             <th>Day</th>
-            <th class="num">Sessions</th>
+            <th class="num">${counted ? 'Logins' : 'Sessions'}</th>
             <th class="num">Hours</th>
             <th>First Sign-in</th>
             <th>Last Activity</th>
@@ -372,7 +386,7 @@
               return `<tr>
                 <td>${FMT.date(d.day)}</td>
                 <td>${dayNames[dt.getDay()]}</td>
-                <td class="num">${d.sessions || 0}</td>
+                <td class="num">${logins(d)}${+d.phone_logins ? `<div class="cell-sub">${+d.phone_logins} on a phone</div>` : ''}</td>
                 <td class="num" style="font-weight:600;color:${color}">${FMT.hm(mins)}</td>
                 <td><small>${FMT.time(d.first_in)}</small></td>
                 <td><small>${FMT.time(d.last_out)}</small></td>
@@ -386,11 +400,11 @@
   /* ---- CSV export ---- */
   TRK.exportCSV = function () {
     const rows = TRK.adm.rows || [];
-    const r = monthRange(currentMonth());
-    let csv = 'Enroll,Name,Function,Sessions,Total Hours,First Seen,Last Seen\n';
+    let csv = 'Enroll,Name,Function,PC Logins,Phone Logins,Total Hours,Working Days,Days Signed In,Average Week Hours,First Seen,Last Seen\n';
     rows.forEach(r => {
       csv += [r.enroll, '"' + (r.name || '').replace(/"/g, '""') + '"', r.function_key,
-        r.session_count, (r.total_minutes / 60).toFixed(2),
+        r.pc_logins == null ? r.session_count : r.pc_logins, r.phone_logins || 0, (r.total_minutes / 60).toFixed(2),
+        (r.total_minutes / 60 / (+r.day_hours || 8)).toFixed(2), r.days_in == null ? '' : r.days_in, r.week_minutes == null ? '' : (r.week_minutes / 60).toFixed(2),
         r.first_seen || '', r.last_seen || ''].join(',') + '\n';
     });
     const blob = new Blob([csv], { type: 'text/csv' });
