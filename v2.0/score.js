@@ -29,22 +29,23 @@
   const named = l => l.slice(0, 3).map(u => '“' + String(u.c.activity || 'Activity').slice(0, 60) + '” (' + fmtDate(u.ds) + ')').join(', ') + (l.length > 3 ? ' and ' + (l.length - 3) + ' more' : '');
   const uid = u => u.c.id + '@' + u.ds;
   function items(L) {
-    const P = L.parts || {}, l = L.l, n = L.n, v = k => (P[k] ? P[k].max / Math.max(1, n) : 0), fix = [], wait = [], todo = [], lost = [], past = L.past;
+    const P = L.parts || {}, l = L.l, n = L.n, N = Math.max(1, L.N), v = k => (P[k] ? P[k].max / (k === 'completion' ? N + L.asgOpen : N) : 0), fix = [], wait = [], todo = [], lost = [], past = L.past;
     const F = (pts, t, d, go) => { if (pts > 0.04) fix.push({ pts, t, d, go }); };
     const Lo = (k, ids, pts, t, d) => { if (pts > 0.04) lost.push({ k, ids, pts, t, d }); };
     if (!L.start) return { fix, wait, todo, lost, each: 0 };
     const each = ['completion', 'ontime', 'evid', 'link', 'verified', 'rft'].reduce((a, k) => a + v(k), 0);
     const nextOne = l.open.length ? 'The on-time points of a late activity do not come back. Win points on the next ones: each of your ' + acts(l.open.length) + ' still ahead gives up to ' + r1(each) + ' points.' : 'The on-time points of a late activity do not come back. Plan useful new work and finish it on its day.';
-    const lateV = v('evid') + v('link') + v('verified') + v('rft') + (P.completion ? P.completion.max / Math.max(1, n + L.asgOpen) : 0);
+    const lateV = v('evid') + v('link') + v('verified') + v('rft') + v('completion');
     if (!past) {
-      if (!n) F(100 - L.base, 'Plan your work in the Calendar', 'You have no activities this month, so there is nothing to earn points from. Add your real work with an objective and a date.', 'calendar');
+      if (!L.N) F(100 - L.base, 'Plan your work in the Calendar', 'You have no activities this month, so there is nothing to earn points from. Add your real work with an objective and a date.', 'calendar');
       else {
         F(l.late.length * lateV, 'Finish ' + acts(l.late.length) + ' that ' + (l.late.length === 1 ? 'is' : 'are') + ' late', named(l.late) + '. Mark done with an evidence link and an objective: ' + r1(lateV) + ' points each.', 'calendar');
         F(l.noEv.length * v('evid'), 'Add an evidence link to ' + acts(l.noEv.length), named(l.noEv) + '.' + (L.gate.on ? ' Until every done activity has a link, your score cannot pass ' + EVID_GATE_CAP + '.' : ''), 'calendar');
         F(l.untag.length * v('link') / 2, 'Choose an objective for ' + acts(l.untag.length), named(l.untag) + '. Work without Revenue, Market Share or Brand Equity gets half the points.', 'calendar');
-        if (P.innov) F(P.innov.fix, 'Add ' + pl(Math.max(1, l.needIn), 'Innovative activity').replace(/activity$/, l.needIn > 1 ? 'activities' : 'activity'), 'Full Innovation points need 30% of your activities to be Innovative: a new idea, an improvement, an experiment.', 'calendar');
+        if (P.innov && !L.running) F(P.innov.fix, 'Finish the late Innovative work', 'These activities also give Innovation points.', 'calendar');
+        else if (P.innov) F(P.innov.fix, 'Add ' + pl(Math.max(1, l.needIn), 'Innovative activity').replace(/activity$/, l.needIn > 1 ? 'activities' : 'activity'), 'Full Innovation points need 30% of your activities to be Innovative: a new idea, an improvement, an experiment.', 'calendar');
       }
-      if (L.asgOpen && P.completion) F(L.asgOpen * P.completion.max / (n + L.asgOpen), 'Receive ' + pl(L.asgOpen, 'assigned task'), 'They wait in My Tasks. Receive each within 2 days, or the quick-response points go too.', 'tasks');
+      if (L.asgOpen && P.completion) F(L.asgOpen * v('completion'), 'Receive ' + pl(L.asgOpen, 'assigned task'), 'They wait in My Tasks. Receive each within 2 days, or the quick-response points go too.', 'tasks');
       if (P.resp) F(P.resp.fix, 'Answer ' + pl(l.respOpen, 'task or revision').replace('revisions', 'revisions') + ' in time', 'Receive a new task within 2 days. Send a revision again within 3 days.', 'tasks');
     }
     (l.kpi || []).forEach(k => {
@@ -56,15 +57,18 @@
     });
     if (!past && l.wait > 0) wait.push({ pts: (P.verified ? P.verified.wait : 0) + (P.rft ? P.rft.wait : 0), t: acts(l.wait) + ' waiting for sign-off', d: 'These points come when the sign-off person approves. Remind them if it takes long.' });
     if (!past && l.open.length) todo.push({ pts: l.open.length * each, t: 'Do the ' + acts(l.open.length) + ' still ahead', d: 'Each gives up to ' + r1(each) + ' points: finished, on its day, with evidence and an objective, approved the first time.', go: 'calendar' });
+    if (L.miss && L.running) todo.push({ pts: L.miss * each, t: 'Plan and finish ' + L.miss + ' more ' + (L.miss === 1 ? 'activity' : 'activities'), d: 'You have ' + acts(n) + ' this month. Your month is counted on at least ' + acts(L.N) + '. Each one gives up to ' + r1(each) + ' points.', go: 'calendar' });
+    else if (L.miss) Lo('mi', ['mi'], L.miss * each, 'Too few activities: ' + n + ' of at least ' + L.N, 'Each missing activity counts as not done. Plan at least ' + PERF_MIN_ACTS + ' useful activities in a full month, and finish them on their day.');
     Lo('late', l.late.map(uid), l.late.length * (v('ontime') + (past ? lateV : 0)), past ? acts(l.late.length) + ' not finished' : 'On-time points: ' + acts(l.late.length) + ' passed the date', named(l.late) + '. ' + (past ? 'The month is closed. Move or finish work before its date next month.' : 'You can still win the other ' + r1(lateV) + ' points of each by finishing it. ' + nextOne));
     Lo('ld', l.lateDone.map(uid), l.lateDone.length * v('ontime'), 'On-time points: ' + acts(l.lateDone.length) + ' finished after the date', named(l.lateDone) + '. ' + nextOne);
-    Lo('rv', Array.from({ length: l.rv }, (_, i) => 'r' + i), P.rft ? P.rft.lost : 0, 'Right-first-time points: ' + pl(l.rv, 'revision') + ' asked', 'Read the sign-off note, and check the work against the brief before you mark the next one done.');
+    Lo('rv', Array.from({ length: l.rv }, (_, i) => 'r' + i), P.rft ? P.rft.lost - v('rft') * ((L.running ? 0 : L.miss) + (past ? l.late.length + l.waitR : 0)) : 0, 'Right-first-time points: ' + pl(l.rv, 'revision') + ' asked', 'Read the sign-off note, and check the work against the brief before you mark the next one done.');
     Lo('rs', Array.from({ length: l.respLost }, (_, i) => 's' + i), P.resp ? P.resp.lost : 0, 'Quick-response points: ' + l.respLost + ' late ' + (l.respLost === 1 ? 'answer' : 'answers'), 'Open Notifications every morning. Receive tasks within 2 days and send revisions again within 3 days.');
+    if (!L.running) Lo('in', ['in'], P.innov ? P.innov.lost : 0, 'Too little Innovative work', 'Plan 30% of your activities as Innovative.');
     if (past) {
+      Lo('as', ['as'], L.asgOpen * v('completion'), pl(L.asgOpen, 'assigned task') + ' never received', 'Open My Tasks every morning and receive new tasks within 2 days.');
       Lo('ev', l.noEv.map(uid), l.noEv.length * v('evid'), 'No evidence link on ' + acts(l.noEv.length), named(l.noEv) + '. Add the link on the day you finish.');
       Lo('ut', l.untag.map(uid), l.untag.length * v('link') / 2, 'No objective on ' + acts(l.untag.length), named(l.untag) + '. Choose the objective when you plan the work.');
-      Lo('in', ['in'], P.innov ? P.innov.lost : 0, 'Too little Innovative work', 'Plan 30% of your activities as Innovative.');
-      Lo('ap', ['ap'], P.verified ? Math.max(0, P.verified.lost - l.late.length * v('verified')) : 0, 'Done work that was never approved', 'Remind the sign-off person before the month closes.');
+      Lo('ap', ['ap'], P.verified ? Math.max(0, P.verified.lost - (l.late.length + L.miss) * v('verified')) + l.waitR * v('rft') : 0, 'Done work that was never approved', 'Remind the sign-off person before the month closes.');
     }
     if (L.gate.capped) F(L.gate.uncapped - EVID_GATE_CAP, 'Remove the evidence limit', 'Your work is worth ' + r1(L.gate.uncapped) + ', but the score stays at ' + EVID_GATE_CAP + ' until each done activity has an evidence link.', 'calendar');
     if (L.cut) Lo('cut', Array.from({ length: Math.round(L.cut / 5) }, (_, i) => 'c' + i), L.cut, 'Showcause: ' + pl(Math.round(L.cut / 5), 'showcause') + ' without a satisfactory defence', 'Answer every showcause before its deadline with facts and proof. If the decision changes to approved, the 5 points come back by themselves.');
@@ -328,7 +332,7 @@
     return `<div class="card policy-hero"><div class="eyebrow">Points and rewards policy</div><blockquote>One MMS score for everyone: Effectiveness (50) + Efficiency (50) = 100. It starts at 0 each month and grows with each day’s work.</blockquote></div>
       <div class="card mt-16"><h3>1. How the score is counted</h3><p class="card-sub">Every part is a share of the whole month’s work. With 20 activities in a month, one activity is 1/20 of each part.</p>
         <div class="table-wrap flat mt-8"><table class="data-table"><thead><tr><th>Part</th><th class="num">Points</th><th>How it is counted</th><th>How to get more</th></tr></thead><tbody>${tb(PERF_PARTS.eff, 'Effectiveness, 50 points: did the work matter?')}${tb(PERF_PARTS.effi, 'Efficiency, 50 points: was it done well and on time?')}</tbody></table></div>
-        ${li(['A part with nothing to measure (no KPI target, or no task to answer) is left out, and its points go to the other parts of the same 50.', 'Days on approved leave are not counted. Nothing before a person’s first sign-in is counted.', 'A daily routine is judged once a week, and only after it has been marked done at least once.', `<b>Evidence limit:</b> while any done activity has no evidence link, the score cannot pass ${EVID_GATE_CAP}.`, 'The CBDO’s score is the average of the department. The CBDO is not on the leaderboard.'])}</div>
+        ${li([`<b>At least ${PERF_MIN_ACTS} activities:</b> a full month is counted on at least ${PERF_MIN_ACTS} activities. Someone who plans 5 and finishes 5 is counted as 5 of ${PERF_MIN_ACTS}. The number is smaller for people who joined during the month or were on approved leave.`, 'A part with nothing to measure (no KPI target, or no task to answer) is left out, and its points go to the other parts of the same 50.', 'Days on approved leave are not counted. Nothing before a person’s first sign-in is counted.', 'A daily routine is judged once a week, and only after it has been marked done at least once.', `<b>Evidence limit:</b> while any done activity has no evidence link, the score cannot pass ${EVID_GATE_CAP}.`, 'The CBDO’s score is the average of the department. The CBDO is not on the leaderboard.'])}</div>
       <div class="card mt-16"><h3>2. An example</h3><p class="card-sub">A sample employee with 20 activities, KPI targets and 5 tasks to answer.</p><div class="table-wrap flat mt-8"><table class="data-table"><thead><tr><th>What happened</th><th>Calculation</th><th class="num">Points</th></tr></thead><tbody>${ex.map(e => `<tr><td>${esc(e[0])}</td><td>${esc(e[1])}</td><td class="num">${e[2]}</td></tr>`).join('')}
         <tr class="sc-gr"><td colspan="2"><b>Effectiveness ${sum(0, 4)} + Efficiency ${sum(4, 9)} = MMS score</b></td><td class="num"><b>${sum(0, 9)}</b></td></tr></tbody></table></div></div>
       <div class="grid-2 mt-16"><div class="card"><h3>3. Losing points and winning them back</h3>${li(['<b>Late work:</b> the on-time points of that activity are lost. Its other points still come when it is finished.', '<b>No evidence or no objective:</b> add it, and the points come back.', '<b>A revision:</b> the right-first-time points of that work are lost. Send it again within 3 days to keep the quick-response points.', '<b>KPI below target:</b> the missing part can still be raised until the month closes.', 'MAYA and the Notifications show each loss: where, how many points, and how to win points again. A low score gets the three best steps every week.'])}</div>
