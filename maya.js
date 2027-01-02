@@ -2033,7 +2033,7 @@
   function overdueList() {
     const map = {}; let ds = today(), n = 0;
     for (let i = 0; i < 45 && n < 30; i++) {
-      ds = addDays(ds, -1); if (!workingDay(ds)) continue; n++;
+      ds = addDays(ds, -1); if (ds.slice(0, 7) !== today().slice(0, 7)) break; if (!workingDay(ds)) continue; n++;   /* this month only */
       occ(ds).forEach(c => { const s = st(c, ds); if (s !== 'done') { const m = map[c.id || c.activity] || (map[c.id || c.activity] = { c, count: 0, last: ds, blocked: false }); m.count++; if (s === 'blocked') m.blocked = true; } });
     }
     return Object.keys(map).map(k => map[k]).sort((a, b) => b.last.localeCompare(a.last) || b.count - a.count);
@@ -2046,7 +2046,7 @@
     const late = {}, noEv = {};
     let d = ds, n = 0;
     for (let i = 0; i < 45 && n < 30; i++) {
-      d = addDays(d, -1); if (!workingDay(d)) continue; n++;
+      d = addDays(d, -1); if (d.slice(0, 7) !== ds.slice(0, 7)) break; if (!workingDay(d)) continue; n++;   /* this month only */
       occ(d).forEach(c => {
         const k = c.id || c.activity, s = st(c, d);
         if (s !== 'done') late[k] = 1;
@@ -2059,9 +2059,9 @@
   function showOverdue() {
     if (!dataReady()) return;
     const list = overdueList();
-    if (!list.length) return say('🎉 Nothing overdue in the last 30 working days. You\'re fully on track!', { pose: 'happy', chips: [{ label: '📅 Today', run: showToday }] });
+    if (!list.length) return say('🎉 Nothing overdue this month. You\'re fully on track!', { pose: 'happy', chips: [{ label: '📅 Today', run: showToday }] });
     const top = list.slice(0, 7);
-    say(`<p>⏰ ${plural(list.length, 'activity', 'activities')} have past days not marked Done (last 30 working days):</p>
+    say(`<p>⏰ ${plural(list.length, 'activity', 'activities')} have past days of this month not marked Done:</p>
       <ul>${top.map(m => `<li>${m.blocked ? '⛔ ' : ''}${escH(m.c.activity)} — <b>${m.count}</b> day${m.count > 1 ? 's' : ''}, latest ${escH(fmtD(m.last))}</li>`).join('')}</ul>
       ${list.length > top.length ? `<p class="m-muted">…and ${list.length - top.length} more.</p>` : ''}
       <p class="m-muted">If the work was done, update it in the Calendar (click the day) and add evidence — it counts toward your scorecard.</p>`,
