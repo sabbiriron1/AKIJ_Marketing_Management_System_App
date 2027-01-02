@@ -221,6 +221,7 @@ Run `supabase/people_profiles.sql` after `schema.sql` and `mlr.sql` (safe to re-
 - `notices.sql` (after `people_profiles.sql` and `kpi_approvals.sql`): the custom notices of the Email Center, to everyone, functions or chosen people, with who opened them. Safe to run twice. Deploy `notices.js` with the site.
 - `bell_speed.sql` (after `kpi_approval_rules.sql`, `kpi_revision_rules.sql` and `showcause_chat.sql`; run it again after running any of them): makes the KPI approval list, the KPI revision watch and the showcause list fast. Same answers and the same access rules.
 - `revenue_speed.sql` (after `brand_sku_revenue.sql`; run it again after that file): the two Marketing Led Revenue lists, fast. Same figures and the same access rules.
+- `mlr_month_total.sql` (after `revenue_speed.sql` and `targets_from_sbus.sql`): the month's Marketing Led Revenue against its target on System Architecture. Gives every employee the total only. Safe to run twice; it changes no data.
 - `health_check.sql` (after `bell_speed.sql` and `revenue_speed.sql`): the Health tab in the Admin Panel, for System Admins only. Backups, fix files and the guide book are in the `safety` folder.
 - `architecture_figures.sql`: every active employee can read the System Architecture figures (`docs` key `architecture`). Changing them is unchanged.
 - `employee_photos` holds one small profile picture per person. Only that person and the System Admin can change it.

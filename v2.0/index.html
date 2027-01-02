@@ -1618,6 +1618,7 @@ html, body { overscroll-behavior-y: contain; }
 .arch-core .t1, .arch-md .t1 { font-size: 28px; font-weight: 700; fill: #fff; }
 .arch-core .t2, .arch-md .t2 { font-size: 12px; fill: rgba(255,255,255,.85); }
 .arch-md rect { fill: var(--sidebar-bg); }
+.arch-month-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 12px; } .arch-month-bar label { font-weight: 600; font-size: 13px; }
 .arch-out { cursor: pointer; }
 .arch-out rect { stroke-width: 2; transition: all .25s; }
 .arch-out.success rect { fill: var(--success-soft); stroke: var(--success); } .arch-out.info rect { fill: var(--info-soft); stroke: var(--info); } .arch-out.purple rect { fill: var(--purple-soft); stroke: var(--purple); }
@@ -14324,6 +14325,32 @@ async function archLoad(force) {
   }
   if (ui.view === 'architecture') renderView();
 }
+/* the month's Marketing Led Revenue and target, counted by the database (supabase/mlr_month_total.sql).
+   No month chosen = the latest month with revenue. Checked again every minute while the page is open. */
+const ARCH_REV = { by: {}, def: '', busy: '', at: {}, off: false };
+function archRev(m) { return ARCH_REV.by[m || ARCH.month || ARCH_REV.def] || null; }
+async function archRevLoad() {
+  const want = ARCH.month || '', key = want || 'latest';
+  if (!cloudSignedIn() || isGuest() || ARCH_REV.off || ARCH_REV.busy === key || Date.now() - (ARCH_REV.at[key] || 0) < 55000) return;
+  ARCH_REV.busy = key; ARCH_REV.at[key] = Date.now();
+  let r;
+  try { r = await cloud.sb.rpc('mlr_month_total', { p_month: want ? want + '-01' : null }); } catch (e) { r = { error: e }; }
+  if (ARCH_REV.busy === key) ARCH_REV.busy = '';
+  if (r.error || !r.data) { if (/could not find|schema cache/i.test(String(r.error && r.error.message))) ARCH_REV.off = true; return; }   /* not set up yet, or offline: the page stays as it was */
+  const d = r.data, same = JSON.stringify(ARCH_REV.by[d.month]) === JSON.stringify(d) && (want || ARCH_REV.def === d.month);
+  ARCH_REV.by[d.month] = d; if (!want) ARCH_REV.def = d.month;
+  if (!same && ui.view === 'architecture' && !document.body.classList.contains('modal-open')) renderView();
+}
+setInterval(() => { if (ui.view === 'architecture' && !document.hidden) archRevLoad(); }, 60000);
+function archRevPct(x) { return x && x.target > 0 ? Math.round(x.actual / x.target * 100) : null; }
+/* the month of the diagram: shown once the months are known */
+function archMonthPick() {
+  const x = archRev() || archRev(ARCH_REV.def); if (!x) return '';
+  const cur = ARCH.month || ARCH_REV.def, ms = x.months.filter(m => m <= x.now || m === cur), p = archRevPct(x);
+  return `<div class="arch-month-bar"><label for="archMonth">Month</label><select id="archMonth" class="btn sm">${ms.slice().reverse().map(m => `<option value="${m}"${m === cur ? ' selected' : ''}>${esc(archMonthLabel(m))}</option>`).join('')}</select>
+    <span class="muted small" aria-live="polite">${archRev() ? `Marketing Led Revenue: <b>BDT ${archFmt(x.actual)} Cr</b>${x.target > 0 ? ` of ${archFmt(x.target)} Cr (${p}%)` : ', no target set'} · ${x.reported} of ${x.need} reports counted${+x.unapproved ? ` · BDT ${archFmt(x.unapproved)} Cr of it waits for the CBDO` : ''}` : 'Loading…'}</span></div>`;
+}
+document.addEventListener('change', e => { if (e.target && e.target.id === 'archMonth') { ARCH.month = e.target.value; renderView(); const s = document.getElementById('archMonth'); if (s) s.focus({ preventScroll: true }); } });
 function archRevMonth(ms) { const cur = todayISO().slice(0, 7); return ms.indexOf(ARCH.month) !== -1 ? ARCH.month : ms.indexOf(cur) !== -1 ? cur : (ms[0] || ''); }
 function archRevTotal(R, m) { const i = (R.months || []).indexOf(m); return (R.rows || []).reduce((a, r) => a + (r.targets && i !== -1 ? r.targets[i] : 0), 0); }
 function archFmt(n) { return n == null ? '—' : (Math.round(n * 100) / 100).toLocaleString('en-US', { maximumFractionDigits: 2 }); }
@@ -14345,6 +14372,7 @@ function archLiveCounts() {
 function renderArchitecture() {
   const tab = activeTab('architecture', 'overview');
   if (!ARCH.at && !ARCH.loading) setTimeout(() => archLoad(), 0);
+  setTimeout(archRevLoad, 0);
   if (tab !== 'flow') archStop();
   const present = document.body.classList.contains('arch-present');
   const head = pageHead('Strategic Planning', 'System Architecture',
@@ -14406,8 +14434,9 @@ function archEngineSvg() {
 function archBoxFigure(k) {
   const d = ARCH.data, NA = '--';
   /* the month being reported: this month if it has a revenue target, else the first target month */
-  const m = d && d.revenue ? archRevMonth(d.revenue.months || []) : todayISO().slice(0, 7);
+  const live = archRev(), m = ARCH_REV.def ? ARCH.month || ARCH_REV.def : d && d.revenue ? archRevMonth(d.revenue.months || []) : todayISO().slice(0, 7);
   const mon = archMonthLabel(m).split(' ')[0];
+  if (k === 'revenue' && live) return { text: mon + ' · ' + archFmt(live.actual) + ' / ' + (live.target > 0 ? archFmt(live.target) + ' Cr' : NA), tip: 'Revenue achieved in ' + archMonthLabel(m) + ': BDT ' + archFmt(live.actual) + ' Cr' + (live.target > 0 ? ', ' + archRevPct(live) + '% of the target of BDT ' + archFmt(live.target) + ' Cr' : '') };
   if (k === 'revenue') {
     const t = d && d.revenue ? archRevTotal(d.revenue, m) : 0;
     return { text: mon + ' · ' + NA + ' / ' + (t ? archFmt(t) + ' Cr' : NA), tip: 'Revenue achieved in ' + archMonthLabel(m) + ' against the target' + (t ? ' of BDT ' + archFmt(t) + ' Cr' : '') };
@@ -14427,7 +14456,8 @@ function archShareAvg(d) {
   return { avg: Math.round(v.reduce((a, x) => a + x, 0) / v.length * 100) / 100, n: v.length, lo: Math.min.apply(null, v), hi: Math.max.apply(null, v) };
 }
 function archHeadline(k) {
-  const d = ARCH.data;
+  const d = ARCH.data, x = k === 'revenue' ? archRev() : null;
+  if (x) return `<div class="arch-big success">BDT ${archFmt(x.actual)} Cr</div><div class="muted small">Achieved in ${esc(archMonthLabel(x.month))}${x.target > 0 ? `, ${archRevPct(x)}% of the target of BDT ${archFmt(x.target)} Cr` : ''}</div>`;
   if (!d) return '';
   if (k === 'revenue' && d.revenue) {
     const m = archRevMonth(d.revenue.months || []);
@@ -14882,7 +14912,7 @@ function archOverviewTab() {
   const live = archLiveCounts();
   return `
     <div class="callout">${icon('target', 18)}<div><strong>Why this system exists.</strong> Marketing work is only worth doing if it builds revenue, market share or brand equity. In this system every activity, task order and sign-off is tagged to one of these three objectives, so the department can show exactly which work moved which result.</div></div>
-    <div class="card arch-stage-card mt-16">${archEngineSvg()}
+    <div class="card arch-stage-card mt-16">${archMonthPick()}${archEngineSvg()}
       <div class="arch-stage-foot"><button type="button" class="btn sm" data-action="arch-system">${icon('settings', 15)}<span>MMS system architecture</span></button><span class="muted small">How the system itself is built: who uses it, the app, sign-in, the database, live updates and hosting.</span></div>
       <div class="arch-stage-foot"><button type="button" class="btn sm" data-action="arch-system" data-sys="mlr">${icon('trophy', 15)}<span>System Architecture of Marketing Led Revenue</span></button><span class="muted small">How each brand's revenue is reported, signed off and turned into the revenue KPI.</span></div></div>
     ${live ? `<p class="muted small mt-16">Live from everyone's calendars: ${live.Revenue.all + live['Market Share'].all + live['Brand Equity'].all} activities tagged to an objective${live.untagged ? ', ' + live.untagged + ' not tagged yet' : ''}. Untagged work counts only half in the scorecard's objective linkage. Tap an objective in the diagram for its explanation and its own count.</p>` : ''}`;
@@ -14991,18 +15021,23 @@ function archFiguresTab() {
   if (!cloudSignedIn()) return emptyState('shield', 'Sign in to see the figures', 'The revenue, market share and brand equity figures are kept in the database and shown only after sign-in.');
   if (!ARCH.at || (ARCH.loading && !ARCH.data)) return `<p class="muted small">Loading the figures…</p>`;
   if (ARCH.error) return `<p class="muted small">Could not load the figures: ${esc(ARCH.error)}</p>`;
-  const d = ARCH.data;
+  const d = ARCH.data || (ARCH.sub === 'revenue' && archRev() ? {} : null);
   if (!d) return emptyState('chart', 'No figures yet', 'Strategic Planning has not loaded the revenue targets, market share and brand health figures yet.');
   const subs = [['revenue', 'Marketing Led Revenue'], ['share', 'Market Share'], ['equity', 'Brand Equity']];
   const sub = ARCH.sub;
   const subBar = `<div class="tabs subtabs">${subs.map(s => `<button type="button" class="tab${s[0] === sub ? ' active' : ''}" data-action="arch-sub" data-key="${s[0]}">${esc(s[1])}</button>`).join('')}</div>`;
   const body = sub === 'share' ? archShare(d) : sub === 'equity' ? archEquity(d) : archRevenue(d);
-  return subBar + body + `<p class="muted small mt-16">Figures as of ${esc(fmtDate(d.asOf))}. Every employee can see them; Strategic Planning keeps them up to date.</p>`;
+  return subBar + body + `<p class="muted small mt-16">${sub === 'revenue' && archRev() ? 'Counted by the MMS and checked every minute. Every employee can see the month\'s total and the targets.' : `Figures as of ${esc(fmtDate(d.asOf))}. Every employee can see them; Strategic Planning keeps them up to date.`}</p>`;
 }
 function archRevenue(d) {
-  const R = d.revenue || { months: [], rows: [] }, ms = R.months || [];
-  const m = archRevMonth(ms);
-  const val = r => !r.targets ? null : r.targets[ms.indexOf(m)];
+  let R = d.revenue || { months: [], rows: [] }, ms = R.months || [], m = archRevMonth(ms);
+  const any = archRev() || archRev(ARCH_REV.def), x = archRev();   /* counted by the database, when it is set up */
+  if (any) {
+    ms = any.months; m = ARCH.month || ARCH_REV.def;
+    if (!x) return `<p class="muted small">Loading ${esc(archMonthLabel(m))}…</p>`;
+    R = { months: [m], rows: x.rows.map(r => ({ sbu: r.sbu, owner: r.owner || '—', role: 'owns the target', targets: r.target == null ? null : [+r.target] })) };
+  }
+  const val = r => !r.targets ? null : r.targets[(R.months || []).indexOf(m)];
   const rows = R.rows.slice().sort((a, b) => (val(b) || 0) - (val(a) || 0));
   const max = Math.max.apply(null, rows.map(r => val(r) || 0).concat([1]));
   const tot = rows.reduce((a, r) => a + (val(r) || 0), 0);
@@ -15015,8 +15050,9 @@ function archRevenue(d) {
       <div class="arch-bar-v">${v == null ? '<span class="muted">No target set</span>' : 'BDT ' + archFmt(v) + ' Cr'}</div></div>`;
   }).join('');
   return `
-    <div class="callout success-soft">${icon('chart', 18)}<div><strong>Monthly revenue targets by brand.</strong> Pick a month. One target per brand, taken from the supervisor on the Brand team who owns it. Cement, Ispat and Ready Mix share one supervisor and one combined target. Source: ${esc(d.sources && d.sources.revenue || '')}.</div></div>
+    <div class="callout success-soft">${icon('chart', 18)}<div><strong>Monthly revenue targets by brand.</strong> Pick a month. One target per brand, taken from the supervisor on the Brand team who owns it. ${x ? 'The achieved total comes from Marketing Led Revenue (Brand + PR, approved or waiting for the CBDO) and the targets from Employee KPIs. Both update by themselves.' : 'Cement, Ispat and Ready Mix share one supervisor and one combined target. Source: ' + esc(d.sources && d.sources.revenue || '') + '.'}</div></div>
     <div class="stat-grid mt-16">
+      ${x ? statCard('Achieved · ' + archMonthLabel(m), 'BDT ' + archFmt(x.actual) + ' Cr', (x.target > 0 ? archRevPct(x) + '% of the target · ' : '') + x.reported + ' of ' + x.need + ' reports counted', 'success') : ''}
       ${statCard('Monthly Marketing Led Revenue target · ' + archMonthLabel(m), 'BDT ' + archFmt(tot) + ' Cr', 'All brands, ' + archMonthLabel(m), 'success')}
       ${statCard('Brand groups', String(rows.length), rows.filter(r => !r.targets).length + ' without a target yet')}
       ${statCard('Largest', rows[0] ? rows[0].sbu.split(' (')[0] : '—', rows[0] && tot ? Math.round((val(rows[0]) || 0) / tot * 100) + '% of the total' : '')}
