@@ -9349,7 +9349,7 @@ function perfUnits(cal, from, cutoff, person, start, leaveDays) {
       occ.forEach(ds => { const w = perfWeekStart(ds); (weeks[w] = weeks[w] || []).push(ds); });
       Object.keys(weeks).forEach(w => {
         const list = weeks[w], doneDays = list.filter(ds => calStatusOn(c, ds) === 'done');
-        units.push({ c, ds: list[list.length - 1], dsDone: doneDays[0], hours: hours * Math.max(1, doneDays.length), done: doneDays.length > 0, week: true });
+        units.push({ c, ds: list[list.length - 1], dsDone: doneDays[0], hours: hours * Math.max(1, doneDays.length), done: doneDays.length > 0, week: true, doneDays });
       });
       return;
     }
@@ -9359,11 +9359,22 @@ function perfUnits(cal, from, cutoff, person, start, leaveDays) {
 }
 function perfDoneOn(c, ds) { const m = c.doneOn || {}; return m[ds] || m._ || ''; }
 /* Everyone is counted on at least this many activities a full month, so one finished activity cannot win the month.
-   Fewer for people who joined during the month or were on leave: the share of days they were there. */
-const PERF_MIN_ACTS = 12;
+   Fewer for approved leave. Before PERF_STRICT_FROM also fewer for people who joined during the month.
+   From PERF_STRICT_FROM: work finished after its date gives no points, and moving a passed date does not help. */
+const PERF_MIN_ACTS = 12, PERF_STRICT_FROM = '2027-01';
+const perfStrict = month => String(month || '').slice(0, 7) >= PERF_STRICT_FROM;
+/* called before an activity's date changes: a date that already passed stays its real deadline */
+function perfNoteMove(c, to) {
+  if (!c || c.mlr || (c.frequency || 'once') !== 'once') return;
+  const was = c.timeline === 'range' && c.endDate ? c.endDate : c.date;
+  if (!was || !to || to <= was || !perfStrict(was) || was >= todayISO()) return;
+  const on = (c.doneOn || {})._ || '';
+  if ((c.status || '') === 'done' && (!on || on <= was)) return;   /* it was finished in time */
+  if (!c.lateFrom || was < c.lateFrom) c.lateFrom = was;
+}
 function perfMinActs(period, start, leaveDays) {
-  const to = period.to || period.cutoff, from = start > period.from ? start : period.from;
-  if (!start || to < from) return 0;
+  const to = period.to || period.cutoff, from = start > period.from && !perfStrict(period.from) ? start : period.from;
+  if (!start || to < from || start > to) return 0;
   const days = perfDays(from, to).filter(d => !(leaveDays || {})[d]).length, full = new Date(+from.slice(0, 4), +from.slice(5, 7), 0).getDate();
   return days ? Math.max(1, Math.round(PERF_MIN_ACTS * days / full)) : 0;
 }
@@ -9378,8 +9389,10 @@ function perfLive(cal, st, period, person, start, leaveDays) {
   const sumH = list => list.reduce((a, u) => a + u.hours, 0);
   const doneH = sumH(done), innovH = sumH(done.filter(u => u.c.category === 'Innovative'));
   /* Marketing Led Revenue: on time until the extended deadline, when the System Admin has moved it */
-  const dueOf = u => u.c.mlr && window.MMSDUE ? MMSDUE.calDue(u.ds) : u.ds;
-  const onDay = u => perfDoneOn(u.c, u.dsDone || u.ds), isOnTime = u => !onDay(u) || onDay(u) <= dueOf(u);
+  const strict = perfStrict(period.from);
+  const dueOf = u => u.c.mlr && window.MMSDUE ? MMSDUE.calDue(u.ds) : strict && u.c.lateFrom && (u.c.frequency || 'once') === 'once' && u.c.lateFrom < u.ds ? u.c.lateFrom : u.ds;
+  const onDay = u => perfDoneOn(u.c, u.dsDone || u.ds);
+  const isOnTime = u => strict && u.week ? u.doneDays.some(d => !perfDoneOn(u.c, d) || perfDoneOn(u.c, d) <= d) : !onDay(u) || onDay(u) <= dueOf(u);
   const tagged = u => PERF_OBJECTIVES.indexOf(u.c.objective) !== -1;
   const late = all.filter(u => !u.done && dueOf(u) < today), open = all.filter(u => !u.done && dueOf(u) >= today);
   const asg = units.filter(u => u.c.orderId), asgDone = asg.filter(u => u.done);
@@ -9392,23 +9405,25 @@ function perfLive(cal, st, period, person, start, leaveDays) {
     ['got', 'wait', 'fix', 'todo'].forEach(q => { o[q] = Math.max(0, Math.min(left, v[q] || 0)); left -= o[q]; });
     if (past) { left += o.fix + o.todo + o.wait; o.fix = o.todo = o.wait = 0; }   /* the month is closed */
     o.lost = Math.max(0, left); if (o.lost < 1e-9) o.lost = 0; f[k] = o; };
-  const d = done.length, part = l => N ? l.length / N : 0, more = running && N ? miss / N : 0;   /* not planned yet: still ahead while the month runs, lost after it */
+  const lateDone = done.filter(u => !isOnTime(u)), good = strict ? done.filter(isOnTime) : done;   /* the work that gives points */
+  const lateFix = l => strict ? 0 : part(l);   /* strict: a passed date cannot be won back */
+  const d = good.length, part = l => N ? l.length / N : 0, more = running && N ? miss / N : 0;   /* not planned yet: still ahead while the month runs, lost after it */
   if (K) { let short = 0, todo = 0, back = 0;
     (K.list || []).forEach(k => { const w = +k.w, won = +k.won; if (k.s === 'none') todo += w; else if (k.s === 'back') back += won; if (k.s !== 'none') short += w - won; });
     put('kpi', { got: +K.got / K.w, wait: (+K.wait - back) / K.w, fix: back / K.w, todo: (todo + short) / K.w }); }   /* below target: can still be raised until the month closes */
   const none = { fix: 1 };   /* nothing planned: every activity point is still open */
-  const untag = done.filter(u => !tagged(u)), noEv = done.filter(u => !evidOk(u.c)), lateDone = done.filter(u => !isOnTime(u));
-  put('link', !N ? none : { got: (d - untag.length / 2) / N, fix: untag.length / 2 / N + part(late), todo: part(open) + more });
+  const untag = good.filter(u => !tagged(u)), noEv = good.filter(u => !evidOk(u.c));
+  put('link', !N ? none : { got: (d - untag.length / 2) / N, fix: untag.length / 2 / N + lateFix(late), todo: part(open) + more });
   const ap = Math.min(d, st.approved || 0), rv = Math.min(d, st.revisions || 0), first = Math.min(ap, st.first_ok || 0);
-  put('verified', !N ? none : { got: ap / N, wait: (d - ap) / N, fix: part(late), todo: part(open) + more });
-  const isIn = u => u.c.category === 'Innovative', need = N * 0.3, inD = done.filter(isIn).length, inO = open.filter(isIn).length;
-  put('innov', !N ? none : { got: inD / need, todo: inO / need, fix: running ? 1 : late.filter(isIn).length / need });
+  put('verified', !N ? none : { got: ap / N, wait: (d - ap) / N, fix: lateFix(late), todo: part(open) + more });
+  const isIn = u => u.c.category === 'Innovative', need = N * 0.3, inD = good.filter(isIn).length, inO = open.filter(isIn).length;
+  put('innov', !N ? none : { got: inD / need, todo: inO / need, fix: running ? 1 : strict ? 0 : late.filter(isIn).length / need });
   const nn = N + asgOpen;
-  put('completion', !nn ? none : { got: d / nn, fix: (late.length + asgOpen) / nn, todo: open.length / nn + (running ? miss / nn : 0) });
-  put('ontime', !N ? none : { got: (d - lateDone.length) / N, todo: part(open) + more });
-  put('evid', !N ? none : { got: (d - noEv.length) / N, fix: part(noEv) + part(late), todo: part(open) + more });
+  put('completion', !nn ? none : { got: d / nn, fix: ((strict ? 0 : late.length) + asgOpen) / nn, todo: open.length / nn + (running ? miss / nn : 0) });
+  put('ontime', !N ? none : { got: (strict ? d : d - lateDone.length) / N, todo: part(open) + more });
+  put('evid', !N ? none : { got: (d - noEv.length) / N, fix: part(noEv) + lateFix(late), todo: part(open) + more });
   const waitR = Math.max(0, d - first - rv);
-  put('rft', !N ? none : { got: first / N, wait: waitR / N, fix: part(late), todo: part(open) + more });
+  put('rft', !N ? none : { got: first / N, wait: waitR / N, fix: lateFix(late), todo: part(open) + more });
   const rb = (st.orders || 0) + (st.revisions || 0);
   if (rb) put('resp', { got: ((st.orders_fast || 0) + (st.revisions_fast || 0)) / rb, fix: (x.open || 0) / rb });
   const r = {}, use = {}, pts = {}, parts = {};
@@ -9425,7 +9440,7 @@ function perfLive(cal, st, period, person, start, leaveDays) {
   const grace = +x.grace || 0, gain = +x.gain || 0, cut = +x.cut || 0, total = Math.round(Math.max(0, Math.min(100, base + grace + gain - cut)) * 10) / 10;
   const timed = done.filter(onDay);
   return { start: start || '', scored: has, eff, effi, base, composite: has ? total : 0, grace, gain, cut, why: x.why || '', graceBy: x.by || '',
-    gate: { on: gateOn, missing: noEv.length, capped, uncapped }, pts, ratio: r, use, parts, units, done, overdue: late, doneH, innovH, past, n, N, miss, running,
+    gate: { on: gateOn, missing: noEv.length, capped, uncapped }, pts, ratio: r, use, parts, units, done, overdue: late, doneH, innovH, past, n, N, miss, running, strict,
     l: { waitR, all, late, open, untag, noEv, lateDone, rv, wait: d - ap, kpi: K ? K.list || [] : null, kpiW: K ? +K.w : 0, respOpen: x.open || 0, respLost: rb ? Math.max(0, rb - (st.orders_fast || 0) - (st.revisions_fast || 0) - (x.open || 0)) : 0, needIn: Math.ceil(need - 1e-9) - inD - inO, last: x.last || '' },
     timed: timed.length, onTime: timed.filter(isOnTime).length, asg, asgDone, asgOpen, asgOnTime: asgDone.filter(u => onDay(u) && isOnTime(u)).length, asgTimed: asgDone.filter(onDay).length };
 }
@@ -9608,7 +9623,7 @@ function renderPeople() {
         <tbody>${trs || `<tr><td colspan="11">${emptyState('users', 'No people match', 'Adjust the filters.')}</td></tr>`}</tbody>
       </table>
     </div>
-    <div class="callout mt-16">${icon('clipboard', 18)}<div><strong>How the score works.</strong> Scored only from what people log in this system. Effectiveness /50 = ${PERF_PARTS.eff.map(p => p.label.toLowerCase() + ' ' + p.max).join(' + ')}. Efficiency /50 = ${PERF_PARTS.effi.map(p => p.label.toLowerCase() + ' ' + p.max).join(' + ')}. A part with nothing to measure yet (for example no assigned tasks, or nothing decided by a sign-off person) is left out and the rest is scaled to 50 — no free marks. MMS score = effectiveness + efficiency, plus the supervisor’s grace points, plus or minus showcause points, never above 100 (Exemplary 80+, Strong 65, Adequate 50, Developing 35; a score under 50 in the running month shows as Growing). Each part is a share of the whole month’s work, so the score starts low and grows with each day’s work. A full month is counted as at least ${PERF_MIN_ACTS} activities; fewer for people who joined during the month or were on leave. Anyone with no done work in the month is <em>Not scored yet</em>. The audit score (average of the three raters, Dec 2026) is shown only for reference. Each person's start day is the day they signed up (first sign-in); nothing before it is due or overdue, and days on approved leave are not counted (unless the work was done anyway). Only a person's own activities count; a daily or weekly JD routine counts only once it has been ticked done at least once, and a daily routine is judged once a week.</div></div>`;
+    <div class="callout mt-16">${icon('clipboard', 18)}<div><strong>How the score works.</strong> Scored only from what people log in this system. Effectiveness /50 = ${PERF_PARTS.eff.map(p => p.label.toLowerCase() + ' ' + p.max).join(' + ')}. Efficiency /50 = ${PERF_PARTS.effi.map(p => p.label.toLowerCase() + ' ' + p.max).join(' + ')}. A part with nothing to measure yet (for example no assigned tasks, or nothing decided by a sign-off person) is left out and the rest is scaled to 50 — no free marks. MMS score = effectiveness + efficiency, plus the supervisor’s grace points, plus or minus showcause points, never above 100 (Exemplary 80+, Strong 65, Adequate 50, Developing 35; a score under 50 in the running month shows as Growing). Each part is a share of the whole month’s work, so the score starts low and grows with each day’s work. A full month is counted as at least ${PERF_MIN_ACTS} activities; fewer only for approved leave. From January 2027, work finished after its date gives no points. Anyone with no done work in the month is <em>Not scored yet</em>. The audit score (average of the three raters, Dec 2026) is shown only for reference. Each person's start day is the day they signed up (first sign-in); nothing before it is due or overdue, and days on approved leave are not counted (unless the work was done anyway). Only a person's own activities count; a daily or weekly JD routine counts only once it has been ticked done at least once, and a daily routine is judged once a week.</div></div>`;
 }
 function perfPersonModal(enroll) {
   const x = perf.rows.find(r => r.e.enroll === enroll);
@@ -16293,7 +16308,7 @@ function calendarForm(cal, prefill) {
     submitLabel: isEdit ? 'Save changes' : mode === 'task' ? 'Add task' : 'Add activity',
     onSubmit(v) {
       if (normalizeCalValues(v) === false) return false;
-      if (isEdit) { const prevSt = cal.status || 'not_started'; Object.assign(cal, v); if ((v.status || 'not_started') !== prevSt) perfStampDone(cal, null, v.status); toast('Activity updated.'); signoffOnStatus(cal, prevSt, cal.status, null); }
+      if (isEdit) { const prevSt = cal.status || 'not_started'; perfNoteMove(cal, v.timeline === 'range' && v.endDate ? v.endDate : v.date); Object.assign(cal, v); if ((v.status || 'not_started') !== prevSt) perfStampDone(cal, null, v.status); toast('Activity updated.'); signoffOnStatus(cal, prevSt, cal.status, null); }
       else { const nc = Object.assign({ id: uid('cal'), createdOn: todayISO() }, v); if (v.status === 'done') perfStampDone(nc, null, 'done'); state.calendar.push(nc); toast('Activity added.'); }
       if (v.date) {
         const d = parseLocalDate(v.date);
