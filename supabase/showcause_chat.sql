@@ -43,6 +43,10 @@ create table if not exists public.showcause_cases (
   decided_at    timestamptz,
   unique (showcause_id, enroll)
 );
+-- the sender's mark for the defence
+alter table public.showcause_cases add column if not exists score smallint;
+alter table public.showcause_cases drop constraint if exists showcause_cases_score_check;
+alter table public.showcause_cases add constraint showcause_cases_score_check check (score between 1 and 5);
 create index if not exists showcause_cases_enroll on public.showcause_cases (enroll);
 create table if not exists public.showcause_seen (
   enroll   text primary key references public.employees(enroll) on update cascade on delete cascade,
@@ -132,7 +136,9 @@ begin
          opened_at = coalesce(opened_at, now()) where id = p_case;
 end $$;
 
-create or replace function public.showcause_decide(p_case bigint, p_approve boolean, p_note text default null) returns void
+-- the version without the mark is replaced, so that only one remains
+drop function if exists public.showcause_decide(bigint, boolean, text);
+create or replace function public.showcause_decide(p_case bigint, p_approve boolean, p_note text default null, p_score integer default null) returns void
 language plpgsql security definer set search_path = public, app as $$
 declare c public.showcause_cases; v_by text;
 begin
@@ -142,8 +148,9 @@ begin
   if c.enroll = app.my_enroll() then raise exception 'You cannot decide on your own showcause'; end if;
   if c.status not in ('replied', 'approved', 'rejected') then raise exception 'There is no defence to decide on yet'; end if;
   if p_approve is null then raise exception 'Choose approve or reject'; end if;
+  if p_score is not null and p_score not between 1 and 5 then raise exception 'The mark is from 1 to 5'; end if;
   if not p_approve and char_length(btrim(coalesce(p_note, ''))) < 3 then raise exception 'Write why you reject the defence'; end if;
-  update public.showcause_cases set status = case when p_approve then 'approved' else 'rejected' end,
+  update public.showcause_cases set status = case when p_approve then 'approved' else 'rejected' end, score = coalesce(p_score, score),
          decision_note = nullif(btrim(coalesce(p_note, '')), ''), decided_by = app.my_enroll(), decided_at = now() where id = p_case;
 end $$;
 

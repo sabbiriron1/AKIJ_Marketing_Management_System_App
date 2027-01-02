@@ -698,7 +698,7 @@
       { label: T('🧭 Find a page', '🧭 পেজ খুঁজুন'), run: findMenu },
       { label: T('🚀 I\'m new here', '🚀 আমি নতুন'), run: guideMenu },
       { label: T('🛠 Report a problem', '🛠 সমস্যা জানান'), run: startReport, cls: 'warn' }
-    ].concat(teamOK() ? [{ label: T('📊 Team performance', '📊 টিমের পারফরম্যান্স'), run: () => teamPerformance(' ') }] : []);
+    ].concat(window.SHOWC && SHOWC.mayaMenu && SHOWC.canSendAny() ? [{ label: T('📨 Showcause', '📨 Showcause'), run: () => { const m = SHOWC.mayaMenu(''); say(m.html, { chips: m.chips, noFb: true }); } }] : []).concat(teamOK() ? [{ label: T('📊 Team performance', '📊 টিমের পারফরম্যান্স'), run: () => teamPerformance(' ') }] : []);
   }
   function welcome(again) {
     const n = firstName();
@@ -739,6 +739,10 @@
     if (L && L.s >= .85) { S.lastText = text; return answerLearned(L); }
     const g = glossaryHit(t);
     if (g) { S.fbSrc = 'glossary'; return say(`<p>📖 <b>${escH(g.term)}</b> — ${escH(g.meaning)}</p>`, { pose: 'happy', chips: [{ label: '📚 Open the glossary', run: () => go('reference') }] }); }
+    /* showcause: buttons to send one, read and mark the defences, or defend. "what is a showcause" and "where is …" keep their own answers */
+    if ((/\bshow ?-?cause[ds]?\b|\bshowcase (him|her|them|someone|an? employee|a team)\b/.test(t) || /শো\s*-?\s*কজ/.test(orig)) && window.SHOWC && SHOWC.mayaMenu && !/\b(what is|whats|meaning|how do|how to|rule|policy)\b/.test(t)) {
+      const m = SHOWC.mayaMenu(orig); if (m) { S.fbSrc = 'showcause'; S.lastText = orig; return say(m.html, { chips: m.chips, pose: 'talk', noFb: true }); }
+    }
     const intents = rankIntents(t, toks), places = rankPlaces(t, toks);
     const bi = intents[0] || { k: '', s: 0 }, bp = places[0] || { s: 0 };
     const navCue = NAV_CUE.test(t);

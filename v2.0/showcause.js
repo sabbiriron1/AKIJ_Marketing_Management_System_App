@@ -69,7 +69,7 @@
   const marks = (en, month) => D().cases.filter(c => c.enroll === en && has(c) && (!month || c.month === month));
 
   /* ---------- load: with the bell (every minute, or every 20 seconds without live updates) ---------- */
-  const sig = () => JSON.stringify([D().any, D().seen, D().notices.map(n => n.id + '.' + (n.to || []).length), D().cases.map(c => [c.id, c.status, c.defence, c.decision_note, has(c)])]);
+  const sig = () => JSON.stringify([D().any, D().seen, D().notices.map(n => n.id + '.' + (n.to || []).length), D().cases.map(c => [c.id, c.status, c.defence, c.decision_note, c.score, has(c)])]);
   async function load(notify) {
     if (!on()) return;
     if (X.busy) return X.busy;
@@ -109,6 +109,10 @@
     if (ui.view === 'showcause' || (ui.view === 'kpi' && /score/i.test(ui.tabs.kpi || ''))) renderView();
   }
 
+  /* the sender marks each defence from 1 to 5; it is shown, and does not change the MMS score */
+  const MK = { 1: 'Very weak', 2: 'Weak', 3: 'Fair', 4: 'Good', 5: 'Very good' };
+  const mkBadge = c => c.score && c.decided_at && c.status !== 'withdrawn' ? ' ' + badge('Defence mark ' + c.score + '/5 · ' + MK[c.score], c.score > 3 ? 'success' : c.score === 3 ? 'warning' : 'danger') : '';
+
   /* ---------- the red strip on every page, until the person has replied ---------- */
   function strip() {
     let el = $('#shcStrip'); const w = waiting(), v = $('#view');
@@ -123,16 +127,50 @@
     if (!window.MAYA || !MAYA.tell) return;
     const key = 'shc.maya.' + me(), day = new Date().toDateString(); let told = {};
     try { told = JSON.parse(localStorage.getItem(key) || '{}'); } catch (e) { /* tell again */ }
-    const c = waiting().find(x => told[x.id] !== day);
-    if (!c || document.body.classList.contains('modal-open')) return;
+    const c = waiting().find(x => told[x.id] !== day), d = c ? null : toDecide().find(x => told['d' + x.id] !== day);   /* d: a defence this person has to read */
+    if (!(c || d) || document.body.classList.contains('modal-open')) return;
     const f = document.activeElement;
     if (f && f !== document.body && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)) return;   /* not while typing: tried again with the next check */
+    const keep = k => { told[k] = day; try { localStorage.setItem(key, JSON.stringify(told)); } catch (e) { /* ignore */ } };
+    if (d) { if (MAYA.tell(defenceSay(d), [readChip(d)].concat(toDecide().length > 1 ? [defencesChip()] : [])) !== false) keep('d' + d.id); return; }
     const bn = MAYA.lang && MAYA.lang() === 'bn', by = esc(nm(c.by)), late = isOver(c);
     const ok = MAYA.tell(bn ? `⚠️ <b>${by}</b> আপনাকে showcause করেছেন।<br>কারণ: ${esc(c.reason)}<br>${late ? 'উত্তর দেওয়ার সময় শেষ হয়ে গেছে।' : 'উত্তর দেওয়ার শেষ সময়: ' + esc(wh(c.due_at)) + '।'}`
       : `⚠️ <b>You are showcased from ${by}.</b><br>Reason: ${esc(c.reason)}<br>${late ? 'The deadline has passed. Reply now and ask the sender to accept it.' : 'Reply by ' + esc(wh(c.due_at)) + '.'}`,
       [{ label: '🛡️ Defend now', run: () => { if (MAYA.close) MAYA.close(); openDefend(c.id); } }]);
     if (ok === false) return;
-    told[c.id] = day; try { localStorage.setItem(key, JSON.stringify(told)); } catch (e) { /* ignore */ }
+    keep(c.id);
+  }
+  /* MAYA's buttons for the sender, and her answers when someone writes "showcause" to her */
+  const isBn = () => !!(window.MAYA && MAYA.lang && MAYA.lang() === 'bn');
+  const act = (label, fn) => ({ label, run: () => { if (MAYA.close) MAYA.close(); fn(); } });
+  const readChip = c => act((isBn() ? '⭐ নম্বর ও সিদ্ধান্ত দিন: ' : '⭐ Mark and decide: ') + nm(c.enroll), () => openDecide(c.id));
+  const defencesChip = () => ({ label: (isBn() ? '📖 সব উত্তর দেখান' : '📖 Show all defences') + ' (' + toDecide().length + ')', run: () => MAYA.tell(...defencesSay()) });
+  const cut = (s, n) => esc(s.length > n ? s.slice(0, n).trim() + '…' : s);
+  const defenceSay = c => (isBn() ? `🛡️ <b>${esc(nm(c.enroll))}</b> আপনার showcause-এর উত্তর দিয়েছেন।<br>কারণ: ${esc(c.reason)}<br><br>“${cut(c.defence || '', 500)}”<br><br>১ থেকে ৫ নম্বর দিন, তারপর গ্রহণ বা বাতিল করুন।`
+    : `🛡️ <b>${esc(nm(c.enroll))}</b> defended your showcause.<br>Reason: ${esc(c.reason)}<br><br>“${cut(c.defence || '', 500)}”<br><br>Mark it from 1 to 5, then approve or reject it.`);
+  function defencesSay() {
+    const l = toDecide(); if (!l.length) return [isBn() ? 'এখন কোনো উত্তর আপনার সিদ্ধান্তের অপেক্ষায় নেই।' : 'No defence is waiting for your decision now.', [act(isBn() ? '📋 আমার পাঠানো' : '📋 Sent by me', () => goto('showcause/sent'))]];
+    return [l.slice(0, 5).map(c => `🛡️ <b>${esc(nm(c.enroll))}</b> · ${esc(c.reason)}<br>“${cut(c.defence || '', 220)}”`).join('<br><br>'), l.slice(0, 5).map(readChip).concat(l.length > 5 ? [act('📋 ' + l.length + (isBn() ? 'টি উত্তর' : ' defences'), () => goto('showcause/sent'))] : [])];
+  }
+  function mayaMenu(text) {
+    if (!on() || !X.data) return null;
+    const bn = isBn(), chips = [], w = waiting(), q = ' ' + String(text || '').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ') + ' ';
+    /* the words after "showcause" may name people: those with the most matching words */
+    const SKIP = {}; 'md mst mr mrs ms to me my of in is do it an no so or the and for show all who officer'.split(' ').forEach(x => { SKIP[x] = 1; });
+    const hit = canSend() ? pool().map(e => ({ e, s: e.name.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(x => x.length > 1 && !SKIP[x] && q.indexOf(' ' + x + ' ') !== -1).length + (q.indexOf(' ' + e.enroll + ' ') !== -1 ? 9 : 0) })).filter(x => x.s) : [];
+    const top = Math.max(0, ...hit.map(x => x.s)), named = hit.filter(x => x.s === top);
+    if (/defen[cs]e|repl(y|ies|ied)|answer|উত্তর/.test(q) && !w.length && !named.length && canSend()) { const r = defencesSay(); return { html: r[0], chips: r[1] }; }
+    w.forEach(c => chips.push(act((bn ? '🛡️ উত্তর দিন: ' : '🛡️ Defend: ') + c.reason.slice(0, 40), () => openDefend(c.id))));
+    named.slice(0, 5).forEach(x => chips.push(act('📨 ' + (bn ? 'Showcause করুন: ' : 'Showcause ') + x.e.name, () => openNew(x.e.enroll))));
+    if (canSend() && !named.length) { chips.push(act(bn ? '📨 কর্মীকে showcause করুন' : '📨 Showcause an employee', () => openNew())); if (teams().length) chips.push(act(bn ? '👥 টিমকে showcause করুন' : '👥 Showcause a team', () => openNew(null, true))); }
+    if (toDecide().length) chips.push(defencesChip());
+    if (D().cases.some(c => c.by === me() && c.enroll !== me())) chips.push(act(bn ? '📋 আমার পাঠানো' : '📋 Sent by me', () => goto('showcause/sent')));
+    chips.push(act(bn ? '🔔 সব নোটিশ' : '🔔 All notices', () => goto('showcause/all')));
+    const html = w.length ? (bn ? `আপনার <b>${w.length}</b>টি showcause-এর উত্তর বাকি।` : `You have <b>${w.length}</b> showcause${w.length > 1 ? 's' : ''} to defend.`)
+      : named.length ? (bn ? 'কাকে showcause করবেন? বাটন চাপুন।' : named.length > 1 ? 'Which person do you mean?' : 'Press the button, then write the reason and the deadline.')
+      : canSend() ? (bn ? 'কী করতে চান?' : 'I can help you send a showcause, or read and mark the defences.') + (toDecide().length ? (bn ? ` <b>${toDecide().length}</b>টি উত্তর অপেক্ষায় আছে।` : ` <b>${toDecide().length}</b> defence${toDecide().length > 1 ? 's wait' : ' waits'} for you.`) : '')
+      : (bn ? 'আপনার কোনো showcause নেই।' : 'You have no showcause to answer. Only supervisors, Strategic Planning managers, the CBDO and the System Admin can send one.');
+    return { html, chips };
   }
 
   /* ---------- pieces ---------- */
@@ -140,7 +178,7 @@
   function toText(n) { const l = n.to || []; return n.team ? n.team + ' (' + people(l.length) + ')' : l.length > 12 ? people(l.length) : l.map(nm).join(', '); }
   const toList = n => { const l = (n.to || []).slice().sort((a, b) => nm(a).localeCompare(nm(b))); return `<div class="shc-to"><span>To ${n.team ? esc(n.team) + ', ' : ''}${people(l.length)}:</span>${l.map(e => `<i${e === me() ? ' class="me"' : ''}>${personLink(e)}</i>`).join('')}</div>`; };
   function noticeText(n) { return nm(n.by) + ' sent a showcause to ' + toText(n) + ': ' + n.reason; }
-  const badges = c => { const s = ST[c.status]; return (c.status === 'waiting' && isOver(c) ? badge('Not defended in time', 'danger') : badge(s[0], s[1])) + (has(c) ? ' ' + badge('Negative mark −' + POINTS, 'danger') : ''); };
+  const badges = c => { const s = ST[c.status]; return (c.status === 'waiting' && isOver(c) ? badge('Not defended in time', 'danger') : badge(s[0], s[1])) + (has(c) ? ' ' + badge('Negative mark −' + POINTS, 'danger') : '') + mkBadge(c); };
   function caseBody(c) {
     return `<p class="shc-det">${linkify(c.details)}</p>
       ${c.defence ? `<div class="shc-q"><b>${c.enroll === me() ? 'Your defence' : 'Defence'}</b> <small class="muted">${esc(wh(c.replied_at))}${after(c.replied_at, c.due_at) ? ' · after the deadline' : ''}</small><p>${linkify(c.defence)}</p></div>` : ''}
@@ -150,8 +188,8 @@
   function caseBtns(c) {
     if (c.enroll === me()) return c.status === 'waiting' ? btn('shc-defend', c.id, 'Defend', 'primary') : c.status === 'replied' ? btn('shc-defend', c.id, 'Correct my defence') : '';
     if (!decides(c)) return '';
-    return c.status === 'replied' ? btn('shc-ok', c.id, 'Approve defence', 'primary') + btn('shc-no', c.id, 'Reject', 'danger-hover')
-      : c.status === 'approved' ? btn('shc-no', c.id, 'Change to rejected') : c.status === 'rejected' ? btn('shc-ok', c.id, 'Change to approved')
+    return c.status === 'replied' ? btn('shc-dec', c.id, 'Mark and decide', 'primary')
+      : c.status === 'approved' || c.status === 'rejected' ? btn('shc-dec', c.id, 'Change the mark or decision')
       : c.status === 'waiting' ? btn('shc-wd', c.id, 'Withdraw for this person') : '';
   }
   function card(c, own) {
@@ -213,7 +251,7 @@
     const l = D().cases.filter(c => c.enroll === en && c.status !== 'withdrawn'), k = l.filter(has);
     if (!l.length) return '';
     return (k.length ? badge(k.length + ' negative mark' + (k.length > 1 ? 's' : '') + ' (−' + POINTS + ' each)', 'danger') : badge('No negative mark', 'success'))
-      + l.map(c => `<div class="shc-pf">${esc(c.reason)} <small class="muted">${esc(KM(c.month))} · ${esc(c.status === 'waiting' && isOver(c) ? 'Not defended in time' : ST[c.status][0])}</small></div>`).join('');
+      + l.map(c => `<div class="shc-pf">${esc(c.reason)} <small class="muted">${esc(KM(c.month))} · ${esc(c.status === 'waiting' && isOver(c) ? 'Not defended in time' : ST[c.status][0])}${c.score ? ' · defence mark ' + c.score + '/5' : ''}</small></div>`).join('');
   }
 
   /* ---------- the bell ---------- */
@@ -221,7 +259,7 @@
     if (!X.data) return { tools: '', body: emptyState('showcause', X.missing ? 'Not switched on yet' : 'Loading…', X.missing ? 'The System Admin runs supabase/showcause_chat.sql first.' : '') };
     const row = (ic, a, b, x) => `<div class="shc-n new">${ic}<div><b>${a}</b><span>${b}</span></div><div class="shc-b">${x}</div></div>`;
     const h = waiting().map(c => row(mark(32), 'You are showcased from ' + esc(nm(c.by)), esc(c.reason) + ' · reply by ' + esc(wh(c.due_at)), btn('shc-defend', c.id, 'Defend', 'primary')))
-      .concat(toDecide().map(c => row(avatarHtml(c.enroll, nm(c.enroll)), esc(nm(c.enroll)) + ' replied', esc(c.reason), btn('shc-open', 'sent', 'Read and decide', 'primary'))),
+      .concat(toDecide().map(c => row(avatarHtml(c.enroll, nm(c.enroll)), esc(nm(c.enroll)) + ' replied', esc(c.reason), btn('shc-dec', c.id, 'Read and mark', 'primary'))),
         results().map(c => row(mark(32), esc(ST[c.status][0]), esc(c.reason) + (c.decision_note ? ' · ' + esc(c.decision_note) : ''), btn('shc-open', 'me', 'Open'))),
         D().notices.map(noticeRow));
     if (newNotices().length || results().length) setTimeout(seen, 2500);
@@ -244,13 +282,15 @@
     $('#shcDef').focus();
     if (!c.opened_at) { c.opened_at = new Date().toISOString(); cloud.sb.rpc('showcause_mark_seen', { p_case: c.id }).then(() => {}, () => {}); }
   }
-  function openDecide(id, ok) {
-    const c = caseOf(id); if (!c || !decides(c)) return;
-    modal(ok ? 'Approve this defence?' : 'Reject this defence?', nm(c.enroll) + ' · ' + c.reason,
-      `<div class="shc-q"><b>Defence</b><p>${linkify(c.defence || '')}</p></div><p class="muted">${ok ? 'No negative mark stays on the profile.' : 'A negative mark goes on the profile of ' + esc(nm(c.enroll)) + ', and ' + POINTS + ' points come off the MMS score of ' + esc(KM(c.month)) + '.'}</p>
-       <div class="field"><label for="shcNote">${ok ? 'Note (optional)' : 'Why you reject it'}</label><textarea id="shcNote" rows="3" maxlength="2000"></textarea></div>`,
-      `<button type="button" class="btn ${ok ? 'primary' : 'danger-solid'}" data-action="shc-decide" data-id="${c.id}" data-ok="${ok ? 1 : ''}">${ok ? 'Approve' : 'Reject'}</button>`);
-    $('#shcNote').focus();
+  function openDecide(id) {
+    const c = caseOf(id); if (!c || !decides(c) || !c.defence) return;
+    modal('Mark this defence', nm(c.enroll) + ' · ' + c.reason,
+      `<p class="shc-det">${linkify(c.details)}</p><div class="shc-q"><b>Defence</b> <small class="muted">${esc(wh(c.replied_at))}${after(c.replied_at, c.due_at) ? ' · after the deadline' : ''}</small><p>${linkify(c.defence || '')}</p></div>
+       <fieldset class="shc-mk"><legend>Your mark for this defence</legend>${[1, 2, 3, 4, 5].map(n => `<label><input type="radio" name="shcMk" value="${n}"${c.score === n ? ' checked' : ''}><span><b>${n}</b>${MK[n]}</span></label>`).join('')}</fieldset>
+       <div class="field mt-12"><label for="shcNote">Note to ${esc(nm(c.enroll))} (needed if you reject)</label><textarea id="shcNote" rows="3" maxlength="2000">${esc(c.decision_note || '')}</textarea></div>
+       <p class="muted small">Approve: no negative mark stays. Reject: a negative mark goes on the profile and ${POINTS} points come off the MMS score of ${esc(KM(c.month))}. The mark from 1 to 5 does not change the score.</p>`,
+      `<button type="button" class="btn danger-hover" data-action="shc-decide" data-id="${c.id}" data-ok="">Reject</button><button type="button" class="btn primary" data-action="shc-decide" data-id="${c.id}" data-ok="1">Approve</button>`);
+    const r = $('#shcModal input[name=shcMk]:checked') || $('#shcModal input[name=shcMk]'); if (r) r.focus();
   }
   function openWithdraw(sid, cid) {
     const l = D().cases.filter(c => c.showcause_id === sid && (!cid || c.id === cid));
@@ -258,14 +298,14 @@
       `<button type="button" class="btn danger-solid" data-action="shc-withdraw" data-id="${sid}" data-case="${cid || ''}">Withdraw</button>`);
   }
   const localDt = d => { const p = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes()); };
-  function openNew(enroll) {
+  function openNew(enroll, team) {
     if (!canSend()) return;
     if ($('#pfRoot')) $('#pfRoot').innerHTML = '';
-    const f = X.form = { aud: 'people', pick: {}, team: (teams()[0] || {}).k || '' };
+    const f = X.form = { aud: team && teams().length ? 'team' : 'people', pick: {}, team: (teams()[0] || {}).k || '' };
     if (enroll) f.pick[enroll] = 1;
     const due = new Date(Date.now() + 2 * 864e5); due.setMinutes(0, 0, 0);
     modal('Send a showcause', 'The person must reply inside MMS before the deadline',
-      `<div class="shc-seg" role="radiogroup" aria-label="Send to"><label><input type="radio" name="shcAud" value="people" checked> People</label>${teams().length ? '<label><input type="radio" name="shcAud" value="team"> A whole team</label>' : ''}</div>
+      `<div class="shc-seg" role="radiogroup" aria-label="Send to"><label><input type="radio" name="shcAud" value="people"${f.aud === 'people' ? ' checked' : ''}> People</label>${teams().length ? '<label><input type="radio" name="shcAud" value="team"' + (f.aud === 'team' ? ' checked' : '') + '> A whole team</label>' : ''}</div>
        <div id="shcWho"></div>
        <div class="form-grid mt-12"><div class="field"><label for="shcCat">Type</label><select id="shcCat" class="input">${Object.keys(CATS).map(k => `<option value="${k}">${esc(CATS[k])}</option>`).join('')}</select></div>
        <div class="field"><label for="shcDue">Reply by</label><input id="shcDue" class="input" type="datetime-local" value="${localDt(due)}"></div>
@@ -289,7 +329,11 @@
   const fail = m => { const e = $('#shcErr'); if (e) e.textContent = m; else toast(m, 'danger'); };
   async function run(el, name, args, done) {
     if (el.disabled) return;
-    el.disabled = true; const r = await cloud.sb.rpc(name, args).then(x => x, e => ({ error: e })); el.disabled = false;
+    const call = a => cloud.sb.rpc(name, a).then(x => x, e => ({ error: e }));
+    el.disabled = true; let r = await call(args);
+    /* before supabase/showcause_marks.sql is run: the decision is saved, without the mark */
+    if (r.error && args.p_score && /schema cache|could not find|does not exist/i.test(r.error.message || '')) { const a = Object.assign({}, args); delete a.p_score; r = await call(a); if (!r.error) done += ' The mark was not saved: the System Admin runs supabase/showcause_marks.sql first.'; }
+    el.disabled = false;
     if (r.error) { fail(r.error.message || 'It could not be saved. Try again.'); return; }
     closeModal(); toast(done, 'success');
     if (X.busy) await X.busy;
@@ -303,11 +347,11 @@
     if (a === 'shc-new') openNew(id);
     else if (a === 'shc-open') { closeModal(); goto('showcause/' + id); }
     else if (a === 'shc-defend') openDefend(id);
-    else if (a === 'shc-ok' || a === 'shc-no') openDecide(id, a === 'shc-ok');
+    else if (a === 'shc-dec') openDecide(id);
     else if (a === 'shc-wd') { const c = caseOf(id); openWithdraw(c.showcause_id, c.id); }
     else if (a === 'shc-wdall') openWithdraw(+id);
     else if (a === 'shc-defend-send') { const t = $('#shcDef').value.trim(); if (t.length < 10) return fail('Write your defence: at least 10 characters.'); run(el, 'showcause_defend', { p_case: +id, p_defence: t }, 'Your defence was sent.'); }
-    else if (a === 'shc-decide') { const ok = !!el.dataset.ok, t = $('#shcNote').value.trim(); if (!ok && t.length < 3) return fail('Write why you reject the defence.'); run(el, 'showcause_decide', { p_case: +id, p_approve: ok, p_note: t || null }, ok ? 'Defence approved.' : 'Defence rejected.'); }
+    else if (a === 'shc-decide') { const ok = !!el.dataset.ok, t = $('#shcNote').value.trim(), mk = $('#shcModal input[name=shcMk]:checked'); if (!mk) return fail('Choose a mark from 1 to 5.'); if (!ok && t.length < 3) return fail('Write why you reject the defence.'); run(el, 'showcause_decide', { p_case: +id, p_approve: ok, p_note: t || null, p_score: +mk.value }, (ok ? 'Defence approved' : 'Defence rejected') + ', mark ' + mk.value + '/5.'); }
     else if (a === 'shc-withdraw') run(el, 'showcause_withdraw', { p_showcause: +id, p_case: +el.dataset.case || null }, 'Showcause withdrawn.');
     else if (a === 'shc-send') {
       const r = $('#shcReason').value.trim(), d = $('#shcDet').value.trim(), due = new Date($('#shcDue').value), f = X.form;
@@ -324,7 +368,8 @@
     else if (t.closest && t.closest('#shcPick')) { X.form.pick[t.value] = t.checked; tally(); }
   });
   document.addEventListener('change', e => {
-    if (e.target.name === 'shcAud') { X.form.aud = e.target.value; who(); }
+    if (e.target.name === 'shcMk') { const er = $('#shcErr'); if (er) er.textContent = ''; }
+    else if (e.target.name === 'shcAud') { X.form.aud = e.target.value; who(); }
     else if (e.target.id === 'shcTeam') { X.form.team = e.target.value; tally(); }
   });
 
@@ -336,7 +381,7 @@
 .shc-n{display:flex;gap:12px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--border)}.shc-n:last-child{border-bottom:0}.shc-n.new{background:var(--danger-soft)}.shc-n>div:nth-of-type(1){flex:1;min-width:0;display:flex;flex-direction:column;overflow-wrap:anywhere}.shc-n small{color:var(--text-3)}.shc-list{padding:0;overflow:hidden}.shc-nn{align-items:flex-start}.shc-nn>div>b{font-size:var(--fs-lg)}.shc-to{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}.shc-to>span{color:var(--text-2);margin-right:2px}.shc-to i{font-style:normal;background:var(--surface);border:1px solid var(--border);border-radius:999px;padding:2px 10px 2px 3px;max-width:100%}.shc-to i.me{border-color:var(--danger)}
 #shcStrip{display:flex;align-items:center;gap:12px;padding:10px 22px;background:#b3261c;color:#fff}.shc-strip-t{flex:1;min-width:0;display:flex;flex-direction:column}.shc-strip-t span{font-size:var(--fs-sm)}#shcStrip .shc-def{background:#fff;color:#a01d14;border-color:#fff;font-weight:600;flex:none}
 .shc-seg{display:flex;gap:18px;margin-bottom:12px}.shc-seg label{display:flex;gap:6px;align-items:center}.shc-pick{max-height:190px;overflow:auto;border:1px solid var(--border);border-radius:10px;margin-top:8px}.shc-pick label{display:flex;gap:10px;align-items:center;padding:7px 12px;cursor:pointer}.shc-pick label[hidden]{display:none}.shc-pick label:hover{background:var(--neutral-soft)}.shc-pick span{display:flex;flex-direction:column;min-width:0}.shc-pick .org-av{flex:none;display:inline-flex}.shc-pick small{color:var(--text-3)}
-.shc-err{color:var(--danger);margin:10px 0 0;font-weight:600}.shc-err:empty{display:none}.shc-pf{margin-top:4px}.shc-note{margin-bottom:14px}
+.shc-mk{border:0;padding:0;margin:16px 0 0;display:grid;grid-template-columns:repeat(5,1fr);gap:8px}.shc-mk legend{font-weight:600;margin-bottom:8px}.shc-mk label{cursor:pointer;position:relative}.shc-mk input{position:absolute;opacity:0}.shc-mk span{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 4px;border:1px solid var(--border-strong);border-radius:10px;font-size:var(--fs-sm);text-align:center}.shc-mk b{font-size:20px}.shc-mk label:hover span{background:var(--neutral-soft)}.shc-mk input:checked+span{border-color:var(--primary);background:var(--primary-soft);color:var(--primary);box-shadow:inset 0 0 0 1px var(--primary)}.shc-mk input:focus-visible+span{outline:2px solid var(--primary);outline-offset:2px}.shc-err{color:var(--danger);margin:10px 0 0;font-weight:600}.shc-err:empty{display:none}.shc-pf{margin-top:4px}.shc-note{margin-bottom:14px}
 @media(max-width:600px){#shcStrip{padding:10px 14px}.shc-n{flex-wrap:wrap}.shc-h{flex-wrap:wrap}.shc-h>div{flex:1 1 200px}}`;
   document.head.appendChild(css);
 
@@ -344,5 +389,5 @@
   const home = NAV[0];
   if (!home.items.some(i => i.view === 'showcause')) home.items.splice(home.items.findIndex(i => i.view === 'calendar') + 2, 0, { view: 'showcause', label: 'Showcause', icon: 'showcause' });
 
-  Object.assign(X, { load, ready, count, marks, tabHtml, profileHtml, openDefend, openNew, mark, canSend: en => canSend() && pool().some(e => e.enroll === en), strip });
+  Object.assign(X, { mayaMenu, openDecide, canSendAny: canSend, load, ready, count, marks, tabHtml, profileHtml, openDefend, openNew, mark, canSend: en => canSend() && pool().some(e => e.enroll === en), strip });
 })();
