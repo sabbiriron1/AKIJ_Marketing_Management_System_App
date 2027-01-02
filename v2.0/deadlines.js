@@ -46,7 +46,7 @@
   const calDue = ds => { const u = until('mlr', ds); return u > ds ? u : ds; };
   const notes = kind => months(kind).map(m => 'The deadline for ' + monthLabel(m) + ' is extended: you can send it until ' + dayLabel(until(kind, m)) + '.');
 
-  /* ---------- the card on Request to submit: everyone there sees it, the System Admin changes it ---------- */
+  /* ---------- the card on Email Center → Report request: everyone there sees it, the System Admin changes it ---------- */
   const redraw = () => { if (ui.view === 'requests' || ui.view === 'admin') renderView(); };
   function card() {
     if (!D.at && !D.busy) { D.busy = true; load().then(() => { D.busy = false; redraw(); }); }
