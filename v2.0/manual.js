@@ -245,10 +245,10 @@
     v: 'chat', who: 'Anyone signed in',
     p: 'One-to-one and group messages between everyone on the team list. Messages arrive at once, with an unread number at the top of every page.',
     fig: [flow([['New chat', 'one person', 'p'], ['Or a group', 'two or more people and a name', 'p'], ['Write', 'Enter sends', 'a'], ['Seen', 'under your last message', 'g']])],
-    steps: ['Press the chat button at the top, then **New chat**.', 'Tick one person for a private chat, or more to create a group.', 'In a group, **Members** shows who is in it. The person who runs the group renames it, adds and removes people.'],
+    steps: ['Press the **Chat** icon at the top, then **New chat**.', 'Tick one person for a private chat, or more to create a group.', 'In a group, **Members** shows who is in it. The person who runs the group renames it, adds and removes people.'],
     ex: ['A group for one campaign', ['Nila presses **New chat**, ticks Faruk and Samira, and names the group “Dealer meet”.', 'She pastes the Drive link of the plan and presses Enter. Both see the unread number at the top of their page.', 'Tareq joins the work later, so Nila adds Tareq in **Members**.']],
     admin: ['Only the members of a chat can read it. The System Admin cannot open other people’s chats in MMS.', 'Someone switched off in Users & Roles loses chat at once. Their old messages stay in the chats they were in.', 'Files are shared as links. Nothing is uploaded into chat.'],
-    fix: [['The chat button is missing', 'Run supabase/showcause_chat.sql in Supabase.']]
+    fix: [['The Chat icon is missing', 'Run supabase/showcause_chat.sql in Supabase.']]
   });
 
   add('showcause', 'Home pages', 'Showcause', {
@@ -257,7 +257,7 @@
     fig: [flow([['Send', 'people or a whole team', 'p'], ['Notice', 'everyone sees who and why', 'a'], ['Defend', 'before the deadline', 'p'], ['Decide', 'approve or reject', 'a'], ['Undefended', 'negative mark, −5', 'a']])],
     steps: ['Press **Send a showcause**, or open a profile and press **Send showcause**.', 'Choose people or a whole team. Each person gets their own case and must reply.', 'Write the one-line reason, the details and the deadline, then send.', 'When someone replies, open **Sent by me** and press **Approve defence** or **Reject**. A rejection needs a reason.'],
     ex: ['A late report', ['Tareq (sample supervisor) sends Nila a showcause: “Weekly report not submitted”, reply by Thursday 5 pm.', 'Nila presses **Defend now** and explains with a link.', 'Tareq approves it, so no mark stays. Had Nila not replied by Thursday, the mark would appear by itself.']],
-    admin: ['The System Admin, the CBDO and Strategic Planning members whose designation includes “Manager” can send to anyone. Other supervisors can send to people who report to them, directly or further down.', 'As System Admin you can decide or correct any showcause except your own, in **Sent by others**.', 'A negative mark takes 5 points off the MMS score of the month the showcause was sent. The KPI score does not change.', 'A late reply can still be approved, which removes the mark. **Withdraw** also removes it.'],
+    admin: ['Everyone on the team list gets a notice of each showcause. The **Showcause** icon at the top opens the full list: every name, the sender and the one-line reason. Details and replies stay private.', 'The System Admin, the CBDO and Strategic Planning members whose designation includes “Manager” can send to anyone. Other supervisors can send to people who report to them, directly or further down.', 'As System Admin you can decide or correct any showcause except your own, in **Sent by others**.', 'A negative mark takes 5 points off the MMS score of the month the showcause was sent. The KPI score does not change.', 'A late reply can still be approved, which removes the mark. **Withdraw** also removes it.'],
     fix: [['The wrong person got it', 'The sender opens **Sent by me** and withdraws it for that person or for all.'], ['A supervisor cannot find someone', 'Check that person’s supervisor in Users & Roles.']]
   });
 

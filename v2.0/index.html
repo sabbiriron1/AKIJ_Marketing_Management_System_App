@@ -1523,6 +1523,11 @@ html, body { overscroll-behavior-y: contain; }
     .cloud-user[hidden] { display: none; }
     .orders-bell { position: relative; }
     .orders-bell[hidden] { display: none; }
+    /* Showcause, Chat and Meetings: each has its own colour and its own number */
+    .top-ic { color: var(--ic); background: color-mix(in srgb, var(--ic) 11%, transparent); }
+    .top-ic:hover { color: var(--ic); background: color-mix(in srgb, var(--ic) 22%, transparent); }
+    #shcBtn { --ic: #c8372d; } #chatBtn { --ic: #0b7fab; } #meetBtn { --ic: #7a4fc4; }
+    [data-theme="dark"] #shcBtn { --ic: #ff8a80; } [data-theme="dark"] #chatBtn { --ic: #5cc8ee; } [data-theme="dark"] #meetBtn { --ic: #bfa3f7; }
     .orders-bell .bell-count { position: absolute; top: -3px; right: -3px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; background: var(--danger, #dc2626); color: #fff; font-size: 12px; font-weight: 700; line-height: 17px; text-align: center; }
     .order-row .cell-sub { white-space: normal; }
     .order-actions { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
@@ -1567,6 +1572,20 @@ html, body { overscroll-behavior-y: contain; }
     #topbarTitle { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
     @media (max-width: 1100px) { .cu-name, .cu-chip .org-av ~ .cu-role { display: none; } }
     @media (max-width: 720px) { .cu-role { display: none; } }
+    /* on a phone, light/dark and sign out are in the account menu, which leaves room for the search */
+    .cu-theme { display: none; }
+    /* the search gives way first, so the icons always fit beside it */
+    .topbar-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .topbar-actions { min-width: 0; }
+    .emp-picker { flex: 0 1 260px; min-width: 130px; }
+    .topbar-actions > :not(.emp-picker) { flex: none; }
+    @media (max-width: 1440px) { .topbar-actions { gap: 8px; } .topbar-title { visibility: hidden; } }
+    @media (max-width: 1300px) { .cu-chip .org-av ~ .cu-role { display: none; } }
+    @media (max-width: 860px) { .topbar .save-state { display: none; } }
+    @media (max-width: 560px) { .emp-picker { flex: 1 1 0; min-width: 0; }
+      .emp-picker:focus-within { position: absolute; left: 12px; right: 12px; }
+      .topbar-actions:has(.emp-picker:focus-within) > :not(.emp-picker) { visibility: hidden; } }
+    @media (max-width: 560px) { .cu-theme { display: block; } .cu-chip:has(.org-av) ~ [data-action="cloud-signout"], #cloudUser:not([hidden]) ~ #themeBtn { display: none; } .topbar-actions { gap: 6px; } #cloudUser { padding-left: 0; } }
 /* ---- System Architecture ---- */
 .kpi-icon.success { background: var(--success-soft); color: var(--success); }
 .kpi-icon.info { background: var(--info-soft); color: var(--info); }
@@ -2164,7 +2183,9 @@ body.arch-present .arch-body { font-size: 1.06em; }
             <input id="empSearch" type="text" role="combobox" aria-label="Search and select employee" aria-autocomplete="list" aria-expanded="false" aria-controls="empList" placeholder="Search employee…" autocomplete="off" spellcheck="false">
             <div class="emp-list" id="empList" role="listbox" hidden></div>
           </div>
-          <button type="button" class="icon-btn" id="chatBtn" data-action="cht-page" title="Chat" aria-label="Chat" hidden></button>
+          <button type="button" class="icon-btn orders-bell top-ic" id="shcBtn" data-action="open-orders" data-tab="shc" title="Showcause" aria-label="Showcause" hidden></button>
+          <button type="button" class="icon-btn orders-bell top-ic" id="chatBtn" data-action="cht-page" title="Chat" aria-label="Chat" hidden></button>
+          <button type="button" class="icon-btn orders-bell top-ic" id="meetBtn" data-action="open-orders" data-tab="meet" title="Meetings" aria-label="Meetings" hidden></button>
           <button type="button" class="icon-btn orders-bell" id="ordersBell" data-action="open-orders" title="Notifications" aria-label="Notifications" hidden></button>
           <div class="cloud-user" id="cloudUser" hidden></div>
           <button type="button" class="icon-btn" id="tourBtn" data-action="start-tour" title="Take the tour" aria-label="Take the guided tour"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.2a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.5"/><path d="M12 16.8h.01"/></svg></button>
@@ -6617,6 +6638,8 @@ const ICON_PATHS = {
   trophy: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M7 6H4a2 2 0 0 0 2 4h1M17 6h3a2 2 0 0 1-2 4h-1"/>',
   clipboard: '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2"/><path d="M9 12h6M9 16h4"/>',
   send: '<path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z"/>',
+  /* a calendar with a person: meeting invites */
+  meetcal: '<path d="M8 2.800v3M16 2.800v3"/><rect x="3" y="4.800" width="18" height="16.200" rx="2.600"/><path d="M3 9.600V7.400a2.600 2.600 0 0 1 2.600-2.600h12.800A2.600 2.600 0 0 1 21 7.400v2.200z" fill="currentColor"/><circle cx="12" cy="13.400" r="1.500" fill="currentColor" stroke-width=".8"/><path d="M8.700 18.700a3.300 2.700 0 0 1 6.600 0z" fill="currentColor" stroke-width=".8"/>',
   bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>',
   activity: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
   alert: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
@@ -16186,7 +16209,7 @@ function handleAction(action, id, el) {
   switch (action) {
     case 'close-modal': closeTop(); return;
     case 'assign-task': assignTaskStart(); return;
-    case 'open-orders': openOrdersModal(); return;
+    case 'open-orders': openOrdersModal(el.dataset.tab); return;
     case 'orders-tab': orders.tab = el.dataset.tab; renderOrdersModal(); return;
     case 'so-decide': signoffDecideAsk([id], el.dataset.decision); return;
     case 'cu-tray': cuTrayToggle(); return;
@@ -30026,6 +30049,7 @@ function cuTrayHtml() {
     </div>`}
     ${guest ? '' : `<div class="cu-t-sec"><button type="button" class="btn" data-action="org-profile" data-id="${esc(me.enroll)}">My profile</button></div>`}
     ${window.MMSPWA ? MMSPWA.menu() : ''}
+    <div class="cu-t-sec cu-theme"><button type="button" class="btn" data-action="toggle-theme">Light or dark</button></div>
     <div class="cu-t-sec"><button type="button" class="btn" data-action="cloud-signout">Sign out</button></div>`;
 }
 function cuTrayToggle(force) {
@@ -30520,15 +30544,24 @@ function soResubOf(x) { return orders.so.find(o => o.prev_id === x.id) || null; 
 function notifCounts() {
   return { shc: window.SHOWC ? SHOWC.count() : 0, req: window.reqCount ? window.reqCount() : 0, orders: ordersWaiting().length, so: soToDecide().length + soUnseen().length, mine: soMineUnseen().length, leave: leaveToDecide().length + leaveMineUnseen().length, move: mvToDecide().length + mvMineUnseen().length, meet: window.meetCount ? window.meetCount() : 0, evid: window.evidCount ? window.evidCount() : 0, maya: window.mayaAlertCount ? window.mayaAlertCount() : 0, gw: gwBellCount() };
 }
+/* one of the icons beside the bell, with its own number; without an icon name it is hidden */
+function topIcon(sel, name, n, title) {
+  const b = $(sel); if (!b) return;
+  b.hidden = !name; if (!name) return;
+  b.title = title; b.setAttribute('aria-label', title);
+  const h = icon(name, 21) + (n ? `<span class="bell-count">${n > 99 ? '99+' : n}</span>` : '');
+  if (b._h !== h) { b._h = h; b.innerHTML = h; }
+}
 function renderOrdersBell() {
   const b = $('#ordersBell');
   if (!b) return;
-  if (!cloudSignedIn() || isGuest()) { b.hidden = true; return; }
+  if (!cloudSignedIn() || isGuest()) { b.hidden = true; topIcon('#shcBtn'); topIcon('#meetBtn'); return; }
   if (ui.view === 'dashboard' && HOME.news != null && homeOwnView() && HOME.news !== homeNewsItems().map(x => x.id).join()) homePaint();   /* a new task or meeting shows at once */
-  const c = notifCounts(), n = c.orders + c.so + c.mine + c.leave + c.move + (c.meet || 0) + (c.evid || 0) + (c.maya || 0) + (c.req || 0) + (c.gw || 0) + (c.shc || 0);
+  const c = notifCounts(), n = c.orders + c.so + c.mine + c.leave + c.move + (c.evid || 0) + (c.maya || 0) + (c.req || 0) + (c.gw || 0);
+  /* showcauses and meetings have their own icon and number */
+  topIcon('#shcBtn', window.SHOWC && !SHOWC.missing ? 'showcause' : '', c.shc, c.shc ? 'Showcause: ' + c.shc + ' new' : 'Showcause');
+  topIcon('#meetBtn', window.meetTabHtml ? 'meetcal' : '', c.meet, c.meet ? c.meet + ' meeting invite' + (c.meet > 1 ? 's' : '') + ' to answer' : 'Meetings');
   const parts = [];
-  if (c.shc) parts.push(c.shc + ' showcause notice(s)');
-  if (c.meet) parts.push(c.meet + ' meeting invite(s) to answer');
   if (c.maya) parts.push(c.maya + ' alert(s) from MAYA');
   if (c.evid) parts.push(c.evid + ' request(s) to add evidence');
   if (c.gw) parts.push(c.gw + ' gateway request(s)');
@@ -30545,8 +30578,8 @@ function renderOrdersBell() {
   b.setAttribute('aria-label', b.title);
   b.innerHTML = icon('bell', 17) + (n ? `<span class="bell-count">${n > 99 ? '99+' : n}</span>` : '');
   /* the browser tab shows the count too, e.g. "(3) AKIJ Resource — …" */
-  const base = document.title.replace(/^\(\d+\+?\) /, '');
-  document.title = n ? '(' + (n > 99 ? '99+' : n) + ') ' + base : base;
+  const base = document.title.replace(/^\(\d+\+?\) /, ''), all = n + (c.shc || 0) + (c.meet || 0);
+  document.title = all ? '(' + (all > 99 ? '99+' : all) + ') ' + base : base;
 }
 
 /* ---- Desktop notifications (Windows / macOS) while the site is open in a tab ---- */
@@ -30574,10 +30607,10 @@ async function desktopToggle() {
   }
   if ($('#ordersModal')) renderOrdersModal();
 }
-function desktopShow(title, body, tag) {
+function desktopShow(title, body, tag, tab) {
   try {
     const n = new Notification(title, { body, tag: tag || 'mms-notify', renotify: true, icon: desktopIcon() });
-    n.onclick = () => { window.focus(); try { openOrdersModal(); } catch (e) { /* page not ready */ } n.close(); };
+    n.onclick = () => { window.focus(); try { if (tab === 'chat') goto('chat'); else openOrdersModal(tab); } catch (e) { /* page not ready */ } n.close(); };
     setTimeout(() => n.close(), 15000);
   } catch (e) { /* some browsers only allow notifications from a service worker */ }
 }
@@ -30586,10 +30619,10 @@ function desktopIcon() {
   return l ? l.href : undefined;
 }
 /* shown when the tab is in the background or the window is not in front; otherwise the in-page message is enough */
-function desktopNotify(msgs) {
+function desktopNotify(msgs, tab) {
   if (desktopState() !== 'on' || !msgs.length) return;
   if (!document.hidden && document.hasFocus()) return;
-  desktopShow('AKIJ Marketing — ' + (msgs.length > 1 ? msgs.length + ' updates' : 'new update'), msgs.join('\n'));
+  desktopShow('AKIJ Marketing — ' + (msgs.length > 1 ? msgs.length + ' updates' : 'new update'), msgs.join('\n'), tab ? 'mms-' + tab : '', tab);
 }
 function desktopButton() {
   const st = desktopState();
@@ -30821,9 +30854,9 @@ async function signoffMarkSeen(ids) {
 
 function openOrdersModal(tab) {
   const c = notifCounts();
-  if (tab === 'so' || tab === 'others') orders.tab = tab;
+  if (['so', 'others', 'shc', 'meet'].indexOf(tab) !== -1) orders.tab = tab;
   else if (!orders.tab || !document.querySelector('#ordersModal')) {
-    orders.tab = c.req ? 'req' : c.maya && !(c.meet || c.evid || c.orders || soToDecide().length || c.mine) ? 'maya' : c.meet ? 'meet' : c.evid ? 'evid' : c.orders ? 'in' : soToDecide().length || soUnseen().length ? 'so' : c.mine ? 'mine' : (orders.tab || 'in');
+    orders.tab = c.req ? 'req' : c.maya && !(c.evid || c.orders || soToDecide().length || c.mine) ? 'maya' : c.evid ? 'evid' : c.orders ? 'in' : soToDecide().length || soUnseen().length ? 'so' : c.mine ? 'mine' : orders.tab && orders.tab !== 'shc' && orders.tab !== 'meet' ? orders.tab : 'in';
   }
   $('#modalRoot').innerHTML = `<div class="modal-overlay" data-modal-overlay><div class="modal lg" role="dialog" aria-modal="true" id="ordersModal"></div></div>`;
   document.body.classList.add('modal-open');
@@ -31268,6 +31301,9 @@ function tourSteps() {
     { sel: sec('Governance & Assurance'), title: 'Governance & Assurance', body: 'Who is responsible for what (RACI), the control library, and evidence and documents.' },
     { sel: sec('Handbook'), title: 'Handbook', body: 'Reference pages you may need now and then: governance and RACI, evidence and documents, the MarTech stack and the glossary. Click the title to open it.' },
     { sel: '#empPicker', title: 'Find a person', body: 'Search for a colleague to open their calendar — you see the people your role allows.' },
+    { sel: '#shcBtn', title: 'Showcause', body: 'Who received a showcause, from whom and why, with the full list of names. The number is what is new for you.' },
+    { sel: '#chatBtn', title: 'Chat', body: 'Write to anyone in MMS, one to one or in a group. The number is your unread messages.' },
+    { sel: '#meetBtn', title: 'Meetings', body: 'Invites you still have to accept or decline, and the meetings you called.' },
     { sel: '#ordersBell', title: 'Notifications', body: 'Sign-off requests, approvals, revision requests, evidence requests and assigned tasks show up here. Allow desktop notifications to get them even when the tab is in the background.' },
     { sel: '#cloudUser', title: 'Your account', body: 'Your name and role. Sign out from here.' },
     { sel: '#tourBtn', title: 'You are ready', body: 'Press this ? button any time to see the tour again.' }
