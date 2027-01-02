@@ -4,12 +4,14 @@
    arrive live. Only members can read a chat; the database checks every call
    (supabase/showcause_chat.sql). Mentions, limits and the safety filter are
    in supabase/chat_safety.sql: the database refuses, the page only explains.
+   Reactions are in supabase/chat_reactions.sql.
    ========================================================================= */
 (function () {
   'use strict';
   const C = window.CHAT = { rooms: null, msgs: {}, more: {}, room: null, draft: {}, reply: null, edit: null, live: false, missing: false, q: '', at: 0, lim: { chars: 1000 }, limAt: 0 };
   ICON_PATHS.chat = '<path d="M7.800 5.400A3 3 0 0 1 10.500 3.600H19a3 3 0 0 1 3 3v3.800a3 3 0 0 1-2.400 2.900v2.500l-.9-.7"/><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M5.200 7.900h8.600a3.400 3.400 0 0 1 3.400 3.400v3.400a3.400 3.400 0 0 1-3.400 3.400H9.400l-3.900 3.200a.6.6 0 0 1-1-.5v-2.800a3.400 3.400 0 0 1-2.700-3.300v-3.400a3.400 3.400 0 0 1 3.400-3.400zM4.800 13a1.150 1.150 0 1 0 2.300 0a1.150 1.150 0 1 0-2.300 0zM8.350 13a1.150 1.150 0 1 0 2.300 0a1.150 1.150 0 1 0-2.300 0zM11.900 13a1.150 1.150 0 1 0 2.300 0a1.150 1.150 0 1 0-2.300 0z"/>';
   const EMO = '👍 🙏 😊 😂 ❤️ 🎉 👏 🔥 ✅ 👀 🤝 💯 😮 😢 🙌 💪 📌 📎 ⏰ ☕ 🚀 ⭐ ❓ ❗'.split(' ');
+  const REACT = [['👍', 'Like'], ['❤️', 'Love'], ['😂', 'Funny'], ['😮', 'Surprised'], ['😢', 'Sad'], ['🙏', 'Thanks'], ['🎉', 'Celebrate'], ['✅', 'Done']];
   const on = () => typeof cloudSignedIn === 'function' && cloudSignedIn() && !isGuest() && !!cloud.sb;
   const me = () => cloud.me.enroll;
   const emp = en => rosterBy('enroll', en);
@@ -92,8 +94,9 @@
   }
   function changed(m) {
     const l = C.msgs[m.room_id], i = l ? l.findIndex(x => x.id === m.id) : -1, r = rm(m.room_id);
-    if (i !== -1) { l[i] = m; if (C.room === m.room_id) thread('keep'); }
-    if (r && r.last && r.last.id === m.id) { r.last.body = m.body; r.last.deleted = !!m.deleted_at; paint(); }
+    if (i !== -1) { l[i] = m = Object.assign({}, l[i], m); /* a live update can leave out a long text that did not change */
+      if (C.room === m.room_id) thread('keep'); }
+    if (r && r.last && r.last.id === m.id && m.body != null) { r.last.body = m.body; r.last.deleted = !!m.deleted_at; paint(); }
   }
   function ping(r, m) {
     if (looking(r.id) || C.pinged === m.id) return;
@@ -118,7 +121,7 @@
     const want = +ui.tabs.chat || null;
     if (!on()) return pageHead('Team', 'Chat', '', '') + emptyState('shield', 'Sign in to chat', 'Chat is for people on the team list.');
     if (C.missing) return pageHead('Team', 'Chat', '', '') + `<div class="callout mt-16">${icon('alert', 18)}<div>Not switched on yet: the System Admin runs supabase/showcause_chat.sql in Supabase first.</div></div>`;
-    if (want !== C.room) { C.room = want; C.reply = null; C.edit = null; }
+    if (want !== C.room) { C.room = want; C.rx = null; C.reply = null; C.edit = null; }
     if (!C.rooms) load();
     setTimeout(() => { fit(); paint(); openRoom(); }, 0);
     return `<div class="cht${C.room ? ' open' : ''}" id="cht"><aside class="cht-l"><div class="cht-lh"><h1>Chat</h1><button type="button" class="btn sm primary" data-action="cht-new">${icon('plus', 14)}<span>New chat</span></button></div>
@@ -162,8 +165,8 @@
       if (m.kind === 'note') { prev = null; return h + `<div class="cht-n">${esc(m.body)}</div>`; }
       const mine = m.enroll === me(), same = prev && prev.enroll === m.enroll && new Date(m.created_at) - new Date(prev.created_at) < 3e5, q = m.reply_to && l.find(x => x.id === m.reply_to); prev = m;
       return h + `<div class="cht-b${mine ? ' me' : ''}${forMe(m) && !m.deleted_at ? ' hit' : ''}${same ? ' same' : ''}" data-m="${m.id}">${mine ? '' : same ? '<span class="cht-gap"></span>' : avatarHtml(m.enroll, nm(m.enroll), 'sm')}<div class="cht-bb">${!mine && !same && r.kind === 'group' ? `<small class="cht-who">${esc(nm(m.enroll))}</small>` : ''}
-        <div class="cht-t${m.deleted_at ? ' del' : ''}">${m.reply_to ? `<div class="cht-q">${q ? `<b>${esc(q.enroll === me() ? 'You' : nm(q.enroll))}</b> ${esc(q.deleted_at ? 'Message deleted' : q.body.slice(0, 120))}` : 'An earlier message'}</div>` : ''}${m.deleted_at ? 'Message deleted' : marked(m)}</div>
-        <small class="cht-tm">${clock(m.created_at)}${m.edited_at && !m.deleted_at ? ' · edited' : ''}${m.deleted_at ? '' : `<span class="cht-a"><button type="button" data-action="cht-reply" data-id="${m.id}">Reply</button>${mine ? `<button type="button" data-action="cht-edit" data-id="${m.id}">Edit</button><button type="button" data-action="cht-del" data-id="${m.id}">Delete</button>` : ''}</span>`}</small></div></div>`;
+        <div class="cht-t${m.deleted_at ? ' del' : ''}">${m.reply_to ? `<div class="cht-q">${q ? `<b>${esc(q.enroll === me() ? 'You' : nm(q.enroll))}</b> ${esc(q.deleted_at ? 'Message deleted' : q.body.slice(0, 120))}` : 'An earlier message'}</div>` : ''}${m.deleted_at ? 'Message deleted' : marked(m)}</div>${reacts(m, mine)}
+        <small class="cht-tm">${clock(m.created_at)}${m.edited_at && !m.deleted_at ? ' · edited' : ''}${m.deleted_at ? '' : `<span class="cht-a"><button type="button" data-action="cht-rx" data-id="${m.id}" aria-expanded="${C.rx === m.id}">React</button><button type="button" data-action="cht-reply" data-id="${m.id}">Reply</button>${mine ? `<button type="button" data-action="cht-edit" data-id="${m.id}">Edit</button><button type="button" data-action="cht-del" data-id="${m.id}">Delete</button>` : ''}</span>`}</small></div></div>`;
     }).join('') + '<div class="cht-seen" id="chtSeen"></div>';
     seenLine();
     if (where === 'keep') box.scrollTop = box.scrollHeight - fromEnd; else if (where === 'end' || near) box.scrollTop = box.scrollHeight; else box.scrollTop = box.scrollHeight - fromEnd;
@@ -173,6 +176,22 @@
     if (!m || m.enroll !== me()) { el.textContent = ''; return; }
     const by = r.members.filter(x => x.e !== me() && x.r >= m.id);
     el.textContent = !by.length ? '' : r.kind === 'direct' ? 'Seen' : by.length === r.members.length - 1 ? 'Seen by everyone' : 'Seen by ' + by.slice(0, 3).map(x => nm(x.e)).join(', ') + (by.length > 3 ? ' and ' + (by.length - 3) + ' more' : '');
+  }
+  /* ---------- reactions: one for each person on a message ---------- */
+  function reacts(m) {
+    if (m.deleted_at) return '';
+    const by = m.reactions || {}, who = {}; Object.keys(by).forEach(e => { (who[by[e]] = who[by[e]] || []).push(e); });
+    const names = l => l.map(e => e === me() ? 'You' : nm(e)).sort((a, b) => (b === 'You') - (a === 'You') || a.localeCompare(b)).join(', ');
+    const b = (x, cls, t, body) => `<button type="button" class="${cls}${by[me()] === x ? ' on' : ''}" data-action="cht-react" data-id="${m.id}" data-e="${x}" aria-pressed="${by[me()] === x}" title="${esc(t)}" aria-label="${esc(t)}">${body}</button>`;
+    const used = REACT.filter(x => who[x[0]]);
+    return (used.length ? `<div class="cht-rc">${used.map(x => b(x[0], 'cht-rb', x[1] + ': ' + names(who[x[0]]), x[0] + ' <span>' + who[x[0]].length + '</span>')).join('')}</div>` : '')
+      + (C.rx === m.id ? `<div class="cht-rx" id="chtRx"><div>${REACT.map(x => b(x[0], 'cht-re', x[1], x[0])).join('')}</div>${used.map(x => `<small><span>${x[0]}</span> ${who[x[0]].map(e => e === me() ? 'You' : personLink(e, null, true)).join(', ')}</small>`).join('')}</div>` : '');
+  }
+  function rxOpen(id) { C.rx = C.rx === id ? null : id; thread('keep'); const el = $('#chtRx'); if (el) el.scrollIntoView({ block: 'nearest' }); }
+  async function react(id, x) {
+    if (C.reacting) return; C.reacting = true; const r = await rpc('chat_react', { p_id: id, p_emoji: x }); C.reacting = false;
+    if (r.error && /could not find|schema cache/i.test(r.error.message || '')) { toast('Reactions are not switched on yet: the System Admin runs supabase/chat_reactions.sql in Supabase first.', 'warning'); return; }
+    if (bad(r)) return; C.rx = null; changed(r.data);
   }
   const msg = id => (C.msgs[C.room] || []).find(m => String(m.id) === String(id));
   function ctx() {
@@ -214,7 +233,7 @@
   function lim() {
     const el = $('#chtLim'), t = $('#chtText'), r = rm(C.room), L = C.lim; if (!el || !t || !r) return;
     const n = [...t.value.trim()].length, over = n > L.chars, full = L.day && L.used >= L.day && !C.edit, b = t.parentNode.querySelector('[data-action="cht-send"]');
-    el.innerHTML = `<span>${r.kind === 'group' ? 'Type @ to mention someone' : ''}</span><span>${L.day ? `<span class="${full ? 'bad' : ''}">${L.used} of ${L.day} messages today</span> · ` : ''}${L.max_mb ? `storage ${L.mb} of ${L.max_mb} MB · ` : ''}<span class="${over ? 'bad' : ''}">${n} / ${L.chars} characters</span></span>`;
+    el.innerHTML = `<span>${r.kind === 'group' ? 'Type @ to mention someone' : ''}</span><span>${L.day ? `<span class="${full ? 'bad' : ''}">${L.used} of ${L.day} messages today</span> · ` : ''}${L.max_mb ? `storage ${L.mb} of ${L.max_mb} MB · ` : ''}<span class="${over ? 'bad' : ''}">${n} / ${L.chars}<span class="cht-cw"> characters</span></span></span>`;
     if (b) b.disabled = !!(over || full);
   }
   const grow = t => { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight + 2, 150) + 'px'; };
@@ -267,6 +286,8 @@
     else if (a === 'cht-info') info();
     else if (a === 'cht-send') send();
     else if (a === 'cht-at') atPick(+el.dataset.i);
+    else if (a === 'cht-rx') rxOpen(+id);
+    else if (a === 'cht-react') react(+id, el.dataset.e);
     else if (a === 'cht-old') { el.disabled = true; history(C.room, C.msgs[C.room][0].id); }
     else if (a === 'cht-emos') { const b = $('#chtEmo'); b.hidden = !b.hidden; }
     else if (a === 'cht-emo') { const t = $('#chtText'), s = t.selectionStart; t.value = t.value.slice(0, s) + el.dataset.e + t.value.slice(t.selectionEnd); t.selectionStart = t.selectionEnd = s + el.dataset.e.length; if (!C.edit) C.draft[C.room] = t.value; lim(); t.focus(); }
@@ -292,6 +313,7 @@
     else if (t.id === 'chtPf') { const q = t.value.trim().toLowerCase(); $$('#chtPick label').forEach(l => { l.hidden = !!q && l.dataset.s.indexOf(q) === -1; }); }
     else if (t.closest && t.closest('#chtPick')) { C.pick[t.value] = t.checked; tally(); }
   });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && C.rx && $('#chtRx')) rxOpen(C.rx); });
   document.addEventListener('keydown', e => {
     const box = e.target.id === 'chtText' && !e.isComposing ? $('#chtAt') : null; if (!box || box.hidden) return;
     const n = C.atL.length;
@@ -307,6 +329,8 @@
   const css = document.createElement('style');
   css.textContent = `.cht-f{position:relative}.cht-lim{display:flex;justify-content:space-between;gap:10px;color:var(--text-3);font-size:11.5px;margin-top:5px}.cht-lim>span{white-space:nowrap}.cht-lim>span:first-child{overflow:hidden;text-overflow:ellipsis;min-width:0}.cht-lim .bad{color:var(--danger);font-weight:600}
 .cht-at{position:absolute;left:14px;bottom:calc(100% - 4px);width:min(360px,calc(100% - 28px));max-height:290px;overflow:auto;background:var(--surface);border:1px solid var(--border-strong);border-radius:12px;box-shadow:0 10px 30px rgba(10,20,40,.18);padding:5px;z-index:5}.cht-at[hidden]{display:none}.cht-at button{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;color:inherit;font:inherit;text-align:left;padding:7px 9px;border-radius:8px;cursor:pointer}.cht-at button.on,.cht-at button:hover{background:var(--primary-soft)}.cht-at b{font-weight:500;white-space:nowrap}.cht-at small{color:var(--text-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.cht-rc{display:flex;flex-wrap:wrap;gap:4px;margin:3px 2px 0}.cht-rc button{border:1px solid var(--border);background:var(--surface);color:inherit;border-radius:999px;padding:2px 9px;font:inherit;font-size:13px;line-height:20px;cursor:pointer}.cht-rc button:hover{border-color:var(--primary)}.cht-rc button.on{background:var(--primary-soft);border-color:var(--primary)}.cht-rc span{font-weight:600;font-size:12px}
+.cht-rx{background:var(--surface);border:1px solid var(--border-strong);border-radius:16px;box-shadow:0 6px 20px rgba(10,20,40,.14);padding:5px 7px;margin-top:5px;max-width:100%}.cht-rx>div{display:flex;flex-wrap:wrap}.cht-rx button{border:0;background:none;font-size:21px;line-height:1;width:36px;height:36px;border-radius:10px;cursor:pointer}.cht-rx button:hover{background:var(--neutral-soft)}.cht-rx button.on{background:var(--primary-soft)}.cht-rx .cht-re{flex:none}.cht-rx small .pf-link{display:inline;width:auto;height:auto;font-size:inherit;line-height:inherit;border-radius:0}.cht-rx small .pf-link:hover{background:none}.cht-rx small{display:block;color:var(--text-3);padding:2px 6px;overflow-wrap:anywhere}
 .cht-tag{color:var(--primary);font-weight:600}.cht-tag .pf-link{display:inline;white-space:normal}.cht-tag.you .pf-link:hover .pf-n{color:inherit}.cht-tag.you{background:#fde68a;color:#713f12;border-radius:5px;padding:0 4px}.cht-b.hit .cht-t{box-shadow:inset 3px 0 0 #d97706}.cht .cht-ix i.at{background:#b45309;color:#fff}
 .cht{display:grid;grid-template-columns:300px minmax(0,1fr);height:calc(100dvh - 190px);min-height:380px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}.cht-l{border-right:1px solid var(--border);display:flex;flex-direction:column;min-height:0;padding:14px 0 0}.cht-lh{display:flex;justify-content:space-between;align-items:center;padding:0 14px 12px}.cht-lh h1{font-size:var(--fs-xl);margin:0}.cht-l>.input{margin:0 14px 10px;width:auto}
 .cht-rooms{overflow:auto;flex:1}.cht-i{display:flex;gap:10px;align-items:center;width:100%;padding:10px 14px;border:0;background:none;color:inherit;text-align:left;cursor:pointer;font:inherit}.cht-i:hover{background:var(--neutral-soft)}.cht-i.on{background:var(--primary-soft)}.cht-i .org-av,.cht-h .org-av,.cht-b .org-av{flex:none}.cht-it{flex:1;min-width:0;display:flex;flex-direction:column}.cht-it b{font-weight:500}.cht-i.un b{font-weight:700}.cht-it b,.cht-it>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cht-it>span,.cht-ix small{color:var(--text-3);font-size:var(--fs-sm)}.cht-ix{display:flex;flex-direction:column;align-items:flex-end;gap:3px;flex:none}.cht-ix i{background:var(--primary);color:#fff;border-radius:999px;font:600 11px/18px var(--font);padding:0 6px;min-width:18px;text-align:center}[data-theme="dark"] .cht-ix i{color:#0a1120}
@@ -318,7 +342,7 @@
 .cht-tm{color:var(--text-3);font-size:11.5px;margin:2px 4px 0;min-height:18px}.cht-a{opacity:0;margin-left:6px}.cht-b:hover .cht-a,.cht-b:focus-within .cht-a{opacity:1}@media(hover:none){.cht-a{opacity:1}}.cht-a button{border:0;background:none;color:var(--primary);font:inherit;cursor:pointer;padding:2px 5px}.cht-seen{text-align:right;color:var(--text-3);font-size:var(--fs-xs);min-height:16px}
 .cht-f{border-top:1px solid var(--border);padding:10px 72px 10px 14px}.cht-b.me .cht-tm{display:flex;flex-direction:row-reverse}.cht-b.me .cht-a{margin:0 6px 0 0}.cht-f p{margin:4px}.cht-w{display:flex;gap:8px;align-items:flex-end}.cht-w textarea{flex:1;min-width:0;resize:none;max-height:150px;border:1px solid var(--border-strong);border-radius:12px;padding:9px 12px;font:inherit;background:var(--surface);color:var(--text)}.cht-c{display:flex;align-items:center;gap:8px;background:var(--neutral-soft);border-radius:10px;padding:4px 6px 4px 12px;margin-bottom:8px;font-size:var(--fs-sm)}.cht-c span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cht-emo{display:flex;flex-wrap:wrap;gap:2px;margin-bottom:8px}.cht-emo[hidden],#chtGn[hidden]{display:none}.cht-emo button{border:0;background:none;font-size:20px;width:36px;height:36px;cursor:pointer;border-radius:8px}.cht-emo button:hover{background:var(--neutral-soft)}.cht-pick{max-height:300px}.cht-rn{display:flex;gap:8px}.cht-rn .input{flex:1;min-width:0}.cht-mm>div{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--border)}.cht-mm span{display:flex;gap:8px;align-items:center}
-@media(max-width:760px){.cht-lim>span:first-child{display:none}.cht-lim>span:last-child{white-space:nowrap;text-align:left}.cht{grid-template-columns:minmax(0,1fr)}.cht.open .cht-l,.cht:not(.open) .cht-r{display:none}.cht-back{display:inline-flex}.cht-bb{max-width:84%}.cht-l{border-right:0}.cht-w .btn span{display:none}.cht-l{min-width:0}}@media(max-width:480px){#tourBtn{display:none}}`;
+@media(max-width:760px){.cht-lim>span:first-child,.cht-cw{display:none}.cht-lim>span:last-child{white-space:nowrap;text-align:left}.cht{grid-template-columns:minmax(0,1fr)}.cht.open .cht-l,.cht:not(.open) .cht-r{display:none}.cht-back{display:inline-flex}.cht-bb{max-width:84%}.cht-l{border-right:0}.cht-w .btn span{display:none}.cht-l{min-width:0}}@media(max-width:480px){#tourBtn{display:none}}`;
   document.head.appendChild(css);
 
   VIEWS.chat = { title: 'Chat', render };
