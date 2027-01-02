@@ -7951,21 +7951,22 @@ function homeKpiCode(c) {
   return k ? k.code : '';
 }
 function homeRepeats(c) { return (c.frequency || 'once') !== 'once'; }
-/* one entry per activity, with the date to update first: today's, else the latest one still open, else the next one */
+/* one entry per activity, with the date to update first: today's, else the latest one of this month still open, else the next one.
+   Open work of last month is a separate entry ('old') that never comes on top; months before PERF_STRICT_FROM are not listed. */
 function homeActs(cal) {
   const today = todayISO(), p = perfPeriod(today.slice(0, 7)), back = parseLocalDate(today); back.setDate(back.getDate() - 13);
   const joined = cloud.me.joined_on || '', off = typeof leave !== 'undefined' ? leaveSetOf(cloud.me.enroll, leave.list || []) : {};
   let from = todayISOOf(back) < p.from ? todayISOOf(back) : p.from;
   if (joined > from) from = joined;
-  const days = perfDays(from, p.to), out = [], rank = { today: 0, late: 1, next: 2, done: 3 };
+  const days = perfDays(from, p.to), out = [], rank = { today: 0, late: 1, next: 2, done: 3, old: 4 }, listed = ds => ds >= PERF_STRICT_FROM + '-01';
   cal.forEach(c => {
     if (!c || !perfIsOwn(c, cloud.me.name)) return;
     const done = ds => calStatusOn(c, ds) === 'done', add = (state, ds, open) => out.push({ c, state, ds, open: open || [] });
     if (!c.date) { if (c.status !== 'done') add('next', ''); return; }
     if (!homeRepeats(c) && c.timeline === 'range' && c.endDate) {   /* work over several days is finished on its last day */
-      if (done(c.endDate) || c.status === 'done') { if (c.endDate >= from && c.endDate <= p.to) add('done', c.endDate); }
+      if (done(c.endDate) || c.status === 'done') { if (c.endDate >= p.from && c.endDate <= p.to) add('done', c.endDate); }
       else if (c.date <= today && c.endDate >= today) add('today', c.endDate);
-      else if (c.endDate < today && c.endDate >= from) add('late', c.endDate, [c.endDate]);
+      else if (c.endDate < today && c.endDate >= from && listed(c.endDate)) add(c.endDate >= p.from ? 'late' : 'old', c.endDate, [c.endDate]);
       else if (c.date > today && c.date <= p.to) add('next', c.endDate);
       return;
     }
@@ -7977,16 +7978,19 @@ function homeActs(cal) {
       const last = {}; open.forEach(ds => { const w = perfWeekStart(ds); if (!wk[w] && w !== perfWeekStart(today)) last[w] = ds; });
       open = Object.keys(last).map(w => last[w]).sort();
     }
+    const old = open.filter(ds => ds < p.from && listed(ds));
+    open = open.filter(ds => ds >= p.from);
+    if (old.length) add('old', old[old.length - 1], old);
     if (occ.indexOf(today) !== -1 && !done(today)) add('today', today, open);
     else if (open.length) add('late', open[open.length - 1], open);
     else if (occ.indexOf(today) !== -1) add('done', today);
-    else { const next = occ.find(ds => ds > today && !done(ds)), last = occ.filter(done).pop(); if (next) add('next', next); else if (last) add('done', last); }
+    else { const next = occ.find(ds => ds > today && !done(ds)), last = occ.filter(ds => ds >= p.from && done(ds)).pop(); if (next) add('next', next); else if (last) add('done', last); }
   });
-  return out.sort((a, b) => rank[a.state] - rank[b.state] || String(a.c.meetTime || '99').localeCompare(String(b.c.meetTime || '99')) || (a.ds || '9').localeCompare(b.ds || '9'));
+  return out.sort((a, b) => rank[a.state] - rank[b.state] || (a.state === 'late' || a.state === 'old' ? b.ds.localeCompare(a.ds) : 0) || String(a.c.meetTime || '99').localeCompare(String(b.c.meetTime || '99')) || (a.ds || '9').localeCompare(b.ds || '9'));
 }
 function homeActRow(a) {
   const c = a.c, today = todayISO(), due = a.state === 'today' || a.state === 'late', earlier = a.open.filter(d => d !== a.ds).length;
-  const b = a.state === 'today' ? badge(a.ds !== today && a.ds ? 'Running, ends ' + fmtDate(a.ds) : 'Today', 'info') : a.state === 'late' ? badge('Late · ' + fmtDate(a.ds), 'danger') : a.state === 'done' ? badge('Done', 'success') : badge(a.ds ? fmtDate(c.timeline === 'range' && !homeRepeats(c) ? c.date : a.ds) : 'No date', 'neutral');
+  const b = a.state === 'today' ? badge(a.ds !== today && a.ds ? 'Running, ends ' + fmtDate(a.ds) : 'Today', 'info') : a.state === 'late' ? badge('Late · ' + fmtDate(a.ds), 'danger') : a.state === 'old' ? badge('Not done · ' + fmtDate(a.ds), 'neutral') : a.state === 'done' ? badge('Done', 'success') : badge(a.ds ? fmtDate(c.timeline === 'range' && !homeRepeats(c) ? c.date : a.ds) : 'No date', 'neutral');
   const st = calStatusOn(c, a.ds), log = c.log && c.log[a.ds || '_'];
   return `<li class="home-act ${a.state}"><div class="home-a-n"><strong>${c.meetingId ? (c.meetMode === 'offline' ? '📍 ' : '🎥 ') : ''}${esc(c.activity || '(untitled)')}</strong>
       <div class="home-a-s">${b} ${actTag(c.id, cloud.me.enroll)} ${st === 'in_progress' || st === 'blocked' ? badge(CAL_STATUS[st].label, CAL_STATUS[st].tone) : ''} ${c.orderId || (c.assignedBy && !c.meetingId) ? badge('Assigned by ' + (c.assignedBy || ''), 'purple') : ''} ${homeRepeats(c) ? `<span>${esc((FREQUENCY[c.frequency] || {}).label || c.frequency)}</span>` : ''}${earlier ? `<span>${earlier} earlier date${earlier === 1 ? '' : 's'} open</span>` : ''}${a.state === 'done' && !evidOk(c) ? badge('Evidence missing', 'warning') : ''}</div>
@@ -7997,7 +8001,7 @@ function homeActRow(a) {
 function homeActList(list, key) {
   if (!list.length) return '';
   const now = list.filter(a => a.state === 'today' || a.state === 'late'), show = now.slice(0, 6), rest = list.filter(a => show.indexOf(a) === -1);
-  const n = s => rest.filter(a => a.state === s).length, more = [[n('today') + n('late'), 'more to update'], [n('next'), 'coming'], [n('done'), 'done']].filter(x => x[0]).map(x => x[0] + ' ' + x[1]).join(' · ');
+  const n = s => rest.filter(a => a.state === s).length, more = [[n('today') + n('late'), 'more to update'], [n('next'), 'coming'], [n('done'), 'done'], [n('old'), 'from last month']].filter(x => x[0]).map(x => x[0] + ' ' + x[1]).join(' · ');
   return `<div class="home-acts-l">${show.length ? `<ul>${show.map(homeActRow).join('')}</ul>` : ''}${rest.length ? `<details data-home-more="${esc(key)}"${HOME.more && HOME.more[key] ? ' open' : ''}><summary>${esc(more)}</summary><ul>${rest.map(homeActRow).join('')}</ul></details>` : ''}</div>`;
 }
 document.addEventListener('toggle', e => { const d = e.target; if (d && d.dataset && d.dataset.homeMore) (HOME.more = HOME.more || {})[d.dataset.homeMore] = d.open; }, true);
@@ -8062,7 +8066,7 @@ async function homeUpdate(id, date, queue) {
     }
   });
 }
-/* one after another: everything due today, then what is late */
+/* one after another: everything due today, then what is late this month */
 function homeUpdateAll() {
   const l = homeActs(homeCal()).filter(a => (a.state === 'today' || a.state === 'late') && !a.c.mlr).map(a => ({ id: a.c.id, ds: a.ds }));
   if (!l.length) { toast('Nothing to update right now.', 'info'); return; }
@@ -8094,6 +8098,8 @@ function homeMe() {
   const acts = homeActs(cal), byKpi = {}, codeOf = a => homeKpiCode(a.c) || (a.c.noKpi ? '-' : '');
   acts.forEach(a => { const k = codeOf(a); (byKpi[k] = byKpi[k] || []).push(a); });
   const group = (key, title, sub) => byKpi[key] ? `<li class="home-kpi"><div class="home-k-n wide"><strong>${esc(title)} (${byKpi[key].length})</strong><span>${esc(sub)}</span></div>${homeActList(byKpi[key], key || 'none')}</li>` : '';
+  /* the group that needs attention first: work of today, then the latest late work of this month */
+  const urgent = key => (byKpi[key] || []).reduce((m, a) => { const v = a.state === 'today' ? '9' : a.state === 'late' ? a.ds : ''; return v > m ? v : m; }, '');
   const left = rows.reduce((a, r) => a + r.left, 0), short = rows.filter(r => r.left).length;
   const line = r => {
     const k = r.k, all = Math.max(r.need, r.done + r.plan), unit = /%/.test(k.uom || '') || !k.uom || k.uom === '#' ? '' : ' ' + k.uom;
@@ -8104,7 +8110,7 @@ function homeMe() {
   };
   const kpis = `<div class="card mt-16"><div class="card-head"><div><h3>Activities needed for each KPI</h3><p class="card-sub">${!HOME.kpi ? 'Loading your KPIs…' : rows.length ? esc(mon) + ' · ' + (left ? '<b>' + left + ' more ' + (left === 1 ? 'activity' : 'activities') + '</b> to plan for ' + pl(short, 'KPI') : 'every KPI has its activities') : esc(HOME.kpiErr || 'No KPIs are set for you yet. Ask Strategic Planning to add them.')}</p></div>
       ${rows.length ? '<div class="legend"><span><i class="dot home-d"></i>Done</span><span><i class="dot home-p"></i>Planned</span></div>' : ''}</div>
-    ${acts.length || rows.length ? `<ul class="home-kpis">${group('', rows.length ? 'Choose a KPI for these activities' : 'Your activities', rows.length ? 'They are in your calendar but not linked to a KPI yet. Press Update, choose the KPI and fill in the rest.' : 'From your calendar.')}${rows.map(line).join('')}${group('-', 'Other work', 'Not for a KPI.')}</ul>` : ''}${rows.length ? `<p class="kpi-sub mt-12">An activity counts for a KPI when you choose that KPI in "KPI this task supports". A KPI counted in numbers (target up to ${HOME_COUNT_MAX}) needs one activity for each; the others need at least one. Attach the evidence when you mark it done.</p>` : ''}</div>`;
+    ${acts.length || rows.length ? `<ul class="home-kpis">${[['', group('', rows.length ? 'Choose a KPI for these activities' : 'Your activities', rows.length ? 'They are in your calendar but not linked to a KPI yet. Press Update, choose the KPI and fill in the rest.' : 'From your calendar.')]].concat(rows.map(r => [r.k.code, line(r)]), [['-', group('-', 'Other work', 'Not for a KPI.')]]).map(x => [urgent(x[0]), x[1]]).sort((a, b) => b[0].localeCompare(a[0])).map(x => x[1]).join('')}</ul>` : ''}${rows.length ? `<p class="kpi-sub mt-12">An activity counts for a KPI when you choose that KPI in "KPI this task supports". A KPI counted in numbers (target up to ${HOME_COUNT_MAX}) needs one activity for each; the others need at least one. Attach the evidence when you mark it done.</p>` : ''}</div>`;
   /* practical tiles */
   const live = HOME.camps ? HOME.camps.filter(c => c.status === 'active' && c.start_date <= today && c.end_date >= today && (!seesAll() || !(HOME.cover || []).length || homeCover().indexOf(c.sbu) !== -1)) : [], ending = live.filter(c => c.end_date <= p.to).length;
   const mt = homeMartech(), mtLive = mt.filter(x => x.adopt === 'Live').length;
