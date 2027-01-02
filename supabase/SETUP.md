@@ -218,6 +218,7 @@ Run `supabase/people_profiles.sql` after `schema.sql` and `mlr.sql` (safe to re-
 - `showcause_marks.sql` (after `showcause_chat.sql`): the sender marks each defence from 1 to 5. Without it, decisions are saved without the mark.
 - `chat_safety.sql` (after `showcause_chat.sql`, and again if that file is run again): @mentions in groups, 1,000 characters a message, 100 messages a day and 10 a minute for each person, a 150 MB stop for the chat, and the filter that refuses code, commands, risky links and secret keys.
 - `chat_reactions.sql` (after `showcause_chat.sql`): emoji reactions on chat messages, one for each person on a message, 200 changes a day.
+- `notices.sql` (after `people_profiles.sql` and `kpi_approvals.sql`): the custom notices of the Email Center, to everyone, functions or chosen people, with who opened them. Safe to run twice. Deploy `notices.js` with the site.
 - `bell_speed.sql` (after `kpi_approval_rules.sql`, `kpi_revision_rules.sql` and `showcause_chat.sql`; run it again after running any of them): makes the KPI approval list, the KPI revision watch and the showcause list fast. Same answers and the same access rules.
 - `revenue_speed.sql` (after `brand_sku_revenue.sql`; run it again after that file): the two Marketing Led Revenue lists, fast. Same figures and the same access rules.
 - `health_check.sql` (after `bell_speed.sql` and `revenue_speed.sql`): the Health tab in the Admin Panel, for System Admins only. Backups, fix files and the guide book are in the `safety` folder.
@@ -231,9 +232,9 @@ Anyone signed in can call a meeting (Planning → Meetings, the bell's Meetings 
 1. SQL Editor: run `supabase/meetings.sql` (safe to re-run; run it again to add offline meetings to an older database). It adds the `meeting_invites` table, its rules, the `meeting_respond` and `meeting_cancel` functions and live notifications.
 2. Deploy the site with `meetings.js` next to `index.html` (the page loads it).
 
-## Request to submit (Marketing Led Revenue and KPIs)
+## Email Center: report request (Marketing Led Revenue and KPIs)
 
-The System Admin (Admin Panel → Request to submit) and Strategic Planning (Request to submit in the menu) send a request for a month to all of Marketing or chosen teams. Each person sees it in the bell and on the dashboard with a built-in "How to submit" guide for their role: Brand Custodians and PR first their Marketing Led Revenue, then KPIs; everyone else KPIs only. Senders track who is done, remind those who are not, and close the request. "Send by email" gives the guide PDF to download and attach, a formatted message to copy, and Gmail / mail-app links with everyone in Bcc; nothing is sent from MMS.
+The System Admin (Admin Panel → Email Center → Report request) and Strategic Planning (Email Center in the menu) send a request for a month to all of Marketing or chosen teams. Each person sees it in the bell and on the dashboard with a built-in "How to submit" guide for their role: Brand Custodians and PR first their Marketing Led Revenue, then KPIs; everyone else KPIs only. Senders track who is done, remind those who are not, and close the request. "Send by email" gives the guide PDF to download and attach, a formatted message to copy, and Gmail / mail-app links with everyone in Bcc; nothing is sent from MMS.
 
 1. SQL Editor: run `supabase/submit_requests.sql` after `kpi_approvals.sql` and `mlr.sql` (safe to re-run).
 2. Deploy the site with `requests.js` and the `guides/` folder next to `index.html` (`.vercelignore` publishes both).
@@ -297,7 +298,7 @@ still work but stay in that browser, and the MAYA tab says so.
 
 Run `supabase/report_deadlines.sql` once in the SQL Editor (safe to run again; run it again after
 re-running `mlr.sql`, `kpi_report_window.sql` or `kpi_first_month.sql`). The System Admin then moves the last
-day of one month's KPIs or Marketing Led Revenue in **Request to submit → Deadlines**. Until that day
+day of one month's KPIs or Marketing Led Revenue in **Email Center → Report request → Deadlines**. Until that day
 the month stays open and nothing is marked late. Without the file the normal deadlines apply.
 
 ## Marketing Led Revenue targets

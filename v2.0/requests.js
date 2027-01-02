@@ -1,5 +1,5 @@
 /* =========================================================================
-   Request to submit — loaded after kpi.js.
+   Report request (Email Center) — loaded after kpi.js.
    The System Admin and Strategic Planning ("editors") send one request for a
    month to all of Marketing or chosen teams. The how-to guide is built in
    (and shipped as guides/AR-MMS-submit-guide.pdf for email):
@@ -266,11 +266,13 @@
       + '<p style="' + P + ';color:#6b7280">Problems? Contact ' + esc(contact().name) + (contact().email ? ', <a href="mailto:' + esc(contact().email) + '">' + esc(contact().email) + '</a>' : '') + '</p></div>';
     return { text, html };
   }
-  function emailLinks(req, rows) {
+  /* subject and T are given for a custom notice (notices.js) */
+  function emailLinks(req, rows, subjectText, T) {
     const addrs = [], none = [];
     (rows || []).forEach(t => { const p = personOf(t.enroll); const a = p && String(p.email || '').trim(); if (a) { if (addrs.indexOf(a) === -1) addrs.push(a); } else none.push((p && p.name) || t.enroll); });
-    const bcc = addrs.join(','), subject = 'AR MMS: please submit your ' + monthLabel(req.month) + ' reports';
-    const T = emailText(req), enc = encodeURIComponent;
+    const bcc = addrs.join(','), subject = subjectText || 'AR MMS: please submit your ' + monthLabel(req.month) + ' reports';
+    T = T || emailText(req);
+    const enc = encodeURIComponent;
     /* the links carry the addresses and subject; the formatted message is pasted in */
     let gmail = 'https://mail.google.com/mail/?view=cm&fs=1&bcc=' + enc(bcc) + '&su=' + enc(subject);
     let mailto = 'mailto:?bcc=' + enc(bcc) + '&subject=' + enc(subject);
@@ -418,17 +420,28 @@
           await monthData(q.month, myKpi, null, lists);
           if (!finished(mineStatus(q))) { pick = q; break; }
         }
+        /* everything is sent already: the newest request still reaches them, until it is opened */
+        if (!pick && reqs.length) {
+          const x = R.toRows[reqs[0].id + '|' + me];
+          if (fresh1(x) || R.keep === x.request_id) { pick = reqs[0]; R.keep = x.request_id; }
+        }
       }
       R.mine = { loaded: true, missing: false, req: pick, to: pick ? R.toRows[pick.id + '|' + me] : null };
     } catch (e) {
-      R.mine = { loaded: true, missing: missing(e), req: null, to: null };
+      /* a failed refresh keeps what was already shown */
+      if (missing(e) || !R.mine || !R.mine.req) R.mine = { loaded: true, missing: missing(e), req: null, to: null };
     }
-    if (notify && R.mine.req && count() > before) toast('Please submit your ' + monthLabel(R.mine.req.month) + ' reports — open the bell to see.', 'info');
+    if (notify && R.mine.req && count() > before) {
+      const m = (allSent() ? 'Report request for ' : 'Please submit your ') + monthLabel(R.mine.req.month) + (allSent() ? '' : ' reports');
+      toast(m + ' — open the bell to see.', 'info'); desktopNotify(['📋 ' + m], 'req');
+    }
     if (typeof ui !== 'undefined' && ui.view === 'dashboard' && bannerHtml() !== shown && !document.body.classList.contains('modal-open')) renderView();
   }
+  const fresh1 = to => !!to && (!to.seen_at || (!!to.reminded_at && to.reminded_at > to.seen_at));
+  const allSent = () => !!(R.mine && R.mine.req) && finished(mineStatus(R.mine.req));
   function count() {
-    const m = R.mine, to = m && m.to;
-    return m && m.req && to && (!to.seen_at || (to.reminded_at && to.reminded_at > to.seen_at)) ? 1 : 0;
+    const m = R.mine;
+    return m && m.req && fresh1(m.to) ? 1 : 0;
   }
   async function markSeen() {
     const m = R.mine;
@@ -469,7 +482,7 @@
   }
   function cardInner(q, withMessage) {
     return `<h3 style="margin:0 0 2px">📋 ${esc(monthLabel(q.month))} reports</h3>
-      <p class="muted" style="margin:0">Please submit these in AR MMS.</p>
+      <p class="muted" style="margin:0">${finished(mineStatus(q)) ? 'You have sent everything for this month. Nothing more to do.' : 'Please submit these in AR MMS.'}</p>
       ${stepsHtml(q)}
       ${guideHtml(mkey(q.month))}
       ${withMessage && q.message ? `<details style="margin:0 0 8px"><summary>Message</summary><p style="white-space:pre-wrap;margin:6px 0 0">${esc(q.message)}</p></details>` : ''}
@@ -479,7 +492,7 @@
   }
   function bannerHtml() {
     const q = R.mine && R.mine.req;
-    return q ? `<div class="card req-banner" style="padding:14px 18px;margin:0 0 16px;border-left:4px solid var(--primary,#1d4ed8)">${cardInner(q, false)}</div>` : '';
+    return q && !(allSent() && !count()) ? `<div class="card req-banner" style="padding:14px 18px;margin:0 0 16px;border-left:4px solid var(--primary,#1d4ed8)">${cardInner(q, false)}</div>` : '';
   }
   function hasTab() { return !!(R.mine && R.mine.req); }
   function tabHtml() {
@@ -523,18 +536,22 @@
   document.addEventListener('change', onField);
 
   /* Strategic Planning sends too, but only System Admins open the Admin Panel: its own page as well */
-  VIEWS.requests = { title: 'Request to submit', render: () => pageHead('Reports', 'Request to submit', 'Ask Marketing to submit their Marketing Led Revenue and KPIs for a month, with the guideline PDF.') + renderAdmin() };
+  ICON_PATHS.mailbox = '<rect x="3" y="5" width="18" height="14" rx="2.500"/><path d="M3.500 7l7.300 5.600a2 2 0 0 0 2.400 0L20.500 7"/>';
+  /* custom notices, the report request and what was sent: the tabs are drawn by notices.js */
+  const center = () => window.NOTICE ? NOTICE.page(renderAdmin) : renderAdmin();
+  VIEWS.requests = { title: 'Email Center', render: () => pageHead('Communication', 'Email Center', 'Send notices to everyone, whole functions or chosen people, in MMS and by email.') + center() };
   const home = NAV.find(g => (g.items || []).some(i => i.view === 'kpi' || i.view === 'tasks'));
   if (home && !home.items.some(i => i.view === 'requests')) {
     const at = home.items.findIndex(i => i.view === 'kpi');
-    home.items.splice(at === -1 ? home.items.length : at + 1, 0, { view: 'requests', label: 'Request to submit', icon: 'send' });
+    home.items.splice(at === -1 ? home.items.length : at + 1, 0, { view: 'requests', label: 'Email Center', icon: 'mailbox' });
   }
 
   Object.assign(R, {
     isEditor: editor,
     renderAdmin,
     load, count, tabHtml, bannerHtml, status, hasTab,
-    emailLinks,
+    emailLinks, center,
+    links: (rows, subject, T) => (R.adm.lastEmail = emailLinks(null, rows, subject, T)),
     defaultMessage,
     /* a deadline moved: a message the sender has not edited gets the new day */
     deadlineChanged: () => { if (R.draft && !R.draft.edited) R.draft.msg = defaultMessage(monthLabel(R.draft.month), R.draft.month); },

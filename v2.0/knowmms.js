@@ -281,10 +281,15 @@
     steps: ['Press **Add work** and enter the name, category and link.', 'Leave the icon on **Automatic**.', 'Press **Export** now and then for a copy.'],
     fix: [['A card opens “You need access”', 'The owner of the file must share it.']]
   }));
-  add('Your team', 's-req', 'Request to submit', c => SP(c) || c.admin, c => ({
+  add('Your team', 's-note', 'Send a notice', c => SP(c) || c.admin || c.k === 'cbdo' || c.boss, c => ({
+    v: 'requests', p: 'Email Center sends a notice to ' + (SP(c) || c.admin || c.k === 'cbdo' ? 'everyone, whole functions or chosen people' : 'the people who report to you') + '. It only informs: nothing goes into their calendar.',
+    fig: [flow([['Write', 'title and message', 'p'], ['Choose', 'who gets it', 'p'], ['They get it', 'bell and Control Tower', 'g'], ['Follow up', 'who opened it', 'a']])],
+    steps: ['Open **Email Center → Custom notice**.', 'Write the title and message, and choose who gets it.', 'Press **Send notice**. **Send notice and email** also prepares an email for your own mail.', '**Sent notices** shows who has opened it. You can remind the others or withdraw the notice.'], fix: []
+  }));
+  add('Your team', 's-req', 'Report request', c => SP(c) || c.admin, c => ({
     v: 'requests', p: 'Asks people to send their Marketing Led Revenue and KPIs, and shows who has done it.',
     fig: [flow([['Choose', 'month and teams', 'p'], ['Send', 'bell and Control Tower', 'p'], ['People report', 'each part ticks itself', 'g'], ['Follow up', 'who is missing', 'a']])],
-    steps: ['On day 27 open **Request to submit** and check the month.', 'Choose **All Marketing** or some teams, and read the message.', 'Press **Send in MMS**. **Send by email** prepares a message for your own mail.', 'Come back later to see who is still missing.', c.admin ? '**Deadlines** at the top: press **Extend** to give everyone more time for one month.' : '**Deadlines** at the top shows the last day of each month. The System Admin can extend it.'], fix: []
+    steps: ['On day 27 open **Email Center → Report request** and check the month.', 'Choose **All Marketing** or some teams, and read the message.', 'Press **Send in MMS**. **Send by email** prepares a message for your own mail.', 'Come back later to see who is still missing.', c.admin ? '**Deadlines** at the top: press **Extend** to give everyone more time for one month.' : '**Deadlines** at the top shows the last day of each month. The System Admin can extend it.'], fix: []
   }));
   add('Your team', 's-lock', 'Month lock and team scores', SP, c => ({
     v: 'kpi', p: 'Your team closes the month: you check the approved KPIs and lock them, so the figures cannot change any more.',
@@ -434,7 +439,7 @@
     return [
       ['Every day', [].concat(['Open the **Control Tower** and press **Update my work**.', 'Mark finished work **Done** and add the evidence link.', 'Clear the **bell**.'], t ? [t.day] : [], c.boss ? ['Decide your team’s sign-offs, leave and movement.'] : [])],
       ['Every week', [].concat(['Plan next week in the **Calendar**.'], t ? [t.week] : [], c.k === 'cbdo' ? ['Look at the **Office of the CBDO** and ask MAYA “who needs attention”.'] : [], c.boss ? ['Look for late work in your team.'] : [])],
-      ['Every month', [].concat(SP(c) || c.admin ? ['**Day 27:** send the **Request to submit**.'] : [], c.reports ? ['**27th to 28th:** send your **Marketing Led Revenue**.'] : [], ['**From the 27th:** send your **KPI report**.' + (c.reports ? '' : ' The revenue KPI fills in by itself.')], c.boss ? ['Approve your team’s **KPI reports** and rate each person.'] : [], SP(c) ? ['After the approvals: **lock** the month.'] : [], ['Read your **People Scorecard**.'])]
+      ['Every month', [].concat(SP(c) || c.admin ? ['**Day 27:** send the **Report request** from the Email Center.'] : [], c.reports ? ['**27th to 28th:** send your **Marketing Led Revenue**.'] : [], ['**From the 27th:** send your **KPI report**.' + (c.reports ? '' : ' The revenue KPI fills in by itself.')], c.boss ? ['Approve your team’s **KPI reports** and rate each person.'] : [], SP(c) ? ['After the approvals: **lock** the month.'] : [], ['Read your **People Scorecard**.'])]
     ];
   }
   function glance(c, list) {

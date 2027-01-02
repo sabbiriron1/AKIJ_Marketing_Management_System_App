@@ -84,12 +84,12 @@
     fig: [flow([['Every week', 'New joiners, leavers, problem reports, audit log', 'p'], ['Before day 27', 'Check every person has KPIs and targets', 'a'], ['Day 27', 'Marketing Led Revenue and KPIs of this month open', 'g'], ['Day 28', 'Marketing Led Revenue of Brand and PR is due', 'v'], ['To day 26', 'People report, supervisors approve', 'g'], ['After approval', 'Lock approved KPIs, check Team scores', 'n']], 'The KPI opening day is 27 unless you change it in KPI Responses → KPI settings.')],
     steps: ['**Every working day:** run **2 Daily Backup.bat** in the safety folder, then open the **Health** tab. See the chapter Daily backup and safety kit.', '**Weekly:** run **3 Test a Backup.bat**, ask MAYA “open reports”, and look through Users & Roles → Audit log.',
       '**By day 26:** open Employee KPIs. Everyone should have KPIs whose weights add up to 100%.',
-      '**Day 27:** send everyone the month’s request from **Request to submit**.',
+      '**Day 27:** send everyone the month’s request from **Email Center → Report request**.',
       '**Day 28:** open Marketing Led Revenue and look at “Who has reported”. Remind anyone still missing.',
       '**From day 27 to 26:** open KPI Responses, filter by **Pending**, and remind people. Clear the bell’s **All approvals** if a supervisor is away.',
       '**After approvals:** My KPIs → Month lock → **Lock approved KPIs**.'],
     ex: ['January, for example', ['From **27 January** people can report January’s KPIs. They have until **26 February**.', 'January’s Marketing Led Revenue also opens on **27 January**, and is due by **28 January**.', 'Once supervisors have approved, you lock January.']],
-    admin: ['Both open on the 27th: revenue is due by the 28th, KPIs can be reported until the 26th of the next month.', 'People need more time? Extend that month in **Request to submit → Deadlines**.'],
+    admin: ['Both open on the 27th: revenue is due by the 28th, KPIs can be reported until the 26th of the next month.', 'People need more time? Extend that month in **Email Center → Report request → Deadlines**.'],
     fix: [['Someone missed the KPI window', 'If “Lock KPIs of months that have ended” is on, only the System Admin can still change that month. Edit it for them in KPI Responses.']]
   });
 
@@ -195,16 +195,28 @@
     fix: [['“No KPIs set for you yet”', 'Add them in Admin Panel → Employee KPIs.'], ['“KPI weights not set up”', 'Run the KPI score SQL once in Supabase. The weights of the sections and of the CBDO’s KPIs are kept there.'], ['Marketing Team KPI names a person with no target', 'Set the target in Admin Panel → Employee KPIs. Until then that KPI counts as 0.'], ['The Marketing Led Revenue KPI is empty', 'The report is not sent or not approved yet. Its supervisor approves it in Notifications → **Sign-off**. The brands come from Marketing Led Revenue → **Edit coverage**.'], ['Reporting is closed', 'It opens on day 27 of the month and stays open to the 26th of the next month.'], ['Approved KPIs only partly count', 'Once approvals are recorded for a month, only approved KPIs count. The rest wait for the supervisor.']]
   });
 
-  add('requests', 'Home pages', 'Request to submit', {
+  add('notices', 'Home pages', 'Email Center: notices', {
+    v: 'requests', who: 'System Admin, Strategic Planning and the CBDO send to anyone; a supervisor sends to their own team; every employee receives',
+    p: 'Sends a custom notice to everyone, whole functions or chosen people. It works like **Assign task**, but it only informs: nothing is added to a calendar or task list.',
+    fig: [flow([['Write', 'Title and message', 'p'], ['Choose', 'Everyone, functions or people', 'p'], ['They get it', 'Bell, Control Tower and desktop notice', 'g'], ['Follow up', 'Who opened it, remind the rest', 'a']], 'One notice, from writing to follow-up.'),
+      screen('Email Center', [{ n: 1, tabs: ['Custom notice', 'Report request', 'Sent notices'] }, { n: 2, form: [['Title', 'Office closed on Friday'], ['Who gets it', 'Creative, and 2 people']] }, { n: 3, bar: ['+Send notice', 'Send notice and email'] }],
+        ['The three parts of the Email Center.', 'The notice and who gets it. The number of people shows before you send.', 'Sends it inside the MMS, or also prepares an email in your own mail.'])],
+    steps: ['Open **Email Center → Custom notice** and write a title and message.', 'Choose **All employees**, or tick functions and search for people. Someone ticked twice still gets it once.', 'Press **Send notice**. For email too, press **Send notice and email**, then open Gmail or Outlook, paste the message and send.', 'Open **Sent notices** to see who has opened it. **Remind who has not opened it** sends it again to the others only. **Withdraw** takes it off everyone’s page.'],
+    ex: ['Office closed', ['You send “Office closed on Friday” to all employees.', 'Each person sees a number on the bell and the notice on their Control Tower until they press **Got it** or open it in the bell.', 'In the afternoon 12 people have not opened it. You press **Remind who has not opened it**.']],
+    admin: ['A System Admin sees the notices of every sender. Other senders see their own.', 'Each person can send 30 notices a day, with 120 characters in the title and 3,000 in the message. A reminder can be sent once an hour.', 'MMS does not send email itself: the email goes from your own mailbox. Someone without an email on file still gets the notice in MMS.'],
+    fix: [['“Custom notices are not switched on yet”', 'Run supabase/notices.sql in Supabase.'], ['Someone did not get it', 'They are not active in Users & Roles, or were not in the chosen functions or people. See the list in Sent notices.'], ['No desktop notice', 'Each person turns on desktop notices once, with the button inside the bell.']]
+  });
+
+  add('requests', 'Home pages', 'Email Center: report request', {
     v: 'requests', who: 'Strategic Planning and System Admin send; everyone who gets it reports',
     p: 'Asks people to send their Marketing Led Revenue and KPIs for a month, and shows who has done it. Each person gets the steps for their own role.',
     fig: [flow([['Choose', 'Month, and everyone or some teams', 'p'], ['Send', 'It appears in the bell and on the Control Tower', 'p'], ['People report', 'Each part ticks itself when it is sent', 'g'], ['Follow up', 'See who is still missing', 'a']], 'One request, from sending to follow-up.'),
-      screen('Request to submit', [{ n: 1, form: [['Reports for', 'December 2026'], ['Who gets it', 'All Marketing']] }, { n: 2, note: 'Dear colleague, please submit your December 2026 reports in AR MMS…' }, { n: 3, bar: ['+Send in MMS', 'Send by email'] }],
+      screen('Email Center: Report request', [{ n: 1, form: [['Reports for', 'December 2026'], ['Who gets it', 'All Marketing']] }, { n: 2, note: 'Dear colleague, please submit your December 2026 reports in AR MMS…' }, { n: 3, bar: ['+Send in MMS', 'Send by email'] }],
         ['From day 27 the current month is chosen for you.', 'The message. You can change it before sending.', 'Sends it inside the MMS. You can also send it by email, with the guide PDF attached by hand.'])],
-    steps: ['On day 27 open **Request to submit** and check the month.', 'Choose everyone or some teams, read the message and send.', 'For email, download the guide PDF, copy the formatted message and send it from your own mail.', 'Open the request later to see who has sent what.', '**To extend a deadline:** in **Deadlines** at the top press **Extend** beside the month and report, choose the new last day and save. **Back to normal** undoes it.'],
+    steps: ['On day 27 open **Email Center → Report request** and check the month.', 'Choose everyone or some teams, read the message and send.', 'For email, download the guide PDF, copy the formatted message and send it from your own mail.', 'Open the request later to see who has sent what.', '**To extend a deadline:** in **Deadlines** at the top press **Extend** beside the month and report, choose the new last day and save. **Back to normal** undoes it.'],
     ex: ['December', ['On 27 December you send the December request to all of Marketing.', 'A Brand Custodian sees two parts: Marketing Led Revenue, then KPIs. A Creative member sees KPIs only.', 'The card on their Control Tower goes away once everything is sent.']],
     admin: ['Only a System Admin can extend a deadline, up to three months ahead, for everyone at once. Until the new day the month stays open, also next to the new month, and nothing sent is marked late. Marketing Led Revenue already marked late is corrected.', 'Example: December’s Marketing Led Revenue is normally due by 28 December. Extend it to 5 January, and a report sent on 4 January is on time.', 'The guide inside the request and the PDF use the same words. When a form changes, both need the change.'],
-    fix: [['Someone did not get it', 'Their team was not chosen, or they are not active in Users & Roles.'], ['The email has too many addresses', 'Copy the addresses into Bcc, as the page suggests.']]
+    fix: [['Someone did not get it', 'Their team was not chosen, or they are not active in Users & Roles. Someone who has already sent everything gets it once, with every part ticked.'], ['The email has too many addresses', 'Copy the addresses into Bcc, as the page suggests.']]
   });
 
   add('tasks', 'Home pages', 'My Tasks', {
