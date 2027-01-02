@@ -290,7 +290,7 @@
        <div class="field mt-12"><label for="shcNote">Note to ${esc(nm(c.enroll))} (needed if you reject)</label><textarea id="shcNote" rows="3" maxlength="2000">${esc(c.decision_note || '')}</textarea></div>
        <p class="muted small">Approve: no negative mark stays. Reject: a negative mark goes on the profile and ${POINTS} points come off the MMS score of ${esc(KM(c.month))}. The mark from 1 to 5 does not change the score.</p>`,
       `<button type="button" class="btn danger-hover" data-action="shc-decide" data-id="${c.id}" data-ok="">Reject</button><button type="button" class="btn primary" data-action="shc-decide" data-id="${c.id}" data-ok="1">Approve</button>`);
-    const r = $('#shcModal input[name=shcMk]:checked') || $('#shcModal input[name=shcMk]'); if (r) r.focus();
+    const r = $('#shcModal input[name=shcMk]:checked') || $('#shcModal .modal-head [data-action=close-modal]'); if (r) r.focus({ focusVisible: false });
   }
   function openWithdraw(sid, cid) {
     const l = D().cases.filter(c => c.showcause_id === sid && (!cid || c.id === cid));
