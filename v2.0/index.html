@@ -1652,6 +1652,13 @@ body.arch-present .arch-calc-side { top: 16px; }
 .arch-stage-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 10px; padding-top: 12px; border-top: 1px dashed var(--border); }
 .modal.arch-sys-pop { width: min(1180px, 100%); }
 .arch-sys-wrap { overflow-x: auto; } .arch-sys { width: 100%; min-width: 760px; height: auto; display: block; }
+.arch-sys-cut { stroke: var(--border-strong); stroke-width: 1.2; stroke-dasharray: 4 6; }
+.arch-work { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.arch-work li { display: flex; flex-direction: column; padding: 12px 14px; border: 1px solid var(--border); border-top: 3px solid #ea580c; border-radius: 12px; background: var(--surface); }
+.arch-work b { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #c2410c; color: #fff; font-size: 12px; margin-bottom: 8px; }
+.arch-work strong { font-size: 14px; } .arch-work p { margin: 4px 0 0; font-size: 13px; line-height: 1.5; color: var(--text-2); }
+.arch-work .ex { margin-top: auto; padding-top: 10px; color: var(--text); } .arch-work .ex span { display: block; font-size: 12px; font-weight: 700; color: var(--text-2); }
+@media (max-width: 1000px) { .arch-work { grid-template-columns: 1fr; } }
 .arch-sys-legend { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 8px; font-size: 13px; }
 .arch-sys-key { display: inline-flex; align-items: center; gap: 6px; } .arch-sys-key i { width: 12px; height: 12px; border-radius: 4px; }
 .arch-sys-link { fill: none; stroke-width: 1.8; stroke-dasharray: 5 6; opacity: .6; animation: arch-dash 1.4s linear infinite; }
@@ -14423,13 +14430,14 @@ function archPopCount(o) {
 /* one colour per marketing function (Objectives diagram) and per layer (system architecture) */
 const ARCH_FN_COLORS = ['#2563eb', '#7c3aed', '#db2777', '#ea580c', '#0891b2', '#ca8a04', '#dc2626', '#059669', '#4f46e5'];
 const ARCH_LAYERS = {
-  people: { c: '#475569', label: 'People who use it' },
+  people: { c: '#7a879b', label: 'People who use it' },
   app: { c: '#2563eb', label: 'The MMS app' },
   auth: { c: '#d97706', label: 'Sign-in' },
   db: { c: '#059669', label: 'Database and access rules' },
   live: { c: '#db2777', label: 'Live updates and notifications' },
   host: { c: '#7c3aed', label: 'Hosting and publishing' },
-  data: { c: '#0891b2', label: 'Business figures' }
+  data: { c: '#0891b2', label: 'Business figures' },
+  work: { c: '#ea580c', label: 'Role Profile and JD, turned into work' }
 };
 /* boxes and moving links shared by the system diagrams; L = the layer colours */
 function archSysKit(L) {
@@ -14454,11 +14462,11 @@ function archSystemSvg() {
     flow(`M194 ${y + 27} C 240 ${y + 27}, 240 ${290}, 280 ${290}`, 'people', 3);
   });
   /* the app and its modules */
-  const mods = ['Calendar and activities', 'Task orders, sign-off', 'Notifications', 'Evidence and Docs', 'People Scorecard', 'Control Tower', 'Function pages', 'Governance and RACI', 'MarTech register', 'System Architecture'];
+  const mods = ['My Tasks', 'My KPIs', 'Calendar and|activities', 'Task orders,|sign-off', 'Notifications', 'Evidence|and Docs', 'People Scorecard', 'Control Tower', 'Function pages', 'Governance|and RACI', 'MarTech register', 'System|Architecture'];
   let modHtml = '';
   mods.forEach((m, i) => {
-    const x = 298 + (i % 2) * 128, y = 112 + Math.floor(i / 2) * 64;
-    modHtml += `<g class="arch-sys-mod"><rect x="${x}" y="${y}" width="120" height="50" rx="10"/><text x="${x + 60}" y="${y + 30}" text-anchor="middle">${esc(m)}</text></g>`;
+    const x = 298 + (i % 2) * 128, y = 110 + Math.floor(i / 2) * 52, l = m.split('|');
+    modHtml += `<g class="arch-sys-mod"><rect x="${x}" y="${y}" width="120" height="44" rx="10"/>${l.map((w, k) => `<text x="${x + 60}" y="${y + (l.length > 1 ? 19 + k * 15 : 27)}" text-anchor="middle">${esc(w)}</text>`).join('')}</g>`;
   });
   const app = `<g class="arch-sys-app" style="--c:${L.app.c}" data-action="arch-sys-view" data-view="flow" role="button" tabindex="0" aria-label="See how work moves inside the MMS web app"><title>Tap to see how work moves inside the app</title><rect x="280" y="56" width="282" height="390" rx="18"/>
     <text x="421" y="82" text-anchor="middle" class="s1">MMS web app</text><text x="421" y="100" text-anchor="middle" class="s2">one page in the browser · PC and phone</text>${modHtml}<text x="421" y="437" text-anchor="middle" class="s4">Tap to see how it works ›</text></g>`;
@@ -14480,11 +14488,34 @@ function archSystemSvg() {
   const vc = box(1072, 40, 92, 58, 'host', 'Vercel', 'publishes it');
   flow('M1058 69 L 1072 69', 'host', 1);
   flow('M1118 98 C 1118 150, 640 150, 562 170', 'host', 3.4);
+  /* where the work comes from: Role Profile and JD -> KPIs and tasks -> activities -> evidence -> scores */
+  const wb = (x, y, w, t1, t2, t3) => box(x, y, w, 76, 'work', t1, '', `<text x="${x + w / 2}" y="${y + 47}" text-anchor="middle" class="s2">${esc(t2)}</text><text x="${x + w / 2}" y="${y + 63}" text-anchor="middle" class="s2">${esc(t3)}</text>`);
+  const work = wb(16, 522, 214, 'Role Profile', 'why the position exists and', 'the results it must bring') + wb(16, 630, 214, 'Job Description (JD)', 'the duties: innovative', 'and repetitive work') +
+    wb(310, 522, 214, 'KPIs', 'what is measured: target,', 'unit and weight') + wb(310, 630, 214, 'Tasks', 'My Tasks: what to do,', 'how often and how long') +
+    wb(630, 576, 214, 'Activities', 'the Calendar: a task on a date,', 'linked to a KPI') +
+    wb(950, 522, 214, 'Evidence and sign-off', 'proof of the work, approved', 'by the supervisor') + wb(950, 630, 214, 'Scores', 'People Scorecard and', 'KPI score of the month');
+  [[546, 546], [572, 656], [656, 572], [682, 682]].forEach(([a, b]) => flow(`M230 ${a} C 270 ${a}, 270 ${b}, 310 ${b}`, 'work', 2.2));
+  flow('M524 560 C 577 560, 577 604, 630 604', 'work', 2.2);
+  flow('M524 668 C 577 668, 577 624, 630 624', 'work', 2.2);
+  flow('M844 614 C 897 614, 897 560, 950 560', 'work', 2.2);
+  flow('M1057 598 L 1057 630', 'work', 1.2);
   const col = (x, t) => `<text x="${x}" y="24" text-anchor="middle" class="arch-col">${esc(t)}</text>`;
-  return `<svg class="arch-sys" viewBox="0 0 1180 460" role="img" aria-label="MMS system architecture: people use the web app; it signs them in, reads and writes the database under access rules, and receives live updates; it is published from GitHub through Vercel">
+  return `<svg class="arch-sys" viewBox="0 0 1180 716" role="img" aria-label="MMS system architecture: people use the web app; it signs them in, reads and writes the database under access rules, and receives live updates; it is published from GitHub through Vercel. Where the work comes from: the Role Profile and the Job Description become KPIs and tasks; tasks become activities in the Calendar, linked to a KPI; activities get evidence and sign-off, and build the scores">
     ${out()}${people}${app}${auth}${db}${live}${notify}${figs}${gh}${vc}
+    <line x1="16" y1="470" x2="1164" y2="470" class="arch-sys-cut"/><text x="16" y="502" class="arch-col">Where the work comes from</text>${work}
     ${col(105, 'Who uses it')}${col(421, 'The app')}${col(775, 'Cloud (Supabase)')}${col(1065, 'Around it')}
   </svg>`;
+}
+/* the same path in words, with one example; sample figures, no real person */
+function archWorkHtml() {
+  const rows = [
+    ['Role Profile and JD', 'They say why the position exists, which results it must bring and which duties it has. Both are kept in the employee\u2019s profile.', 'A brand executive must make more dealers buy the brand. One duty: visit dealers.'],
+    ['KPIs', 'The expected results become KPIs with a unit, a weight and a monthly target.', 'KPI: Dealer visits. Target: 5 a month.'],
+    ['Tasks', 'The duties become the task list in My Tasks, marked Innovative or Repetitive, with how often and how many hours.', 'Task: Visit dealers. Repetitive, weekly, 3 hours.'],
+    ['Activities', 'A task is planned on a date in the Calendar and linked to the KPI it supports.', 'Activity: Visit 2 dealers on 12 January, for the KPI Dealer visits.'],
+    ['Evidence and scores', 'Finished work gets evidence and a sign-off. It then counts in the People Scorecard, and the month\u2019s result is reported for the KPI.', 'Photo and order list attached, approved. 4 of 5 visits = 80% of the target.']
+  ];
+  return `<ol class="arch-work">${rows.map((r, i) => `<li><b>${i + 1}</b><strong>${esc(r[0])}</strong><p>${esc(r[1])}</p><p class="ex"><span>Example</span>${esc(r[2])}</p></li>`).join('')}</ol>`;
 }
 /* inside the MMS web app: every process runs at once; tap a step or a box to follow it */
 const ARCH_FLOW_X = [110, 380, 640, 900], ARCH_FLOW_Y = [72, 190, 308, 440], ARCH_FLOW_GAPS = [131, 249, 374];
@@ -14494,6 +14525,7 @@ const ARCH_FLOW_NODES = {
   emp: { x: 110, y: 308, t: 'Employees', s: 'do the work', c: '#059669' },
   sp: { x: 110, y: 440, t: 'Strategic Planning', s: 'checks and governs', c: '#7c3aed' },
   to: { x: 380, y: 72, t: 'Task orders', s: 'who does what, by when' },
+  jd: { x: 380, y: 190, t: 'Role Profile and JD', s: 'give KPIs and tasks', c: '#ea580c' },
   cal: { x: 380, y: 308, t: 'Calendar', s: 'activities and tasks' },
   so: { x: 640, y: 190, t: 'Sign-off', s: 'approve · revise · reject' },
   ev: { x: 640, y: 308, t: 'Evidence', s: 'link, file or photo' },
@@ -14503,6 +14535,7 @@ const ARCH_FLOW_NODES = {
   gov: { x: 900, y: 440, t: 'Governance and RACI', s: 'rules and who is responsible' }
 };
 const ARCH_FLOW_STEPS = [
+  { c: '#ea580c', who: 'Role Profile and JD', t: 'Create the work', d: 'The results in the Role Profile and the duties in the JD become KPIs and tasks. The tasks are planned as activities in the Calendar, each linked to the KPI it supports.', paths: [['jd', 'cal']] },
   { c: '#d97706', who: 'CBDO Office', t: 'Assigns work', d: 'The CBDO Office sends task orders to the team leads and manages them.', paths: [['cbdo', 'to'], ['to', 'tl']] },
   { c: '#2563eb', who: 'Team leads', t: 'Assign tasks', d: 'Each team lead breaks the work down and assigns tasks to their employees.', paths: [['tl', 'emp']] },
   { c: '#059669', who: 'Employees', t: 'Do the work', d: 'Employees plan and carry out their activities and tasks in their own calendar.', paths: [['emp', 'cal']] },
@@ -14760,7 +14793,7 @@ function archSystemPop(view, sys) {
         </div>
         <div class="modal-body">
           <div class="arch-sys-legend">${legend}</div>
-          <div class="arch-sys-wrap">${S.svg()}</div>
+          <div class="arch-sys-wrap">${S.svg()}</div>${key === 'mms' ? archWorkHtml() : ''}
           <section class="arch-flow-sec" id="arch-flow-sec" aria-labelledby="arch-flow-h">
             <h3 id="arch-flow-h">${esc(S.inside)} <span>${esc(S.move)}</span></h3>
             <div class="arch-flow-steps">${chips}</div>
