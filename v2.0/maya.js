@@ -1055,7 +1055,7 @@
     { k: ['campaign id', 'scheme id', 'get a campaign id', 'new campaign'], a: 'Every campaign needs a <b>Campaign ID</b> and every trade scheme a <b>Scheme ID</b> from the Campaign & Scheme Register — no Campaign ID, no activation; no Scheme ID, no settlement. Put the Campaign ID in every UTM link too.', v: 'campaigns' },
     { k: ['what evidence', 'evidence counts', 'valid evidence', 'what is evidence', 'add evidence', 'attach evidence', 'proof of work'], a: 'Evidence is a <b>link or short note</b> that proves the work: a Drive file, post URL, report, photo of the POSM, press clipping. Add it on the activity in the Calendar when you mark it Done. Work with evidence, on time and approved first time raises your score.', v: 'calendar' },
     { k: ['sign off work', 'signoff work', 'sign-off process', 'how does sign off', 'approval process', 'how to approve'], a: 'When you mark an activity Done, its <b>sign-off person</b> gets a request under the 🔔 bell. They approve, ask for a revision, or ask for evidence. Approved first time counts best on the scorecard.', v: 'tasks' },
-    { k: ['score calculated', 'how is my score', 'scorecard work', 'how scoring works', 'improve my score', 'raise my score'], a: 'Your <b>MMS score</b> = <b>effectiveness</b> (50: KPI achievement 25, linked to an objective 10, approved work 10, innovation 5) + <b>efficiency</b> (50: work finished 20, on time 15, evidence 5, right first time 5, quick response 5). It grows with each day’s work, and a full month is counted on at least 12 activities. Ask “where did I lose points” to see your own list. All rules: Governance → Points &amp; Rewards.', v: 'governance' },
+    { k: ['score calculated', 'how is my score', 'scorecard work', 'how scoring works', 'improve my score', 'raise my score'], a: 'Your <b>MMS score</b> = <b>effectiveness</b> (50: KPI achievement 25, linked to an objective 10, approved work 10, innovation 5) + <b>efficiency</b> (50: work finished 20, on time 15, evidence 5, right first time 5, quick response 5). It grows with each day’s work, and a full month is counted on at least 12 activities. From January 2027 work finished after its date gives no points. Ask “where did I lose points” to see your own list. All rules: Governance → Points &amp; Rewards.', v: 'governance' },
     { k: ['receive task', 'assigned task', 'task assigned to me', 'accept task'], a: 'Tasks assigned to you arrive in <b>My Tasks</b> and under the 🔔 bell. Press <b>Receive</b> to put them into your calendar.', v: 'tasks' },
     { k: ['innovative', 'repetitive', 'difference between innovative'], a: '<b>Innovative ✦</b> work is new ideas, methods and initiatives; <b>Repetitive</b> work is recurring operations, coordination and reporting. Each activity in the Calendar is one or the other.', v: 'calendar' },
     { k: ['change password', 'reset password', 'forgot password'], a: 'Sign out, then on the sign-in screen use <b>Forgot password?</b> — or <b>Email me a one-time code</b>. If your account is locked, report it to the admin.' },
@@ -2402,7 +2402,7 @@
       say(`Move <b>${escH(c.activity)}</b> from ${escH(dayName(c.date))} ${escH(fmtD(c.date))} to <b>${escH(dayName(ds))}, ${escH(fmtD(ds))}</b>?${workingDay(ds) ? '' : ' <span class="m-muted">(That\'s not a working day, so it will show on the next working day.)</span>'}`,
         { pose: 'think', chips: [{ label: '📆 Move it', cls: 'solid', run: () => {
           if (!writable()) return;
-          const from = c.date; c.date = ds; persist();
+          const from = c.date; if (has('perfNoteMove')) perfNoteMove(c, ds); c.date = ds; persist();
           say(`📆 Moved <b>${escH(c.activity)}</b> to ${escH(dayName(ds))}, ${escH(fmtD(ds))}.`, { pose: 'happy', chips: [{ label: '↩️ Undo', run: () => { c.date = from; persist(); say('↩️ Moved it back to ' + escH(fmtD(from)) + '.', { fast: true }); } }] });
         } }, { label: 'Cancel', run: () => say('Okay, left where it was. 👍', { fast: true }) }] });
     };
@@ -4580,7 +4580,7 @@
     try {
       pick.forEach(r => {
         const c = r.c;
-        if (p.action === 'move') { if (c.mlr || !isOnce(c)) return; undo.push({ c, date: c.date }); c.date = to; return; }
+        if (p.action === 'move') { if (c.mlr || !isOnce(c)) return; undo.push({ c, date: c.date }); if (has('perfNoteMove')) perfNoteMove(c, to); c.date = to; return; }
         const val = p.action === 'start' ? 'in_progress' : 'done', prev = st(c, r.ds);
         if (prev === val || c.mlr) return;
         if (val === 'done' && r.so && !hasEv(c)) return;
